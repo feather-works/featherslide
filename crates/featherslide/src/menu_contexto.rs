@@ -81,6 +81,7 @@ fn itens(tipo: &TipoMenu) -> Vec<Item> {
                     Acao(tr("Excluir última linha"), "", F::TabelaEstrutura("linha-")),
                     Acao(tr("Inserir coluna"), "", F::TabelaEstrutura("coluna+")),
                     Acao(tr("Excluir última coluna"), "", F::TabelaEstrutura("coluna-")),
+                    Acao(tr("Distribuir linhas e colunas"), "", F::TabelaEstrutura("distribuir")),
                     Sep,
                     Item::DesligadoComDica(tr("Abrir no FeatherSheet"), tr("Ainda vai ser construído: abrirá esta tabela no FeatherSheet, com fórmulas e dados de verdade.")),
                 ]),

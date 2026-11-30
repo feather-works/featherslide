@@ -404,6 +404,18 @@ impl Sessao {
         })
     }
 
+    /// Todas as colunas da tabela `id` com a mesma largura e todas as linhas com a mesma altura.
+    pub fn tabela_distribuir(&mut self, id: u64) -> Result<Mudanca, String> {
+        let e = self.slide().elementos.iter().find(|e| e.id == id && e.tipo == Tipo::Tabela).ok_or("Selecione uma tabela.")?;
+        if e.ajustes.len() <= 3 {
+            return Ok(self.mudou(Vec::new(), false));
+        }
+        self.editar(|s| {
+            s.elemento_do_tipo(id, Tipo::Tabela)?.ajustes.truncate(3);
+            Ok((vec![s.atual], false))
+        })
+    }
+
     /// O texto da célula, para a interface começar a editar.
     pub fn tabela_celula_texto(&self, id: u64, linha: usize, coluna: usize) -> Option<String> {
         let e = self.slide().elementos.iter().find(|e| e.id == id && e.tipo == Tipo::Tabela)?;

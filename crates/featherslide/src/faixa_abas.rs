@@ -440,6 +440,10 @@ pub fn inserir<'a>(c: &Contexto) -> Element<'a, Msg> {
                         pequeno(icone_coluna_menos(13.0, "#5f6368"), tr("Coluna"), Some(Msg::TabelaEstrutura("coluna-")), false),
                     ]
                     .spacing(2),
+                    dica(
+                        pequeno(feather_ui::icones::icone("distribuir_horizontal", 13.0), tr("Distribuir"), Some(Msg::TabelaEstrutura("distribuir")), false),
+                        tr("Todas as colunas com a mesma largura e todas as linhas com a mesma altura"),
+                    ),
                 ]
                 .spacing(8)
                 .into(),

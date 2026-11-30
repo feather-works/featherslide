@@ -4103,7 +4103,8 @@ impl FeatherSlideApp {
             }
             FaixaMensagem::TabelaEstrutura(acao) => {
                 if let Some(&id) = self.sessao.estado().selecao.first() {
-                    if let Err(erro) = featherslide_tabelas::slide_editar_estrutura(&mut self.sessao, id, acao) { self.status = erro; }
+                    let feito = if acao == "distribuir" { self.sessao.tabela_distribuir(id) } else { featherslide_tabelas::slide_editar_estrutura(&mut self.sessao, id, acao) };
+                    if let Err(erro) = feito { self.status = erro; }
                 }
             }
             FaixaMensagem::EditarDadosGrafico => {
@@ -6908,6 +6909,9 @@ fn arrastar_a_divisa_da_tabela_muda_a_largura_e_desfaz_num_passo() {
     let _ = app.update(Mensagem::Palco(crate::palco::PalcoMensagem::Divisa { id, divisa: 0, pos: t.x + t.largura / 2.0, linha: false }));
     let f = featherslide_core::dados::fracoes_colunas(&tabela(&app), 3);
     assert!((f[0] - 0.5).abs() < 0.001 && (f[2] - 1.0 / 3.0).abs() < 0.001, "{f:?}");
+    let _ = app.update(Mensagem::Faixa(FaixaMensagem::TabelaEstrutura("distribuir")));
+    assert!(tabela(&app).ajustes.len() <= 3, "Distribuir volta às medidas iguais");
+    app.sessao.desfazer().unwrap();
     app.sessao.desfazer().unwrap();
     assert!(tabela(&app).ajustes.len() <= 3, "Ctrl+Z volta as larguras iguais");
 }
