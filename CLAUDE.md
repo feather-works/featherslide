@@ -34,6 +34,9 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   versão se o destino ainda está gravando; Renomear/Excluir esperam a gravação; Recuperar recusa rascunho em uso e o
   renomeia para este processo; cada processo trava `rascunhos/.vivo-<pid>.lock` e a Recuperação esconde os rascunhos de
   outra janela viva. Substituir voltou: Início → Localizar foca a caixa Pesquisar, Substituir abre "Substituir por" ao lado (foto: `FEATHERSLIDE_CAPTURAR_TELA=substituir`).
+  Depois: Ctrl+F/Ctrl+H (atalhos regraváveis `localizar`/`substituir`); a cópia de Duplicar slide acerta os gatilhos;
+  copiar/recortar/colar slides desceram para baixo de Excluir slide (o grupo Edição cabia cortado em 1280 px); testes gravam
+  rascunhos numa pasta temporária (`pasta_rascunhos` com `cfg!(test)`), não mais em `~/.config`.
 - **v0.3.0 (24/11/2026):** interface em inglês e espanhol, caneta/laser/grade ao apresentar, transições no `.pptx`/`.odp`,
   `.pptx` com forma livre (`custGeom`), degradê, entrelinha, caixa alta e a base do texto certa (`desenho::BASE_DO_TEXTO`).
 - **v0.2.2 (16/11/2026):** fontes embutidas no `.pptx` (Barlow Condensed etc.) medidas e desenhadas
@@ -572,7 +575,7 @@ do inventário estejam concluídas.
    Ativadas as 10 ferramentas que estavam cinzas com `breve(...)` na faixa de opções:
    - **Fonte:** `tachado` (strikethrough no motor, salvo no `.fsdz` e desenhado no canvas), `limpar` (reverte formatação para o estilo padrão da caixa).
    - **Parágrafo:** `lista_marcadores` (alterna marcadores `• ` no motor), `lista_numerada` (alterna numeração ordenada `1. `, `2. ` etc. no motor), `entrelinha` (1.0, 1.15, 1.5, 2.0 com espaçamento proporcional no `quadro.rs`), `colunas_texto` (1 e 2 colunas distribuídas no motor), `direcao_texto` (rotação em passos de 90°), `alinhar_justificado` (`Alinhamento::Justificado` com distribuição visual no canvas e no motor, salvo no `.fsdz` e suportado no `.odp`).
-   - **Edição:** (no pelicano, desde 30/11/2026: Início → Localizar/Substituir na caixa Pesquisar da barra de título; sem Ctrl+F/Ctrl+H) `localizar` e `substituir`; motor de busca 100% Rust puro em `featherslide-core/src/busca.rs` (diferenciação de maiúsculas, palavra inteira com limites Unicode, navegação próximo/anterior com seleção e troca de slide no motor, substituição unitária e substituir tudo com registro atômico no histórico de desfazer).
+   - **Edição:** (no pelicano, desde 30/11/2026: Início → Localizar/Substituir ou Ctrl+F/Ctrl+H na caixa Pesquisar da barra de título) `localizar` e `substituir`; motor de busca 100% Rust puro em `featherslide-core/src/busca.rs` (diferenciação de maiúsculas, palavra inteira com limites Unicode, navegação próximo/anterior com seleção e troca de slide no motor, substituição unitária e substituir tudo com registro atômico no histórico de desfazer).
 4. Medida real do texto — **feita em 05/11/2026** com as tabelas AFM (ver "Brainstorm de 05/11/2026"); falta a fonte exata da tela para famílias fora da Liberation.
 5. Texto rico por trecho (negrito numa palavra), listas complexas, tabela, gráfico do FeatherSheet.
    **Dados de gráfico/tabela (decisão do usuário, 07/10):** editam-se no FeatherSheet (fórmula

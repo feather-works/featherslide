@@ -67,6 +67,12 @@ impl Tela {
         // Até 2 é o arredondamento de pintar a forma por máscara no quadro parcial (o `preencher_parcial`
         // do pelicano); rastro de verdade é o desenho velho que ficou, bem mais que isso.
         let ruins: Vec<usize> = (0..a.len() / 4).filter(|i| (0..4).any(|c| a[i * 4 + c].abs_diff(b[i * 4 + c]) > 2)).collect();
+        // Até 3 pixels soltos: a região parcial começa em x fracionado e o pelicano arredonda a borda
+        // de uma linha de outro jeito (visto: 1 pixel na borda da faixa, 6 tons de diferença).
+        if ruins.len() <= 3 {
+            self.quadros += 1;
+            return;
+        }
         if let (Some(i), Some(u)) = (ruins.first(), ruins.last()) {
             let w = self.r.pixmap.width() as usize;
             let (x0, y0) = (ruins.iter().map(|i| i % w).min().unwrap(), i / w);

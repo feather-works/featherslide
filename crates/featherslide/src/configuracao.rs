@@ -50,7 +50,7 @@ pub struct Configuracao {
 }
 
 /// Os atalhos que se podem regravar: (id, rótulo, padrão).
-pub const ATALHOS: [(&str, &str, &str); 19] = [
+pub const ATALHOS: [(&str, &str, &str); 21] = [
     ("agrupar", "Agrupar / desagrupar", "Ctrl+G"),
     ("slide_novo", "Novo slide", "Ctrl+M"),
     ("duplicar", "Duplicar", "Ctrl+D"),
@@ -62,6 +62,8 @@ pub const ATALHOS: [(&str, &str, &str); 19] = [
     ("salvar", "Salvar", "Ctrl+S"),
     ("salvar_copia", "Salvar cópia…", "Ctrl+Alt+S"),
     ("salvar_como", "Salvar como…", "Ctrl+Shift+S"),
+    ("localizar", "Localizar", "Ctrl+F"),
+    ("substituir", "Substituir", "Ctrl+H"),
     ("ortografia", "Verificar ortografia", "F7"),
     ("imprimir", "Imprimir", "Ctrl+P"),
     ("exportar_pdf", "Exportar como PDF…", "Ctrl+Shift+E"),
@@ -177,6 +179,10 @@ pub fn pasta_das_apresentacoes() -> Option<PathBuf> {
 }
 
 fn pasta_rascunhos() -> PathBuf {
+    // Os testes não enchem a Recuperação da pessoa com rascunhos de mentira.
+    if cfg!(test) {
+        return std::env::temp_dir().join(format!("featherslide-testes-{}", std::process::id())).join("rascunhos");
+    }
     caminho().and_then(|p| p.parent().map(PathBuf::from)).unwrap_or_else(|| std::env::temp_dir().join("featherslide")).join("rascunhos")
 }
 

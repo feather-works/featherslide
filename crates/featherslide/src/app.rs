@@ -2249,6 +2249,8 @@ impl FeatherSlideApp {
                             "salvar" => Some(FaixaMensagem::Salvar),
                             "salvar_como" => Some(FaixaMensagem::SalvarComo),
                             "salvar_copia" => Some(FaixaMensagem::SalvarCopia),
+                            "localizar" => Some(FaixaMensagem::Localizar),
+                            "substituir" => Some(FaixaMensagem::Substituir),
                             "ortografia" => Some(FaixaMensagem::OrtografiaAbrir),
                             "exportar_pdf" => Some(FaixaMensagem::ExportarPdf),
                             "imprimir" => Some(FaixaMensagem::Imprimir),

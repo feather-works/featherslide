@@ -30,6 +30,8 @@ impl Sessao {
             }
             crate::outras_galerias::remapear_conectores(&mut copia.elementos,&mapa);
             let i = s.atual + 1;
+            // A cópia entra em `i`: gatilhos para os slides depois dela andam uma posição.
+            for e in copia.elementos.iter_mut().filter(|e| e.destino as usize > i) { e.destino += 1; }
             s.ap.slides.insert(i, copia);
             s.atual = i;
             s.selecao.clear();

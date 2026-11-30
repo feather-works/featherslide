@@ -756,6 +756,24 @@ fn gatilho_segue_o_slide_quando_a_lista_muda() {
 }
 
 #[test]
+fn gatilho_do_slide_duplicado_aponta_o_mesmo_slide() {
+    let mut s = sessao();
+    for _ in 0..3 {
+        s.slide_novo("em_branco").unwrap();
+    }
+    let alvo = s.apresentacao().slides[2].id;
+    s.slide_ir(0).unwrap();
+    s.gatilho_inserir(2, None, None).unwrap();
+    s.slide_duplicar().unwrap();
+    let ap = s.apresentacao();
+    let destinos: Vec<u32> = ap.slides.iter().flat_map(|sl| &sl.elementos).filter(|e| e.destino > 0).map(|e| e.destino).collect();
+    assert_eq!(destinos.len(), 2);
+    for d in destinos {
+        assert_eq!(ap.slides[d as usize - 1].id, alvo);
+    }
+}
+
+#[test]
 fn teclas_seguidas_viram_um_passo_do_desfazer() {
     let mut s = sessao();
     let id = s.apresentacao().slides[0].elementos[0].id;

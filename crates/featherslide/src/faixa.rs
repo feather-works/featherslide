@@ -532,6 +532,16 @@ pub fn view_faixa<'a>(
                 .on_press(FaixaMensagem::AbrirGaleria(true));
                 let btn_novo: Element<'a, FaixaMensagem> = crate::medido::marcar("novo_slide", btn_novo);
 
+                let transferencia = row![
+                    dica_cor(button(icone_copiar(13.0, "#5f6368")).padding([2, 6])
+                        .style(estilo_botao_pequeno(false)).on_press(FaixaMensagem::SlidesCopiar), tr("Copiar slides selecionados")),
+                    dica_cor(button(icone_recortar(13.0, "#5f6368")).padding([2, 6])
+                        .style(estilo_botao_pequeno(false)).on_press(FaixaMensagem::SlidesRecortar), tr("Recortar slides selecionados")),
+                    dica_cor(button(icone_colar(13.0, "#5f6368")).padding([2, 6])
+                        .style(estilo_botao_pequeno(false))
+                        .on_press(FaixaMensagem::SlidesColar(featherslide_core::EstiloColagem::ManterOrigem)), tr("Colar slides preservando formatação")),
+                ].spacing(2);
+
                 let pilha_slides = column![
                     feather_ui::componentes::botao_pequeno(
                         icone_duplicar(13.0, "#5f6368"),
@@ -545,20 +555,12 @@ pub fn view_faixa<'a>(
                         Some(FaixaMensagem::SlideExcluir),
                         false,
                     ),
+                    transferencia,
                 ]
                 .spacing(2);
 
-                let transferencia = row![
-                    dica_cor(button(icone_copiar(17.0, "#5f6368")).padding([5, 7])
-                        .style(estilo_botao_pequeno(false)).on_press(FaixaMensagem::SlidesCopiar), tr("Copiar slides selecionados")),
-                    dica_cor(button(icone_recortar(17.0, "#5f6368")).padding([5, 7])
-                        .style(estilo_botao_pequeno(false)).on_press(FaixaMensagem::SlidesRecortar), tr("Recortar slides selecionados")),
-                    dica_cor(button(icone_colar(17.0, "#5f6368")).padding([5, 7])
-                        .style(estilo_botao_pequeno(false))
-                        .on_press(FaixaMensagem::SlidesColar(featherslide_core::EstiloColagem::ManterOrigem)), tr("Colar slides preservando formatação")),
-                ].spacing(2);
                 criar_grupo(
-                    row![btn_novo, pilha_slides, transferencia].spacing(6).align(Align::Center).into(),
+                    row![btn_novo, pilha_slides].spacing(6).align(Align::Center).into(),
                     tr("Slides"),
                 )
             };
