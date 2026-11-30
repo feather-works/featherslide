@@ -91,13 +91,14 @@ impl FeatherSlideApp {
         let antes = self.sessao.apresentacao().clone();
         // Somente leitura: o agente não recebe o caminho, então `slide_salvar` sem destino não cobre o arquivo.
         let arquivo = if self.arquivos.leitura { None } else { self.caminho_arquivo.clone() };
-        let mut agente = Agente { sessao: std::mem::take(&mut self.sessao), arquivo, ao_vivo: true };
+        let mut agente = Agente { sessao: std::mem::take(&mut self.sessao), arquivo, ao_vivo: true, salvar: Some(crate::arquivos::salvar_em_ordem) };
         let resposta = rpc::atender(&mut agente, featherslide_mcp::fonte::da_sessao(), &pedido.0 .0);
         self.sessao = agente.sessao;
         if self.sessao.estado().versao != versao {
             self.sessao.juntar_desfazer_desde(marca);
             self.mcp_grupo = Some((marca, self.sessao.estado().versao, std::time::Instant::now()));
             self.mostrar_mudancas_do_agente(&antes);
+            self.acompanhar_texto_em_edicao();
         }
         // Só `slide_salvar` muda o caminho (para um destino novo); trocar de documento é recusado ao vivo.
         if let Some(p) = agente.arquivo.filter(|p| Some(p) != self.caminho_arquivo.as_ref()) {
@@ -117,6 +118,32 @@ const GRUPO_DO_AGENTE: Duration = Duration::from_secs(30);
 impl FeatherSlideApp {
     /// Seleciona no slide da tela o que o agente criou ou mudou e diz na barra de status quantos
     /// slides ele tocou, para a pessoa ver o que aconteceu antes de seguir.
+    /// A próxima tecla grava `texto_edicao` inteiro na caixa: se o agente mudou a caixa (ou a célula)
+    /// que a pessoa está editando, o texto em edição passa a ser o novo; se ela sumiu, a edição acaba.
+    fn acompanhar_texto_em_edicao(&mut self) {
+        let no_motor = match (self.editando_id, self.editando_celula) {
+            (Some(id), _) => self.sessao.slide().elementos.iter().find(|e| e.id == id).map(|e| e.texto.clone()),
+            (None, Some((id, r, c))) => self.sessao.tabela_celula_texto(id, r, c),
+            (None, None) => return,
+        };
+        match no_motor {
+            Some(t) if t == self.texto_edicao => {}
+            Some(t) => {
+                self.cursor_edicao = self.cursor_edicao.min(t.len());
+                while !t.is_char_boundary(self.cursor_edicao) {
+                    self.cursor_edicao -= 1;
+                }
+                self.texto_edicao = t;
+                self.ancora_edicao = None;
+            }
+            None => {
+                self.editando_id = None;
+                self.editando_celula = None;
+                self.texto_edicao.clear();
+            }
+        }
+    }
+
     fn mostrar_mudancas_do_agente(&mut self, antes: &featherslide_core::modelo::Apresentacao) {
         let depois = self.sessao.apresentacao();
         let tocados = depois.slides.iter().filter(|s| antes.slides.iter().find(|a| a.id == s.id) != Some(*s)).count()
@@ -184,5 +211,34 @@ mod testes {
         chamar(&mut app, 2, "slide_inserir", json!({}));
         app.sessao.desfazer().unwrap();
         assert_eq!(app.sessao.apresentacao().slides.len(), original + 2, "só o último pedido sai");
+    }
+
+    #[test]
+    fn caixa_em_edicao_segue_o_texto_que_o_agente_mudou() {
+        let mut app = FeatherSlideApp::default();
+        let id = app.sessao.slide().elementos[0].id;
+        app.sessao.texto_definir(id, "da pessoa").unwrap();
+        app.editando_id = Some(id);
+        app.texto_edicao = "da pessoa".into();
+        app.cursor_edicao = app.texto_edicao.len();
+        let r = chamar(&mut app, 1, "slide_elemento_editar", json!({ "id": id, "texto": "do agente" }));
+        assert_ne!(r["result"]["isError"], true, "{r}");
+        assert_eq!(app.texto_edicao, "do agente", "a próxima tecla não volta ao texto velho");
+        assert!(app.cursor_edicao <= app.texto_edicao.len());
+    }
+
+    #[test]
+    fn salvar_do_agente_passa_pela_fila_do_app() {
+        let pasta = std::env::temp_dir().join(format!("featherslide-vivo-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&pasta);
+        let destino = pasta.join("a.fsdz");
+        let mut app = FeatherSlideApp::default();
+        // Uma gravação de senha menor (mais velha) que termine depois não pode cobrir a do agente.
+        let velha = crate::arquivos::senha();
+        let r = chamar(&mut app, 1, "slide_salvar", json!({ "caminho": destino.to_string_lossy() }));
+        assert_ne!(r["result"]["isError"], true, "{r}");
+        let pulou = crate::arquivos::gravar_em_ordem(&destino, velha, || Ok(()));
+        assert_eq!(pulou, Err(crate::arquivos::GRAVACAO_PULADA.to_string()));
+        let _ = std::fs::remove_dir_all(&pasta);
     }
 }

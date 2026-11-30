@@ -39,6 +39,12 @@ pub fn recomprimir(origem: &str, lado: Option<u32>, qualidade: u8) -> Result<Str
     Ok(featherslide_io::base64::para_data_url(tipo, &out))
 }
 
+/// [`do_arquivo`] lendo o arquivo, com a mensagem para a barra de status quando não dá.
+pub fn ler(caminho: &std::path::Path) -> Result<(&'static str, Vec<u8>, u32, u32), String> {
+    std::fs::read(caminho).ok().and_then(do_arquivo)
+        .ok_or_else(|| tr("Não consegui abrir essa imagem: formato desconhecido, arquivo estragado ou grande demais.").to_string())
+}
+
 /// Os bytes de uma imagem do disco prontos para o slide: o tipo pelo conteúdo (não pela extensão),
 /// em pé e com no máximo `LIMITE_PIXELS_RASTER` (acima disso o desenho não a mostrava: a foto de
 /// 48 MP de um celular entrava em branco). Devolve `(tipo, bytes, largura, altura)`.

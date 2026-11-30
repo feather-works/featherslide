@@ -366,7 +366,7 @@ pub enum Mensagem {
     ConfigMsg(configuracoes::Msg),
     Propriedades(propriedades::Msg),
     ConfiguracaoSlide(crate::configuracao_slide::Msg),
-    FundoImagemLida(Option<String>),
+    FundoImagemLida(Option<Result<String, String>>),
     DadosMsg(dados_janela::Msg),
     AnimacaoMsg(painel_animacao::Msg),
     Tique,
@@ -379,11 +379,13 @@ pub enum Mensagem {
     ColarImagem(Option<(String, f32, f32)>),
     // Arquivo
     RecentesCarregados(Vec<Recente>),
+    MeusModelosCarregados(Vec<crate::modelos_usuario::MeuModelo>),
     /// A imagem escolhida: o `data:` URL e o tamanho natural em pixels.
-    ImagemLida(Option<(String, f32, f32)>),
+    /// `None` = diálogo cancelado; `Some(Err)` = a imagem não abriu.
+    ImagemLida(Option<Result<(String, f32, f32), String>>),
     SvgLido(Option<Result<featherslide_io::svg::Desenho, String>>),
     SvgExportado(Result<String, String>),
-    ImagemArquivoSubstituida(u64, Option<String>),
+    ImagemArquivoSubstituida(u64, Option<Result<String, String>>),
     ImagemRecomprimida(u64, Result<String, String>),
     ArquivoEscolhidoParaAbrir(Option<PathBuf>),
     ArquivoEscolhidoParaSalvar(Option<PathBuf>),
@@ -575,7 +577,6 @@ impl FeatherSlideApp {
         app.atualizar_arquivos();
 
         app.abrir_argumentos(std::env::args_os().skip(1));
-        app.meus_modelos = crate::modelos_usuario::listar();
         app.n_monitores = crate::monitores::listar().len();
         app.modelos = featherslide_core::modelos::MODELOS
             .iter()
@@ -591,9 +592,14 @@ impl FeatherSlideApp {
             async move { tokio::task::spawn_blocking(move || recentes::carregar(caminhos)).await.unwrap_or_default() },
             Mensagem::RecentesCarregados,
         );
+        // Como os recentes: abrir e desenhar cada modelo do usuário não segura a janela ao iniciar.
+        let modelos = Task::perform(
+            async { tokio::task::spawn_blocking(crate::modelos_usuario::listar).await.unwrap_or_default() },
+            Mensagem::MeusModelosCarregados,
+        );
         // A captura (`FEATHERSLIDE_CAPTURAR`) desenha direto num PNG: sem janela piscando na tela.
         let abrir = if std::env::var_os("FEATHERSLIDE_CAPTURAR").is_some() { Task::none() } else { abrir };
-        (app, Task::batch([abrir, carregar]))
+        (app, Task::batch([abrir, carregar, modelos]))
     }
 
     /// As dicas das caixas vazias ("Clique para adicionar um título"), na língua da interface.
@@ -788,9 +794,8 @@ impl FeatherSlideApp {
                             let arquivo = rfd::AsyncFileDialog::new().add_filter(tr("Imagem"), &["png", "jpg", "jpeg", "webp", "bmp"]).pick_file().await?;
                             let caminho = arquivo.path().to_path_buf();
                             tokio::task::spawn_blocking(move || {
-                                let (mime, bytes, _, _) = crate::imagem_arquivo::do_arquivo(std::fs::read(caminho).ok()?)?;
-                                Some(base64::para_data_url(mime, &bytes))
-                            }).await.ok().flatten()
+                                crate::imagem_arquivo::ler(&caminho).map(|(mime, bytes, _, _)| base64::para_data_url(mime, &bytes))
+                            }).await.ok()
                         }, Mensagem::FundoImagemLida);
                     }
                     C::AplicarTamanho | C::AplicarFundo => {
@@ -807,11 +812,11 @@ impl FeatherSlideApp {
                     outra => if let Some(e) = &mut self.configuracao_slide { e.tratar(outra); },
                 }
             }
-            Mensagem::FundoImagemLida(url) => {
-                if let Some(e) = &mut self.configuracao_slide {
-                    if let Some(url) = url { e.fundo.imagem = url.into(); e.fundo.tipo = "imagem".into(); }
-                }
-            }
+            Mensagem::FundoImagemLida(url) => match url {
+                Some(Ok(url)) => if let Some(e) = &mut self.configuracao_slide { e.fundo.imagem = url.into(); e.fundo.tipo = "imagem".into(); },
+                Some(Err(erro)) => self.status = erro,
+                None => {}
+            },
             Mensagem::Propriedades(acao) => {
                 match acao {
                     propriedades::Msg::Fechar => self.propriedades = None,
@@ -1822,9 +1827,10 @@ impl FeatherSlideApp {
                 }
             }
             Mensagem::RecentesCarregados(lista) => self.recentes = lista,
+            Mensagem::MeusModelosCarregados(lista) => self.meus_modelos = lista,
             Mensagem::ColarImagem(None) => return Task::read_clipboard(Mensagem::ColarDoSistema),
-            Mensagem::ColarImagem(Some(img)) => return self.tratar(Mensagem::ImagemLida(Some(img))),
-            Mensagem::ImagemLida(Some((url, w, h))) => {
+            Mensagem::ColarImagem(Some(img)) => return self.tratar(Mensagem::ImagemLida(Some(Ok(img)))),
+            Mensagem::ImagemLida(Some(Ok((url, w, h)))) => {
                 // Cabe em 70 % do slide, na proporção da imagem, no meio.
                 let (sl, sa) = self.sessao.apresentacao().tamanho();
                 let escala = (sl * 0.7 / w).min(sa * 0.7 / h);
@@ -1835,6 +1841,7 @@ impl FeatherSlideApp {
                     Err(e) => self.status = e,
                 }
             }
+            Mensagem::ImagemLida(Some(Err(erro))) | Mensagem::ImagemArquivoSubstituida(_, Some(Err(erro))) => self.status = erro,
             Mensagem::ImagemLida(None) => {}
             Mensagem::SvgLido(Some(resultado)) => {
                 self.status = match resultado.and_then(|d| self.sessao.svg_inserir(d.elementos,d.tamanho)) {
@@ -1843,7 +1850,7 @@ impl FeatherSlideApp {
             }
             Mensagem::SvgLido(None) => {}
             Mensagem::SvgExportado(resultado) => { self.status = resultado.unwrap_or_else(|e| e); }
-            Mensagem::ImagemArquivoSubstituida(id, Some(imagem)) => {
+            Mensagem::ImagemArquivoSubstituida(id, Some(Ok(imagem))) => {
                 if self.sessao.estado().selecao.contains(&id) {
                     match self.sessao.imagem_substituir(imagem, false) {
                         Ok(_) => self.status = tr("Imagem substituída mantendo tamanho e efeitos").into(),
@@ -3435,9 +3442,8 @@ impl FeatherSlideApp {
                         .pick_file().await.map(|f| f.path().to_path_buf());
                     let Some(caminho) = caminho else { return (id,None) };
                     let img = tokio::task::spawn_blocking(move || {
-                        let (tipo, bytes, _, _) = crate::imagem_arquivo::do_arquivo(std::fs::read(&caminho).ok()?)?;
-                        Some(featherslide_io::base64::para_data_url(tipo,&bytes))
-                    }).await.ok().flatten();
+                        crate::imagem_arquivo::ler(&caminho).map(|(tipo, bytes, _, _)| featherslide_io::base64::para_data_url(tipo,&bytes))
+                    }).await.ok();
                     (id,img)
                 }, |(id,img)| Mensagem::ImagemArquivoSubstituida(id,img));
             }
@@ -4488,12 +4494,10 @@ impl FeatherSlideApp {
                             .map(|f| f.path().to_path_buf())?;
                         tokio::task::spawn_blocking(move || {
                             // O tamanho natural, para a imagem nascer na proporção certa.
-                            let (tipo, bytes, w, h) = crate::imagem_arquivo::do_arquivo(std::fs::read(&caminho).ok()?)?;
-                            Some((base64::para_data_url(tipo, &bytes), w as f32, h as f32))
+                            crate::imagem_arquivo::ler(&caminho).map(|(tipo, bytes, w, h)| (base64::para_data_url(tipo, &bytes), w as f32, h as f32))
                         })
                         .await
                         .ok()
-                        .flatten()
                     },
                     Mensagem::ImagemLida,
                 );

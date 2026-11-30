@@ -48,7 +48,10 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   nos três pontos que leem imagem do disco. Windows: configuração e modelos em `%APPDATA%`, Documentos por `USERPROFILE`.
   `.pptx` exportado: link validado como ao abrir, data do rodapé local. Exportar modelo sobre ele mesmo não o esvazia. Saíram
   `imagem_painel.rs` (nada o abria), `svg::exportar` (o app usa `drawing::exportar_svg`, agora com o teste de ida e volta) e
-  `Sessao::tabela_estrutura`. Ficou: a gravação do agente ao vivo não passa por `gravar_em_ordem`; cinco leitores de cor.
+  `Sessao::tabela_estrutura`. Depois, no mesmo dia: o `slide_salvar` ao vivo grava pela fila do app (`Agente::salvar` =
+  `arquivos::salvar_em_ordem`); a caixa ou célula em edição segue o texto que o agente mudou (`acompanhar_texto_em_edicao`;
+  antes a próxima tecla voltava o texto velho); imagem que não abre dá mensagem (`imagem_arquivo::ler`); a rosca exporta SVG
+  (`EstiloPizza::espessura_anel` 0,45 no `cena()`); os modelos do usuário carregam em fundo ao iniciar. Ficou: cinco leitores de cor.
 - **v0.3.0 (24/11/2026):** interface em inglês e espanhol, caneta/laser/grade ao apresentar, transições no `.pptx`/`.odp`,
   `.pptx` com forma livre (`custGeom`), degradê, entrelinha, caixa alta e a base do texto certa (`desenho::BASE_DO_TEXTO`).
 - **v0.2.2 (16/11/2026):** fontes embutidas no `.pptx` (Barlow Condensed etc.) medidas e desenhadas

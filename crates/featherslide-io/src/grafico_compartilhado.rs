@@ -68,6 +68,8 @@ pub struct GraficoCompartilhadoSlide {
     pub altura: f32,
     pub rotacao: f32,
     pub grafico: Grafico,
+    /// Rosca: o `grafico` é a pizza, desenhada com o furo do slide.
+    pub rosca: bool,
 }
 
 impl GraficoCompartilhadoSlide {
@@ -93,6 +95,8 @@ impl GraficoCompartilhadoSlide {
     pub fn cena(&self) -> Result<Cena, ErroAdaptacaoGrafico> {
         let aparencia = AparenciaGrafico {
             paleta: CORES_SLIDE.to_vec(),
+            // A rosca do slide tem furo de 55 % do raio: anel de 45 %.
+            pizza: self.rosca.then(|| feather_charts::EstiloPizza { espessura_anel: Some(0.45), ..Default::default() }),
             ..Default::default()
         };
         Ok(self.grafico.cena_estilizada(self.largura, self.altura, &aparencia)?)
@@ -169,7 +173,7 @@ fn tipo_comum(nome: &str) -> Result<Tipo, ErroAdaptacaoGrafico> {
         "colunas" => Ok(Tipo::Colunas),
         "barras" => Ok(Tipo::Barras),
         "linhas" => Ok(Tipo::Linhas),
-        "pizza" => Ok(Tipo::Pizza),
+        "pizza" | "rosca" => Ok(Tipo::Pizza),
         "area" => Ok(Tipo::Area),
         _ => Err(ErroAdaptacaoGrafico::TipoNaoSuportado),
     }
@@ -255,7 +259,8 @@ pub fn converter_elemento(e: &Elemento) -> Result<GraficoCompartilhadoSlide, Err
     {
         return Err(ErroAdaptacaoGrafico::DimensaoInvalida);
     }
-    let g = converter_grafico(&dados::ler_grafico(e))?;
+    let legado = dados::ler_grafico(e);
+    let g = converter_grafico(&legado)?;
     Ok(GraficoCompartilhadoSlide {
         id: e.id,
         x: e.x.min(fim_x),
@@ -264,6 +269,7 @@ pub fn converter_elemento(e: &Elemento) -> Result<GraficoCompartilhadoSlide, Err
         altura: e.altura.abs(),
         rotacao: e.rotacao,
         grafico: g,
+        rosca: legado.tipo == "rosca",
     })
 }
 
@@ -284,6 +290,15 @@ mod testes {
             dados: dados::gravar_grafico(&grade),
             ..Elemento::default()
         }
+    }
+
+    #[test]
+    fn rosca_exporta_svg_com_furo() {
+        let g = converter_elemento(&elemento("rosca")).expect("a rosca converte");
+        let svg = g.exportar_svg().expect("a rosca exporta SVG");
+        assert!(svg.contains("<path"), "fatias desenhadas");
+        let pizza = GraficoCompartilhadoSlide { rosca: false, ..g }.exportar_svg().unwrap();
+        assert_ne!(svg, pizza, "a rosca tem furo, não sai igual à pizza");
     }
 
     #[test]

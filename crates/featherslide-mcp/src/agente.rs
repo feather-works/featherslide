@@ -11,4 +11,7 @@ pub struct Agente {
     pub arquivo: Option<PathBuf>,
     /// A sessão é a da janela aberta: o agente edita, mas não troca o documento por outro.
     pub ao_vivo: bool,
+    /// Como gravar `slide_salvar` (`None` = `documentos::salvar`). Ao vivo, o app passa a fila das
+    /// gravações dele: um salvamento automático mais velho não cobre o que o agente salvou.
+    pub salvar: Option<fn(&featherslide_core::modelo::Apresentacao, &std::path::Path) -> Result<(), String>>,
 }
