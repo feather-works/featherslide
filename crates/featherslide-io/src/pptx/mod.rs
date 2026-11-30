@@ -257,23 +257,57 @@ fn caminho_livre(cust: &No, xfrm: &No, flip_h: bool, flip_v: bool) -> Option<(St
         let w = p.num("w").filter(|w| *w > 0.0).or_else(|| ext.and_then(|e| e.num("cx"))).filter(|w| *w > 0.0);
         let h = p.num("h").filter(|h| *h > 0.0).or_else(|| ext.and_then(|e| e.num("cy"))).filter(|h| *h > 0.0);
         let (Some(w), Some(h)) = (w, h) else { continue };
-        let ponto = |n: &No| -> Option<String> {
-            let (x, y) = (n.num("x")? / w, n.num("y")? / h);
-            Some(format!("{} {}", if flip_h { 1.0 - x } else { x }, if flip_v { 1.0 - y } else { y }))
+        // Coordenadas do caminho (EMU do `a:path`) → texto SVG1 de 0 a 1, já espelhado.
+        let fmt = |x: f64, y: f64| -> String {
+            let (x, y) = (x / w, y / h);
+            format!("{} {}", if flip_h { 1.0 - x } else { x }, if flip_v { 1.0 - y } else { y })
         };
         let mut aberto = false;
+        let (mut inicio, mut pena) = ((0.0, 0.0), (0.0, 0.0));
         for c in &p.filhos {
+            if c.nome == "a:arcTo" {
+                // Ângulos em 60 000 avos de grau; o arco começa na pena. Raio com fórmula fica de fora.
+                let (Some(wr), Some(hr), Some(st), Some(sw)) = (c.num("wR"), c.num("hR"), c.num("stAng"), c.num("swAng")) else { continue };
+                if !aberto {
+                    continue;
+                }
+                let (st, sw) = ((st / 60_000.0).to_radians(), (sw / 60_000.0).to_radians());
+                let centro = (pena.0 - wr * st.cos(), pena.1 - hr * st.sin());
+                let partes = (sw.abs() / std::f64::consts::FRAC_PI_2).ceil().max(1.0);
+                let passo = sw / partes;
+                let k = 4.0 / 3.0 * (passo / 4.0).tan();
+                let mut a = st;
+                for _ in 0..partes as usize {
+                    let b = a + passo;
+                    let (p1, p2) = (
+                        (pena.0 - k * wr * a.sin(), pena.1 + k * hr * a.cos()),
+                        (centro.0 + wr * b.cos() + k * wr * b.sin(), centro.1 + hr * b.sin() - k * hr * b.cos()),
+                    );
+                    pena = (centro.0 + wr * b.cos(), centro.1 + hr * b.sin());
+                    svg.push_str(&format!("C {} {} {}\n", fmt(p1.0, p1.1), fmt(p2.0, p2.1), fmt(pena.0, pena.1)));
+                    a = b;
+                }
+                continue;
+            }
             // Ponto com fórmula (nome de guia) não tem número: o comando fica de fora.
-            let Some(pts) = c.filhos("a:pt").map(ponto).collect::<Option<Vec<_>>>() else { continue };
-            // shortcut: `a:arcTo` fica de fora (o arco vira o próximo trecho reto); fazer se aparecer arquivo com ele.
+            let Some(pts) = c.filhos("a:pt").map(|n| Some((n.num("x")?, n.num("y")?))).collect::<Option<Vec<_>>>() else { continue };
             let linha = match (c.nome.as_str(), pts.as_slice()) {
-                ("a:moveTo", [a]) => format!("M {a}"),
-                ("a:lnTo", [a]) if aberto => format!("L {a}"),
-                ("a:quadBezTo", [a, b]) if aberto => format!("Q {a} {b}"),
-                ("a:cubicBezTo", [a, b, d]) if aberto => format!("C {a} {b} {d}"),
-                ("a:close", []) if aberto => "Z".into(),
+                ("a:moveTo", [a]) => {
+                    inicio = *a;
+                    format!("M {}", fmt(a.0, a.1))
+                }
+                ("a:lnTo", [a]) if aberto => format!("L {}", fmt(a.0, a.1)),
+                ("a:quadBezTo", [a, b]) if aberto => format!("Q {} {}", fmt(a.0, a.1), fmt(b.0, b.1)),
+                ("a:cubicBezTo", [a, b, d]) if aberto => format!("C {} {} {}", fmt(a.0, a.1), fmt(b.0, b.1), fmt(d.0, d.1)),
+                ("a:close", []) if aberto => {
+                    pena = inicio;
+                    "Z".into()
+                }
                 _ => continue,
             };
+            if let Some(ultimo) = pts.last() {
+                pena = *ultimo;
+            }
             aberto = true;
             svg.push_str(&linha);
             svg.push('\n');

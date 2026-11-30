@@ -492,19 +492,28 @@ fn pptx_forma_livre_vira_caminho_e_degrade_vira_gradiente() {
     // Antes de 24/11/2026 toda `a:custGeom` virava um retângulo cheio por cima do slide.
     let cheia = r#"<p:sp><p:nvSpPr><p:cNvPr id="9" name="onda"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="1270000"/></a:xfrm><a:custGeom><a:pathLst><a:path w="100" h="100"><a:moveTo><a:pt x="0" y="100"/></a:moveTo><a:cubicBezTo><a:pt x="0" y="0"/><a:pt x="100" y="0"/><a:pt x="100" y="100"/></a:cubicBezTo><a:close/></a:path></a:pathLst></a:custGeom><a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="0000FF"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent1"/></a:gs></a:gsLst><a:lin ang="5400000"/></a:gradFill></p:spPr></p:sp>"#;
     let traco = r#"<p:sp><p:nvSpPr><p:cNvPr id="10" name="linha"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm flipH="1"><a:off x="0" y="0"/><a:ext cx="1270000" cy="1270000"/></a:xfrm><a:custGeom><a:pathLst><a:path w="10" h="10" fill="none"><a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="10" y="5"/></a:lnTo></a:path></a:pathLst></a:custGeom><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln></p:spPr></p:sp>"#;
+    // Quarto de círculo com `a:arcTo` (de 180° a 270°): antes o arco sumia e o canto ficava reto.
+    let arco = r#"<p:sp><p:nvSpPr><p:cNvPr id="11" name="arco"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="1270000"/></a:xfrm><a:custGeom><a:pathLst><a:path w="100" h="100"><a:moveTo><a:pt x="0" y="50"/></a:moveTo><a:arcTo wR="50" hR="50" stAng="10800000" swAng="5400000"/><a:lnTo><a:pt x="50" y="50"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill></p:spPr></p:sp>"#;
     let mut z = zip::ZipArchive::new(Cursor::new(pptx_minimo())).unwrap();
     let mut partes = Vec::new();
     for i in 0..z.len() {
         let mut f = z.by_index(i).unwrap();
         let mut c = String::new();
         std::io::Read::read_to_string(&mut f, &mut c).unwrap();
-        partes.push((f.name().to_string(), c.replace("</p:grpSp>\n</p:spTree>", &format!("</p:grpSp>{cheia}{traco}</p:spTree>"))));
+        partes.push((f.name().to_string(), c.replace("</p:grpSp>\n</p:spTree>", &format!("</p:grpSp>{cheia}{traco}{arco}</p:spTree>"))));
     }
     let partes: Vec<(&str, &str)> = partes.iter().map(|(n, c)| (n.as_str(), c.as_str())).collect();
     let ap = pptx::ler(&zip(&partes)).unwrap();
     let livres: Vec<_> = ap.slides[0].elementos.iter().filter(|e| e.tipo == Tipo::Caminho).collect();
-    assert_eq!(livres.len(), 2);
+    assert_eq!(livres.len(), 3);
     let (onda, linha) = (livres[0], livres[1]);
+    let k = 4.0 / 3.0 * (std::f64::consts::FRAC_PI_8).tan() * 0.5;
+    let fim: Vec<&str> = livres[2].dados.lines().collect();
+    assert_eq!(fim[2], "M 0 0.5");
+    let c: Vec<f64> = fim[3].strip_prefix("C ").unwrap().split(' ').map(|v| v.parse().unwrap()).collect();
+    let esperado = [0.0, 0.5 - k, 0.5 - k, 0.0, 0.5, 0.0];
+    assert!(c.iter().zip(esperado).all(|(a, b)| (a - b).abs() < 1e-9), "{c:?}");
+    assert_eq!(&fim[4..], ["L 0.5 0.5", "Z"]);
     assert_eq!(onda.dados, "SVG1\nnormal\nM 0 1\nC 0 0 1 0 1 1\nZ\n");
     let g = onda.gradiente.as_ref().expect("degradê");
     assert_eq!((g.angulo, g.pontos[0].cor.as_str(), g.pontos[1].cor.as_str()), (90.0, "#0000ff", "#ff0000"));

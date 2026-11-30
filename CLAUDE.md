@@ -21,6 +21,7 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   `slidenum` pelo número, marcador de espaço invisível não vira "•", `alphaModFix` vira `Elemento::opacidade`; fonte que
   não existe (nem embutida) desenha na Liberation/Arial com que `medida` mediu (`desenho::fonte_para_desenhar`, via `fontdb`).
   `FEATHERSLIDE_CAPTURAR` não abre janela (o usuário reclamou do pisca-pisca).
+  30/11: `a:arcTo` da forma livre vira curvas Bézier (antes o arco sumia e o canto ficava reto).
 - **v0.3.0 (24/11/2026):** interface em inglês e espanhol, caneta/laser/grade ao apresentar, transições no `.pptx`/`.odp`,
   `.pptx` com forma livre (`custGeom`), degradê, entrelinha, caixa alta e a base do texto certa (`desenho::BASE_DO_TEXTO`).
 - **v0.2.2 (16/11/2026):** fontes embutidas no `.pptx` (Barlow Condensed etc.) medidas e desenhadas
