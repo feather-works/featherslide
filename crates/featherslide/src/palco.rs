@@ -4,7 +4,7 @@
 use std::time::Instant;
 
 use featherslide_core::quadro::Quadro;
-use pelicano::{Captured, Color, Event, FillRule, Key, MouseButton, NamedKey, Path, Point, Program, Rect as Rectangle, Renderer, Size, Stroke, Theme, Transform};
+use pelicano::{Captured, Color, CursorIcon, Event, FillRule, Key, MouseButton, NamedKey, Path, Point, Program, Rect as Rectangle, Renderer, Size, Stroke, Theme, Transform};
 
 use crate::desenho::{pintar_quadro, posicoes_alcas_giradas, preencher_ret, traco};
 
@@ -421,6 +421,15 @@ impl Program<PalcoMensagem> for PalcoPrograma {
         capturou
     }
 
+    fn mouse_interaction(&self, state: &PalcoEstado, bounds: Rectangle, cursor: Option<Point>) -> CursorIcon {
+        let (Some(q), Some(c)) = (&self.quadro, cursor) else { return CursorIcon::Default };
+        let pos = Point::new(c.x - bounds.x, c.y - bounds.y);
+        if state.divisa_arrasto.is_some() || self.divisa_sob(q, pos, self.geometria(bounds.size(), q)).is_some() {
+            return CursorIcon::ColResize;
+        }
+        CursorIcon::Default
+    }
+
     fn draw(&self, state: &PalcoEstado, renderer: &mut Renderer, bounds: Rectangle, _theme: &Theme, cursor: Option<Point>) {
         // O `ProgramCanvas` já recorta pela área do palco.
         self.desenhar(state, renderer, bounds, Cursor(cursor));
@@ -428,6 +437,14 @@ impl Program<PalcoMensagem> for PalcoPrograma {
 }
 
 impl PalcoPrograma {
+    /// A divisa entre colunas da tabela selecionada sob o ponto (pixels da área), se houver.
+    fn divisa_sob(&self, quadro: &Quadro, pos: Point, (escala, ox, oy): (f32, f32, f32)) -> Option<(u64, usize)> {
+        let e = self.unico_selecionado(quadro).filter(|e| e.rotacao == 0.0 && e.altura > 0.0)?;
+        let dentro = pos.y >= oy + e.y * escala && pos.y <= oy + (e.y + e.altura) * escala;
+        let i = e.divisas.iter().position(|d| dentro && (ox + d * escala - pos.x).abs() <= 4.0)?;
+        Some((e.id, i))
+    }
+
     fn atualizar(&self, state: &mut PalcoEstado, event: &Event, bounds: Rectangle, cursor: Cursor) -> (Captured, Option<PalcoMensagem>) {
         let quadro = match &self.quadro {
             Some(q) => q,
@@ -595,15 +612,12 @@ impl PalcoPrograma {
                         }
                     }
                     // A divisa entre duas colunas da tabela selecionada: arrastar muda a largura delas.
-                    if let Some(e) = self.unico_selecionado(quadro).filter(|e| e.rotacao == 0.0 && e.altura > 0.0) {
-                        let dentro = pos.y >= oy + e.y * escala && pos.y <= oy + (e.y + e.altura) * escala;
-                        if let Some(i) = e.divisas.iter().position(|d| dentro && (ox + d * escala - pos.x).abs() <= 4.0) {
-                            state.divisa_arrasto = Some((e.id, i));
-                            state.inicio_arrasto = Some(pos);
-                            state.ultimo_ponto = Some(pos);
-                            state.andou = true;
-                            return (Captured::Yes, None);
-                        }
+                    if let Some(d) = self.divisa_sob(quadro, pos, (escala, ox, oy)) {
+                        state.divisa_arrasto = Some(d);
+                        state.inicio_arrasto = Some(pos);
+                        state.ultimo_ponto = Some(pos);
+                        state.andou = true;
+                        return (Captured::Yes, None);
                     }
                     // A alça de rotação (bolinha em cima do elemento selecionado).
                     if let Some(e) = self.unico_selecionado(quadro) {
