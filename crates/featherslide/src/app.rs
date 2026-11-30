@@ -1534,6 +1534,11 @@ impl FeatherSlideApp {
                         }
                     }
                     PalcoMensagem::Pan { x, y } => self.pan = (x, y),
+                    PalcoMensagem::Divisa { id, divisa, x } => {
+                        if let Err(e) = self.sessao.tabela_divisa_mover(id, divisa, x) {
+                            self.status = e;
+                        }
+                    }
                     PalcoMensagem::Cantos { raios } => {
                         let r = (raios[0] * 100.0).round() / 100.0;
                         if let Some(el) = self.sessao.slide().elementos.iter().find(|e| self.sessao.estado().selecao.contains(&e.id)) {
@@ -6890,6 +6895,21 @@ fn exportar_pptx_grava_e_avisa_o_que_ficou_de_fora() {
     app.sessao = featherslide_core::sessao::Sessao::nova(ap);
     assert!(app.exportar_pptx(&destino).contains("1 elemento(s) sem equivalente"), "o desenho livre ainda fica de fora");
     std::fs::remove_dir_all(pasta).unwrap();
+}
+
+#[cfg(test)]
+#[test]
+fn arrastar_a_divisa_da_tabela_muda_a_largura_e_desfaz_num_passo() {
+    let mut app = FeatherSlideApp::default();
+    app.sessao.tabela_inserir(2, 3).unwrap();
+    let id = app.sessao.estado().selecao[0];
+    let tabela = |app: &FeatherSlideApp| app.sessao.slide().elementos.iter().find(|e| e.id == id).unwrap().clone();
+    let t = tabela(&app);
+    let _ = app.update(Mensagem::Palco(crate::palco::PalcoMensagem::Divisa { id, divisa: 0, x: t.x + t.largura / 2.0 }));
+    let f = featherslide_core::dados::fracoes_colunas(&tabela(&app), 3);
+    assert!((f[0] - 0.5).abs() < 0.001 && (f[2] - 1.0 / 3.0).abs() < 0.001, "{f:?}");
+    app.sessao.desfazer().unwrap();
+    assert!(tabela(&app).ajustes.len() <= 3, "Ctrl+Z volta as larguras iguais");
 }
 
 #[cfg(test)]

@@ -235,7 +235,7 @@ fn quadro_grafico(e: &Elemento, id: usize, nome: &str, uri: &str, dentro: &str) 
 fn tabela(e: &Elemento, id: usize) -> String {
     let g = featherslide_core::dados::ler_tabela(e);
     let (linhas, colunas) = (g.len().max(1), g.first().map_or(1, Vec::len).max(1));
-    let (larg, alt) = (emu(e.largura.abs()) / colunas as i64, emu(e.altura.abs()) / linhas as i64);
+    let alt = emu(e.altura.abs()) / linhas as i64;
     let est = &e.estilo;
     let cabecalho = hex(&e.preenchimento).unwrap_or_else(|| "E8F0FE".into());
     let borda = if e.espessura <= 0.0 { None } else { Some(hex(&e.contorno).unwrap_or_else(|| "BDC1C6".into())) };
@@ -257,8 +257,8 @@ fn tabela(e: &Elemento, id: usize) -> String {
     };
     let n = g.len();
     let mut t = format!(r#"<a:tbl><a:tblPr firstRow="1"{}{}{}/><a:tblGrid>"#, if faixas { r#" bandRow="1""# } else { "" }, if primeira_coluna { r#" firstCol="1""# } else { "" }, if totais { r#" lastRow="1""# } else { "" });
-    for _ in 0..colunas {
-        let _ = write!(t, r#"<a:gridCol w="{larg}"/>"#);
+    for f in featherslide_core::dados::fracoes_colunas(e, colunas) {
+        let _ = write!(t, r#"<a:gridCol w="{}"/>"#, (f * emu(e.largura.abs()) as f32).round() as i64);
     }
     t.push_str("</a:tblGrid>");
     for (r, linha) in g.iter().enumerate() {

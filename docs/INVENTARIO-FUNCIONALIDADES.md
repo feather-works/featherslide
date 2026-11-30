@@ -606,7 +606,7 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [ ] **FTS-0460** — Mesclar células. **Pendente**.
 - [ ] **FTS-0461** — Dividir células. **Pendente**.
 - [ ] **FTS-0462** — Redimensionar linhas. **Pendente**.
-- [ ] **FTS-0463** — Redimensionar colunas. **Pendente**.
+- [/] **FTS-0463** — Redimensionar colunas. **Parcial**: com a tabela selecionada, arrastar a divisa entre duas colunas muda as duas (mínimo 12 pt, um Ctrl+Z); larguras em `Elemento::ajustes[3..]` (`dados::fracoes_colunas`), no `.fsdz` e no `.pptx` (`a:gridCol`, ida e volta). Inserir/apagar coluna volta às larguras iguais; tabela girada não arrasta; o cursor do mouse não muda sobre a divisa.
 - [ ] **FTS-0464** — Distribuir linhas. **A verificar**.
 - [ ] **FTS-0465** — Distribuir colunas. **A verificar**.
 - [x] **FTS-0466** — Ajustar dimensões da tabela. **Feito**.

@@ -112,6 +112,8 @@ pub enum PalcoMensagem {
     TextoPressionou { x: f32, y: f32, duplo: bool },
     /// Arrastando com o botão apertado: estende a seleção até este ponto.
     TextoArrastou { x: f32, y: f32 },
+    /// Soltou a divisa entre duas colunas da tabela: a divisa (0 = depois da 1ª coluna) e o x novo.
+    Divisa { id: u64, divisa: usize, x: f32 },
 }
 
 #[derive(Default)]
@@ -139,6 +141,8 @@ pub struct PalcoEstado {
     /// Selecionando texto com o mouse dentro da caixa em edição.
     texto_arrasto: bool,
     gradiente_arrasto: Option<usize>,
+    /// Arrastando a divisa entre duas colunas de uma tabela: a tabela e qual divisa.
+    divisa_arrasto: Option<(u64, usize)>,
 }
 
 pub struct PalcoPrograma {
@@ -590,6 +594,17 @@ impl PalcoPrograma {
                             return (Captured::Yes, None);
                         }
                     }
+                    // A divisa entre duas colunas da tabela selecionada: arrastar muda a largura delas.
+                    if let Some(e) = self.unico_selecionado(quadro).filter(|e| e.rotacao == 0.0 && e.altura > 0.0) {
+                        let dentro = pos.y >= oy + e.y * escala && pos.y <= oy + (e.y + e.altura) * escala;
+                        if let Some(i) = e.divisas.iter().position(|d| dentro && (ox + d * escala - pos.x).abs() <= 4.0) {
+                            state.divisa_arrasto = Some((e.id, i));
+                            state.inicio_arrasto = Some(pos);
+                            state.ultimo_ponto = Some(pos);
+                            state.andou = true;
+                            return (Captured::Yes, None);
+                        }
+                    }
                     // A alça de rotação (bolinha em cima do elemento selecionado).
                     if let Some(e) = self.unico_selecionado(quadro) {
                         let (c, h) = alca_de_giro(e, ox, oy, escala);
@@ -685,6 +700,15 @@ impl PalcoPrograma {
                     }
                 }
             }
+            Event::MouseReleased(MouseButton::Left) if state.divisa_arrasto.is_some() => {
+                let arrasto = state.divisa_arrasto.take();
+                let fim = state.ultimo_ponto.take();
+                state.inicio_arrasto = None;
+                state.andou = false;
+                if let (Some((id, divisa)), Some(p)) = (arrasto, fim) {
+                    return (Captured::Yes, Some(PalcoMensagem::Divisa { id, divisa, x: (p.x - ox) / escala }));
+                }
+            }
             Event::MouseReleased(MouseButton::Left) if state.girando.is_some() => {
                 let (id, c) = state.girando.take().unwrap_or((0, Point::ORIGIN));
                 let fim = state.ultimo_ponto.take();
@@ -743,7 +767,7 @@ impl PalcoPrograma {
 
         // Prévia do arrasto: o motor só é chamado ao soltar.
         let (desloc, guias) = match (state.inicio_arrasto, state.ultimo_ponto) {
-            (Some(i), Some(u)) if state.andou && !state.area && state.alca.is_none() && state.girando.is_none() && state.canto_arrasto.is_none() && state.recorte_arrasto.is_none() => {
+            (Some(i), Some(u)) if state.andou && !state.area && state.alca.is_none() && state.girando.is_none() && state.canto_arrasto.is_none() && state.recorte_arrasto.is_none() && state.divisa_arrasto.is_none() => {
                 let (dx, dy, guias) = self.encaixar(quadro, (u.x - i.x) / escala, (u.y - i.y) / escala, escala);
                 ((dx, dy), guias)
             }
@@ -850,6 +874,13 @@ impl PalcoPrograma {
             for p in alcas_de_canto(e, ox + desloc.0 * escala, oy + desloc.1 * escala, escala) {
                 if let Some(c) = Path::circle(p, 5.0) { frame.fill_path(&c, Color::rgb8(0xff, 0xb3, 0x00), FillRule::NonZero); }
                 if let Some(c) = Path::circle(p, 5.0) { traco(frame, &c, 1.5, Color::WHITE); };
+            }
+        }
+        // A divisa sendo arrastada: uma linha onde a coluna vai terminar.
+        if let (Some((id, _)), Some(u)) = (state.divisa_arrasto, state.ultimo_ponto) {
+            if let Some(e) = quadro.elementos.iter().find(|e| e.id == id) {
+                let x = u.x.clamp(ox + e.x * escala, ox + (e.x + e.largura) * escala);
+                riscar(frame, Path::line(Point::new(x, oy + e.y * escala), Point::new(x, oy + (e.y + e.altura) * escala)), (2.0, crate::tema::COR_AZUL_ACENTO()));
             }
         }
         if let Some(e) = self.unico_selecionado(quadro_pintado) {

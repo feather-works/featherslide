@@ -101,6 +101,10 @@ pub struct ElementoDesenhado {
     /// O retângulo (x, y, largura, altura) para o qual as primitivas foram calculadas: a
     /// interface usa para esticar o desenho enquanto se puxa uma alça.
     pub base: [f32; 4],
+    /// As divisas entre as colunas de uma tabela, em x do slide (vazio nos outros tipos): onde se
+    /// arrasta para mudar a largura.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub divisas: Vec<f32>,
 }
 
 /// O slide pronto para desenhar.
@@ -312,6 +316,7 @@ fn desenhar(e: &Elemento, dicas: &Dicas, editor: bool) -> ElementoDesenhado {
             _ => Vec::new(),
         },
         base: [e.x, e.y, e.largura, e.altura],
+        divisas: if e.tipo == Tipo::Tabela { dados::divisas_colunas(e) } else { Vec::new() },
     }
 }
 

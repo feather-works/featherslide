@@ -152,6 +152,57 @@ fn caixa(e: &Elemento) -> (f32, f32, f32, f32) {
     (e.x.min(e.x + e.largura), e.y.min(e.y + e.altura), e.largura.abs(), e.altura.abs())
 }
 
+/// A largura de cada uma das `m` colunas, em fração da tabela (somam 1). Ficam em `Elemento::ajustes`
+/// depois das três opções de estilo; sem elas, ou com outra contagem de colunas, todas iguais.
+// shortcut: inserir ou apagar coluna volta às larguras iguais; levar as larguras junto se pedirem.
+pub fn fracoes_colunas(e: &Elemento, m: usize) -> Vec<f32> {
+    match e.ajustes.get(3..) {
+        Some(v) if v.len() == m && v.iter().all(|f| f.is_finite() && *f > 0.0) => {
+            let soma: f32 = v.iter().sum();
+            v.iter().map(|f| f / soma).collect()
+        }
+        _ => vec![1.0 / m.max(1) as f32; m],
+    }
+}
+
+/// Onde começa cada coluna e onde termina a última (`m + 1` posições x, em pontos do slide).
+fn bordas_x(e: &Elemento, m: usize) -> Vec<f32> {
+    let (x, _, w, _) = caixa(e);
+    let mut bordas = vec![x];
+    let mut acc = x;
+    for f in fracoes_colunas(e, m) {
+        acc += f * w;
+        bordas.push(acc);
+    }
+    bordas
+}
+
+/// As divisas entre as colunas (sem as bordas de fora), em x do slide: onde se arrasta para alargar.
+pub fn divisas_colunas(e: &Elemento) -> Vec<f32> {
+    let m = ler_tabela(e)[0].len();
+    let b = bordas_x(e, m);
+    b[1..m].to_vec()
+}
+
+/// A tabela com a divisa `divisa` (0 = entre a 1ª e a 2ª coluna) levada ao x do slide: só as duas
+/// colunas vizinhas mudam, e nenhuma fica com menos de 12 pt.
+pub fn mover_divisa(e: &mut Elemento, divisa: usize, x_novo: f32) -> bool {
+    let m = ler_tabela(e)[0].len();
+    let (_, _, w, _) = caixa(e);
+    if divisa + 1 >= m || w <= 0.0 || !x_novo.is_finite() {
+        return false;
+    }
+    let b = bordas_x(e, m);
+    let minimo = 12.0_f32.min((b[divisa + 2] - b[divisa]) / 2.0);
+    let x_novo = x_novo.clamp(b[divisa] + minimo, b[divisa + 2] - minimo);
+    let mut fr = fracoes_colunas(e, m);
+    fr[divisa] = (x_novo - b[divisa]) / w;
+    fr[divisa + 1] = (b[divisa + 2] - x_novo) / w;
+    let opcoes = opcoes_tabela(e).map(|v| if v { 1.0 } else { 0.0 });
+    e.ajustes = opcoes.into_iter().chain(fr).collect();
+    true
+}
+
 /// O retângulo (x, y, largura, altura) da célula (`linha`, `coluna`).
 pub fn celula_retangulo(e: &Elemento, linha: usize, coluna: usize) -> Option<[f32; 4]> {
     let g = ler_tabela(e);
@@ -159,9 +210,10 @@ pub fn celula_retangulo(e: &Elemento, linha: usize, coluna: usize) -> Option<[f3
     if linha >= n || coluna >= m {
         return None;
     }
-    let (x, y, w, h) = caixa(e);
-    let (cw, rh) = (w / m as f32, h / n as f32);
-    Some([x + coluna as f32 * cw, y + linha as f32 * rh, cw, rh])
+    let (_, y, _, h) = caixa(e);
+    let b = bordas_x(e, m);
+    let rh = h / n as f32;
+    Some([b[coluna], y + linha as f32 * rh, b[coluna + 1] - b[coluna], rh])
 }
 
 /// A célula sob o ponto (x, y) do slide.
@@ -172,7 +224,7 @@ pub fn celula_no_ponto(e: &Elemento, px: f32, py: f32) -> Option<(usize, usize)>
     if px < x || py < y || px > x + w || py > y + h || w <= 0.0 || h <= 0.0 {
         return None;
     }
-    let c = (((px - x) / (w / m as f32)) as usize).min(m - 1);
+    let c = bordas_x(e, m)[1..].iter().position(|&b| px <= b).unwrap_or(m - 1);
     let r = (((py - y) / (h / n as f32)) as usize).min(n - 1);
     Some((r, c))
 }
@@ -207,15 +259,16 @@ pub fn primitivas_tabela(e: &Elemento) -> Vec<Primitiva> {
     let g = ler_tabela(e);
     let (n, m) = (g.len(), g[0].len());
     let [faixas, primeira_coluna, totais] = opcoes_tabela(e);
-    let (x, y, w, h) = caixa(e);
-    let (cw, rh) = (w / m as f32, h / n as f32);
+    let (_, y, _, h) = caixa(e);
+    let bordas = bordas_x(e, m);
+    let rh = h / n as f32;
     let borda = if e.espessura <= 0.0 { "" } else if e.contorno.is_empty() { "#bdc1c6" } else { e.contorno.as_str() };
     let cabecalho = if e.preenchimento.is_empty() { "#e8f0fe" } else { e.preenchimento.as_str() };
     let est = &e.estilo;
     let mut p = Vec::new();
     for (r, linha) in g.iter().enumerate() {
         for (c, celula) in linha.iter().enumerate() {
-            let (cx, cy) = (x + c as f32 * cw, y + r as f32 * rh);
+            let (cx, cy, cw) = (bordas[c], y + r as f32 * rh, bordas[c + 1] - bordas[c]);
             let destaque = r == 0 || (totais && r + 1 == n && n > 1);
             let faixa = if e.preenchimento.is_empty() { "#f8f9fa".to_string() } else { mistura_branco(cabecalho, 0.85) };
             let fundo = if destaque { cabecalho } else if faixas && r % 2 == 0 { faixa.as_str() } else { "#ffffff" };
@@ -485,6 +538,24 @@ mod testes_rosca_area {
         let a = primitivas_grafico(&grafico("area"));
         assert_eq!(a.iter().filter(|q| matches!(q, Primitiva::Poligono { .. })).count(), 2, "uma área por série");
         assert_eq!(grafico_exemplo("rosca").titulo, "Gráfico de rosca");
+    }
+
+    #[test]
+    fn arrastar_a_divisa_alarga_uma_coluna_e_estreita_a_vizinha() {
+        let grade: Grade = vec![vec!["a".into(), "b".into(), "c".into()]; 2];
+        let mut e = Elemento { tipo: Tipo::Tabela, x: 100.0, y: 0.0, largura: 300.0, altura: 60.0, dados: gravar_tabela(&grade), ajustes: vec![0.0, 1.0, 0.0], ..Elemento::default() };
+        assert_eq!(divisas_colunas(&e), vec![200.0, 300.0]);
+        assert!(mover_divisa(&mut e, 0, 250.0));
+        assert_eq!(opcoes_tabela(&e), [false, true, false], "as opções de estilo ficam");
+        let larguras: Vec<f32> = (0..3).map(|c| celula_retangulo(&e, 0, c).unwrap()[2]).collect();
+        assert!((larguras[0] - 150.0).abs() < 0.01 && (larguras[1] - 50.0).abs() < 0.01 && (larguras[2] - 100.0).abs() < 0.01, "{larguras:?}");
+        assert_eq!(celula_no_ponto(&e, 240.0, 10.0), Some((0, 0)));
+        assert_eq!(celula_no_ponto(&e, 260.0, 10.0), Some((0, 1)));
+        assert!(mover_divisa(&mut e, 1, 10_000.0));
+        assert!((celula_retangulo(&e, 0, 2).unwrap()[2] - 12.0).abs() < 0.01, "a coluna não some");
+        assert!(!mover_divisa(&mut e, 2, 0.0), "não há divisa depois da última coluna");
+        let p = primitivas_tabela(&e);
+        assert!(p.iter().any(|q| matches!(q, Primitiva::Ret { w, .. } if (*w - 150.0).abs() < 0.01)));
     }
 
     #[test]

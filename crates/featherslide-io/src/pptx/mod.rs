@@ -629,9 +629,15 @@ impl Leitor<'_> {
         if let Some(sz) = sz {
             estilo.tamanho = (sz / 100.0) as f32 * self.escala;
         }
+        // As larguras das colunas (`a:gridCol`), depois das opções de estilo padrão; iguais, ficam de fora.
+        let larguras: Vec<f32> = tbl.filho("a:tblGrid").map_or(Vec::new(), |g| g.filhos("a:gridCol").filter_map(|c| c.num("w")).map(|w| w as f32).collect());
+        let colunas = grade.iter().map(Vec::len).max().unwrap_or(0);
+        let desiguais = larguras.len() == colunas && larguras.iter().all(|w| *w > 0.0) && larguras.iter().any(|w| (w - larguras[0]).abs() > 1.0);
+        let ajustes = if desiguais { [1.0, 0.0, 0.0].into_iter().chain(larguras).collect() } else { Vec::new() };
         Some(Elemento {
             id: self.novo_id(),
             tipo: Tipo::Tabela,
+            ajustes,
             papel: Papel::Livre,
             x,
             y,

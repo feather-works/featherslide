@@ -56,6 +56,9 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
   desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não
   encolhe a letra: cresce para baixo ao receber texto (`quadro::altura_para_caber` em `texto_definir`; nunca diminui).
+  Tabela: arrastar a divisa entre duas colunas (tabela selecionada, sem giro) muda a largura delas (`PalcoMensagem::Divisa` →
+  `Sessao::tabela_divisa_mover`); as frações ficam em `Elemento::ajustes[3..]`, depois das três opções de estilo
+  (`dados::fracoes_colunas`, `ElementoDesenhado::divisas`), e vão ao `.pptx` como `a:gridCol`. Coluna nova volta às iguais.
 - **v0.3.0 (24/11/2026):** interface em inglês e espanhol, caneta/laser/grade ao apresentar, transições no `.pptx`/`.odp`,
   `.pptx` com forma livre (`custGeom`), degradê, entrelinha, caixa alta e a base do texto certa (`desenho::BASE_DO_TEXTO`).
 - **v0.2.2 (16/11/2026):** fontes embutidas no `.pptx` (Barlow Condensed etc.) medidas e desenhadas

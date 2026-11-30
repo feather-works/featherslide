@@ -299,7 +299,9 @@ impl Sessao {
         }
         self.editar(|s| {
             for e in s.selecionados_mut().filter(|e| e.tipo == Tipo::Tabela) {
-                e.ajustes = opcoes.iter().map(|&v| if v { 1.0 } else { 0.0 }).collect();
+                // As larguras das colunas vêm depois das opções e ficam.
+                let larguras = e.ajustes.get(3..).unwrap_or_default().to_vec();
+                e.ajustes = opcoes.iter().map(|&v| if v { 1.0 } else { 0.0 }).chain(larguras).collect();
             }
             Ok((vec![s.atual], false))
         })
@@ -380,6 +382,18 @@ impl Sessao {
         let dados = dados.to_owned();
         self.editar(|s| {
             s.elemento_do_tipo(id, Tipo::Tabela)?.dados = dados;
+            Ok((vec![s.atual], false))
+        })
+    }
+
+    /// Arrasta a divisa `divisa` da tabela `id` (0 = entre a 1ª e a 2ª coluna) até o x do slide.
+    pub fn tabela_divisa_mover(&mut self, id: u64, divisa: usize, x: f32) -> Result<Mudanca, String> {
+        let mut e = self.slide().elementos.iter().find(|e| e.id == id && e.tipo == Tipo::Tabela).ok_or("Essa tabela não está no slide.")?.clone();
+        if !crate::dados::mover_divisa(&mut e, divisa, x) {
+            return Err("Essa divisa não existe na tabela.".into());
+        }
+        self.editar(|s| {
+            s.elemento_do_tipo(id, Tipo::Tabela)?.ajustes = e.ajustes;
             Ok((vec![s.atual], false))
         })
     }

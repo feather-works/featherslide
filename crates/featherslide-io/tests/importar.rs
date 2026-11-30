@@ -419,11 +419,16 @@ fn pptx_tabela_volta_ao_abrir() {
     grade[0][0] = "Mês".into();
     grade[1][1] = "linha 1\nlinha 2".into();
     let mut ap = s.apresentacao().clone();
-    ap.slides[0].elementos.iter_mut().find(|e| e.tipo == Tipo::Tabela).unwrap().dados = featherslide_core::dados::gravar_tabela(&grade);
+    let tabela = ap.slides[0].elementos.iter_mut().find(|e| e.tipo == Tipo::Tabela).unwrap();
+    tabela.dados = featherslide_core::dados::gravar_tabela(&grade);
+    let meio = tabela.x + tabela.largura * 0.7;
+    featherslide_core::dados::mover_divisa(tabela, 0, meio);
     let lida = pptx::ler(&pptx::gravar::gravar(&ap, "").unwrap().bytes).unwrap();
     let t = lida.slides[0].elementos.iter().find(|e| e.tipo == Tipo::Tabela).expect("a tabela sumiu ao abrir");
     assert_eq!(featherslide_core::dados::ler_tabela(t), grade);
     assert!((t.largura - original.largura).abs() < 1.0 && (t.x - original.x).abs() < 1.0);
+    let f = featherslide_core::dados::fracoes_colunas(t, 2);
+    assert!((f[0] - 0.7).abs() < 0.001, "a largura das colunas volta: {f:?}");
 }
 
 #[test]
