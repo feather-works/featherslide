@@ -133,16 +133,10 @@ fn linhas_de(e: &Elemento, texto: &str) -> Vec<LinhaDeTexto> {
         return Vec::new();
     }
     let est = &e.estilo;
-    let entrelinha = if est.entrelinha > 0.0 { est.entrelinha } else { ENTRELINHA };
-    let [m_esq, m_cima, m_dir, m_baixo] = e.margens();
-    let util = (e.largura - m_esq - m_dir).max(est.tamanho);
+    let [m_esq, m_cima, _, m_baixo] = e.margens();
     let duas_colunas = est.colunas == 2;
-    let larg_col = if duas_colunas { ((util - MARGEM_X) / 2.0).max(est.tamanho) } else { util };
     let personalizado = !e.indices_texto.is_empty() || e.espacamento_letras != 0.0;
-    let quebradas: Vec<String> = if personalizado { quebrar_personalizado(e,texto,larg_col) } else { texto.split('\n').flat_map(|p| medida::quebrar_na_fonte(p, est.tamanho, est.negrito, est.italico, &est.fonte, larg_col)).collect() };
-    let total_linhas = quebradas.len();
-    let corte = if duas_colunas { total_linhas.div_ceil(2) } else { total_linhas };
-    let passo = est.tamanho * entrelinha;
+    let (quebradas, larg_col, corte, passo) = quebrar_caixa(e, texto);
     let altura_texto = passo * corte as f32;
     let topo = match est.vertical {
         Vertical::Topo => e.y + m_cima,
@@ -186,9 +180,88 @@ fn linhas_de(e: &Elemento, texto: &str) -> Vec<LinhaDeTexto> {
         .collect()
 }
 
+/// O texto quebrado na largura da caixa: as linhas, a largura da coluna, quantas linhas tem a
+/// coluna mais alta e a altura de cada linha.
+fn quebrar_caixa(e: &Elemento, texto: &str) -> (Vec<String>, f32, usize, f32) {
+    let est = &e.estilo;
+    let entrelinha = if est.entrelinha > 0.0 { est.entrelinha } else { ENTRELINHA };
+    let [m_esq, _, m_dir, _] = e.margens();
+    let util = (e.largura - m_esq - m_dir).max(est.tamanho);
+    let duas_colunas = est.colunas == 2;
+    let larg_col = if duas_colunas { ((util - MARGEM_X) / 2.0).max(est.tamanho) } else { util };
+    let personalizado = !e.indices_texto.is_empty() || e.espacamento_letras != 0.0;
+    let quebradas: Vec<String> = if personalizado { quebrar_personalizado(e,texto,larg_col) } else { texto.split('\n').flat_map(|p| medida::quebrar_na_fonte(p, est.tamanho, est.negrito, est.italico, &est.fonte, larg_col)).collect() };
+    let corte = if duas_colunas { quebradas.len().div_ceil(2) } else { quebradas.len() };
+    (quebradas, larg_col, corte, est.tamanho * entrelinha)
+}
+
+/// Menor fração da letra ao encolher (a do PowerPoint é 25 %; abaixo de 40 % ninguém lê no telão).
+const ENCOLHER_ATE: f32 = 0.4;
+
+/// A fração (≤ 1) a que a letra encolhe para o texto caber na altura da caixa, como o "reduzir o
+/// texto ao ultrapassar" do PowerPoint. Só nas caixas do layout (título, subtítulo, corpo): a
+/// caixa livre fica como a pessoa a fez.
+pub fn escala_do_texto(e: &Elemento) -> f32 {
+    escala_para(e, &e.texto)
+}
+
+fn escala_para(e: &Elemento, texto: &str) -> f32 {
+    if !e.papel.do_layout() || texto.is_empty() || !e.tipo.aceita_texto() || e.tipo == Tipo::WordArt {
+        return 1.0;
+    }
+    let [_, m_cima, _, m_baixo] = e.margens();
+    let cabe = e.altura.abs() - m_cima - m_baixo;
+    let altura = |f: f32| {
+        let (_, _, corte, passo) = quebrar_caixa(&com_escala(e, f), texto);
+        passo * corte as f32
+    };
+    if cabe <= 0.0 || altura(1.0) <= cabe + 0.01 {
+        return 1.0;
+    }
+    if altura(ENCOLHER_ATE) > cabe {
+        return ENCOLHER_ATE;
+    }
+    // A altura desce aos degraus (linhas inteiras): a busca acha o maior tamanho que ainda cabe.
+    let (mut cabe_em, mut nao_cabe) = (ENCOLHER_ATE, 1.0);
+    for _ in 0..10 {
+        let meio = (cabe_em + nao_cabe) / 2.0;
+        if altura(meio) <= cabe { cabe_em = meio } else { nao_cabe = meio }
+    }
+    // Arredonda para baixo em passos de 2,5 % (o `fontScale` do .pptx anda assim): a tela não treme a cada letra.
+    ((cabe_em * 40.0).floor() / 40.0).max(ENCOLHER_ATE)
+}
+
+/// A altura de que a caixa de texto livre precisa para o texto caber (`None` se já cabe): ela
+/// cresce para baixo ao receber texto, como a caixa de texto do PowerPoint. Não encolhe: o tamanho
+/// que a pessoa deu fica.
+pub fn altura_para_caber(e: &Elemento) -> Option<f32> {
+    if e.tipo != Tipo::Texto || e.papel != Papel::Livre || e.texto.is_empty() || e.altura <= 0.0 {
+        return None;
+    }
+    let [_, m_cima, _, m_baixo] = e.margens();
+    let (_, _, corte, passo) = quebrar_caixa(e, &e.texto);
+    let precisa = passo * corte as f32 + m_cima + m_baixo;
+    (precisa > e.altura + 0.01).then_some(precisa)
+}
+
+fn com_escala(e: &Elemento, f: f32) -> Elemento {
+    let mut e = e.clone();
+    e.estilo.tamanho *= f;
+    e.espacamento_letras *= f;
+    e
+}
+
 /// Um elemento pronto para desenhar.
 fn desenhar(e: &Elemento, dicas: &Dicas, editor: bool) -> ElementoDesenhado {
     let (texto, dica) = texto_a_mostrar(e, dicas, editor);
+    let escala = escala_para(e, texto);
+    let encolhido;
+    let e = if escala < 1.0 {
+        encolhido = com_escala(e, escala);
+        &encolhido
+    } else {
+        e
+    };
     ElementoDesenhado {
         id: e.id,
         tipo: e.tipo.nome(),
@@ -292,4 +365,34 @@ fn quebrar_personalizado(e: &Elemento, texto: &str, maximo: f32) -> Vec<String> 
     }
     linhas.push(texto[inicio..].to_string());
     linhas
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    fn caixa(papel: Papel, texto: &str) -> Elemento {
+        let mut e = Elemento { papel, largura: 400.0, altura: 100.0, texto: texto.into(), ..Default::default() };
+        e.estilo.tamanho = 32.0;
+        e
+    }
+
+    #[test]
+    fn texto_que_passa_da_caixa_do_layout_encolhe_ate_caber() {
+        let curto = caixa(Papel::Corpo, "Pouco texto");
+        assert_eq!(escala_do_texto(&curto), 1.0);
+        let longo = caixa(Papel::Corpo, &"Uma frase comprida que passa da caixa. ".repeat(4));
+        let f = escala_do_texto(&longo);
+        assert!(f < 1.0 && f >= ENCOLHER_ATE, "{f}");
+        let d = desenhar(&longo, &Dicas::default(), true);
+        assert_eq!(d.tamanho, 32.0 * f);
+        let ultima = d.linhas.last().unwrap();
+        assert!(ultima.y <= longo.y + longo.altura, "a última linha fica dentro da caixa");
+        let livre = caixa(Papel::Livre, &longo.texto);
+        assert_eq!(escala_do_texto(&livre), 1.0, "caixa livre não encolhe");
+        let h = altura_para_caber(&livre).expect("caixa livre cresce");
+        assert!(h > livre.altura);
+        assert_eq!(altura_para_caber(&Elemento { altura: h, ..livre }), None, "com a altura nova, cabe");
+        assert_eq!(altura_para_caber(&curto), None);
+    }
 }

@@ -136,12 +136,17 @@ fn corpo(e: &Elemento) -> String {
         Alinhamento::Justificado => "just",
     };
     let mut s = format!(
-        r#"<p:txBody><a:bodyPr wrap="square" lIns="{}" tIns="{}" rIns="{}" bIns="{}" anchor="{ancora}"{}><a:noAutofit/></a:bodyPr><a:lstStyle/>"#,
+        r#"<p:txBody><a:bodyPr wrap="square" lIns="{}" tIns="{}" rIns="{}" bIns="{}" anchor="{ancora}"{}>{}</a:bodyPr><a:lstStyle/>"#,
         emu(esq),
         emu(cima),
         emu(dir),
         emu(baixo),
-        if est.colunas == 2 { r#" numCol="2""# } else { "" }
+        if est.colunas == 2 { r#" numCol="2""# } else { "" },
+        // A letra que o slide encolheu para caber encolhe igual no PowerPoint.
+        match featherslide_core::quadro::escala_do_texto(e) {
+            f if f < 1.0 => format!(r#"<a:normAutofit fontScale="{}"/>"#, (f * 100_000.0).round() as i64),
+            _ => "<a:noAutofit/>".into(),
+        }
     );
     let mut rpr = format!(r#" lang="pt-BR" sz="{}""#, (est.tamanho * 100.0).round().clamp(100.0, 400_000.0) as i64);
     if est.negrito {

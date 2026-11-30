@@ -134,6 +134,9 @@ impl Sessao {
                 atualizar_indices(e, texto);
                 e.texto = texto.into();
                 definir_nivel(e, inicio, fim, valor);
+                if let Some(h) = crate::quadro::altura_para_caber(e) {
+                    e.altura = h;
+                }
             }
             Ok((vec![s.atual], false))
         })

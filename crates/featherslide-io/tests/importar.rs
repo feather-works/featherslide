@@ -554,3 +554,19 @@ fn pptx_le_entrelinha_e_caixa_alta() {
     // `spc` fica de fora: a tela põe letra a letra pela medida AFM e abre buracos na palavra quando a fonte é outra.
     assert_eq!(titulo.espacamento_letras, 0.0);
 }
+
+#[test]
+fn pptx_gravado_leva_o_texto_encolhido_para_caber() {
+    use featherslide_core::sessao::Sessao;
+    let mut s = Sessao::default();
+    let id = s.apresentacao().slides[0].elementos[0].id;
+    let longo = "Um título comprido demais que não cabe na caixa do layout de jeito nenhum ".repeat(3);
+    s.texto_definir(id, &longo).unwrap();
+    let antes = s.apresentacao().slides[0].elementos[0].clone();
+    let f = featherslide_core::quadro::escala_do_texto(&antes);
+    assert!(f < 1.0, "o título encolhe no slide ({f})");
+    let g = pptx::gravar::gravar(s.apresentacao(), "").unwrap();
+    let lida = pptx::ler(&g.bytes).unwrap();
+    let titulo = lida.slides[0].elementos.iter().find(|e| e.texto == longo).expect("título");
+    assert!((titulo.estilo.tamanho - antes.estilo.tamanho * f).abs() < 0.2, "{} vs {}", titulo.estilo.tamanho, antes.estilo.tamanho * f);
+}

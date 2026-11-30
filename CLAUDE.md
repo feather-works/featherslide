@@ -52,6 +52,10 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   `arquivos::salvar_em_ordem`); a caixa ou célula em edição segue o texto que o agente mudou (`acompanhar_texto_em_edicao`;
   antes a próxima tecla voltava o texto velho); imagem que não abre dá mensagem (`imagem_arquivo::ler`); a rosca exporta SVG
   (`EstiloPizza::espessura_anel` 0,45 no `cena()`); os modelos do usuário carregam em fundo ao iniciar. Ficou: cinco leitores de cor.
+- **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
+  caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
+  desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não
+  encolhe a letra: cresce para baixo ao receber texto (`quadro::altura_para_caber` em `texto_definir`; nunca diminui).
 - **v0.3.0 (24/11/2026):** interface em inglês e espanhol, caneta/laser/grade ao apresentar, transições no `.pptx`/`.odp`,
   `.pptx` com forma livre (`custGeom`), degradê, entrelinha, caixa alta e a base do texto certa (`desenho::BASE_DO_TEXTO`).
 - **v0.2.2 (16/11/2026):** fontes embutidas no `.pptx` (Barlow Condensed etc.) medidas e desenhadas

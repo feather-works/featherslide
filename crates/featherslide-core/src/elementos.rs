@@ -642,6 +642,9 @@ impl Sessao {
             if let Some(e) = s.slide_mut().elementos.iter_mut().find(|e| e.id == id) {
                 crate::texto_formato::atualizar_indices(e, texto);
                 e.texto = texto.into();
+                if let Some(h) = crate::quadro::altura_para_caber(e) {
+                    e.altura = h;
+                }
             }
             Ok((vec![s.atual], false))
         })

@@ -346,8 +346,8 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 ### 4.4. Comportamento da caixa de texto
 
 - [ ] **FTS-0256** — Ajustar texto automaticamente. **A verificar**.
-- [ ] **FTS-0257** — Reduzir texto quando ultrapassa os limites. **A verificar**.
-- [ ] **FTS-0258** — Redimensionar forma para ajustar ao texto. **A verificar**.
+- [/] **FTS-0257** — Reduzir texto quando ultrapassa os limites. **Parcial**: caixas do layout (título, subtítulo, corpo) encolhem a letra até 40 % (`quadro::escala_do_texto`), o `.pptx` leva `normAutofit fontScale`; caixa livre não encolhe e não há opção para desligar.
+- [/] **FTS-0258** — Redimensionar forma para ajustar ao texto. **Parcial**: a caixa de texto livre cresce para baixo quando o texto passa (`quadro::altura_para_caber`, em `texto_definir`); não encolhe e formas com texto não crescem.
 - [ ] **FTS-0259** — Não ajustar automaticamente. **A verificar**.
 - [ ] **FTS-0260** — Definir margens internas. **A verificar**.
 - [x] **FTS-0261** — Quebra automática de linha. **Feito**.
