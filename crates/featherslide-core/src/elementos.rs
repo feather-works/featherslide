@@ -670,6 +670,22 @@ impl Sessao {
         })
     }
 
+    /// `texto_definir` para quem digita: as teclas seguidas na mesma caixa (sem pausa de 2 s nem
+    /// outra edição no meio) viram um passo do desfazer. Uma por letra empurrava para fora do teto
+    /// de 200 passos tudo o que veio antes.
+    pub fn texto_digitar(&mut self, id: u64, texto: &str) -> Result<Mudanca, String> {
+        let juntar = self.digitacao == Some((id, self.versao)) && self.ultima_edicao.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(2));
+        let antes = self.versao;
+        let m = self.texto_definir(id, texto)?;
+        if self.versao != antes {
+            if juntar {
+                self.desfazer.pop();
+            }
+            self.digitacao = Some((id, self.versao));
+        }
+        Ok(m)
+    }
+
     /// Exclui os elementos selecionados.
     pub fn selecao_excluir(&mut self) -> Result<Mudanca, String> {
         self.exigir_selecao()?;

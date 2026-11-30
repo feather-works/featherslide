@@ -708,3 +708,65 @@ fn trocar_icone_preserva_geometria_e_cor() {
     assert_eq!(s.slide().elementos.last().unwrap(), &antes);
     assert!(s.icone_substituir("icone-inexistente").is_err());
 }
+
+#[test]
+fn busca_depois_de_excluir_slides_nao_derruba() {
+    use featherslide_core::OpcoesDeBusca;
+    let mut s = sessao();
+    for _ in 0..3 {
+        s.slide_novo("titulo_conteudo").unwrap();
+    }
+    let id = s.slide().elementos[0].id;
+    s.texto_definir(id, "zebra").unwrap();
+    assert_eq!(s.busca_definir("zebra", OpcoesDeBusca::default()).slide, Some(3));
+    s.slides_excluir(&[2, 3]).unwrap();
+    // Antes: "index out of bounds" (o achado guardado apontava para o slide 4).
+    let r = s.busca_ir(1);
+    assert_eq!(r.total, 0);
+    let _ = s.slide();
+}
+
+#[test]
+fn substituir_com_letra_que_muda_de_tamanho_em_minuscula() {
+    use featherslide_core::OpcoesDeBusca;
+    let mut s = sessao();
+    let id = s.apresentacao().slides[0].elementos[0].id;
+    s.texto_definir(id, "İa").unwrap();
+    s.busca_definir("a", OpcoesDeBusca::default());
+    s.busca_substituir_tudo("b").unwrap();
+    assert_eq!(s.apresentacao().slides[0].elementos[0].texto, "İb");
+}
+
+#[test]
+fn gatilho_segue_o_slide_quando_a_lista_muda() {
+    let mut s = sessao();
+    for _ in 0..4 {
+        s.slide_novo("em_branco").unwrap();
+    }
+    let alvo = s.apresentacao().slides[2].id;
+    s.slide_ir(0).unwrap();
+    s.gatilho_inserir(2, None, None).unwrap();
+    let destino = |s: &Sessao| s.apresentacao().slides.iter().flat_map(|sl| &sl.elementos).find(|e| e.destino > 0).map(|e| e.destino);
+    s.slide_mover(3, 1).unwrap();
+    let d = destino(&s).unwrap();
+    assert_eq!(s.apresentacao().slides[d as usize - 1].id, alvo);
+    let i = s.apresentacao().slides.iter().position(|sl| sl.id == alvo).unwrap();
+    s.slides_excluir(&[i]).unwrap();
+    assert_eq!(destino(&s), None, "o slide saiu: o gatilho fica sem destino");
+}
+
+#[test]
+fn teclas_seguidas_viram_um_passo_do_desfazer() {
+    let mut s = sessao();
+    let id = s.apresentacao().slides[0].elementos[0].id;
+    s.texto_definir(id, "antes").unwrap();
+    let mut t = String::new();
+    for c in "trezentas letras ".repeat(20).chars() {
+        t.push(c);
+        s.texto_digitar(id, &t).unwrap();
+    }
+    s.desfazer().unwrap();
+    assert_eq!(s.apresentacao().slides[0].elementos[0].texto, "antes");
+    s.desfazer().unwrap();
+    assert_ne!(s.apresentacao().slides[0].elementos[0].texto, "antes");
+}

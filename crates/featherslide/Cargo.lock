@@ -1499,7 +1499,6 @@ dependencies = [
  "arboard",
  "embed-resource",
  "feather-draw",
- "feather-image",
  "feather-tables",
  "feather-ui",
  "featherslide-core",
@@ -1555,7 +1554,6 @@ dependencies = [
  "featherslide-core",
  "featherslide-io",
  "image",
- "serde",
  "serde_json",
  "tiny-skia",
 ]

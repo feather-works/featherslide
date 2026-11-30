@@ -64,16 +64,10 @@ pub fn achar_em_texto(texto: &str, consulta: &str, opcoes: OpcoesDeBusca) -> Vec
     if consulta.is_empty() || texto.is_empty() {
         return Vec::new();
     }
-    let chars_texto: Vec<char> = if opcoes.maiusculas {
-        texto.chars().collect()
-    } else {
-        texto.to_lowercase().chars().collect()
-    };
-    let chars_cons: Vec<char> = if opcoes.maiusculas {
-        consulta.chars().collect()
-    } else {
-        consulta.to_lowercase().chars().collect()
-    };
+    // Letra por letra (não `to_lowercase` do texto todo): "İ" vira 2 letras e os índices andavam.
+    let minuscula = |c: char| if opcoes.maiusculas { c } else { c.to_lowercase().next().unwrap_or(c) };
+    let chars_texto: Vec<char> = texto.chars().map(minuscula).collect();
+    let chars_cons: Vec<char> = consulta.chars().map(minuscula).collect();
     if chars_cons.is_empty() || chars_texto.len() < chars_cons.len() {
         return Vec::new();
     }
@@ -147,6 +141,9 @@ impl Sessao {
         let Some(ref mut b) = self.busca else {
             return ResultadoDeBusca::default();
         };
+        // Os slides podem ter mudado desde a busca (excluir, desfazer): os achados velhos apontavam
+        // para slides que não existem mais e o app fechava.
+        b.achados = coletar_achados(&self.ap.slides, &b.consulta, b.opcoes);
         let n = b.achados.len();
         if n == 0 {
             return ResultadoDeBusca::default();

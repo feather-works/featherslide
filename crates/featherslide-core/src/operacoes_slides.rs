@@ -196,7 +196,7 @@ impl Sessao {
     }
 }
 
-fn aplicar_layout(s: &mut Sessao, i: usize, layout: &str) {
+pub(crate) fn aplicar_layout(s: &mut Sessao, i: usize, layout: &str) {
     let (w,h) = s.ap.tamanho();
     let mut proximo = s.ap.proximo_id;
     let mut novas = layouts::elementos_do_layout(layout, w, h, &mut || {

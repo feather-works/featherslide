@@ -99,13 +99,15 @@ impl Tema {
     pub fn gradiente(&self, pai: &No) -> Option<featherslide_core::estilo_forma::Gradiente> {
         use featherslide_core::estilo_forma::{Gradiente, PontoCor, TipoGradiente};
         let g = pai.filho("a:gradFill")?;
-        let pontos: Vec<PontoCor> = g.filho("a:gsLst")?.filhos("a:gs")
-            .filter_map(|gs| Some(PontoCor { posicao: (gs.num("pos")? / 100_000.0).clamp(0.0, 1.0) as f32, cor: self.cor(gs)? }))
+        let mut pontos: Vec<PontoCor> = g.filho("a:gsLst")?.filhos("a:gs")
+            .filter_map(|gs| Some(PontoCor { posicao: (gs.num("pos").filter(|p| p.is_finite())? / 100_000.0).clamp(0.0, 1.0) as f32, cor: self.cor(gs)? }))
             .take(16)
             .collect();
+        // O PowerPoint aceita as paradas fora de ordem; o `.fsdz` não (o arquivo salvo não abria).
+        pontos.sort_by(|a, b| a.posicao.total_cmp(&b.posicao));
         (pontos.len() >= 2).then(|| Gradiente {
             tipo: if g.filho("a:path").is_some() { TipoGradiente::Radial } else { TipoGradiente::Linear },
-            angulo: g.filho("a:lin").and_then(|l| l.num("ang")).map_or(0.0, |a| (a / 60_000.0) as f32),
+            angulo: g.filho("a:lin").and_then(|l| l.num("ang")).filter(|a| a.is_finite()).map_or(0.0, |a| (a / 60_000.0) as f32),
             pontos,
         })
     }

@@ -22,6 +22,18 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   não existe (nem embutida) desenha na Liberation/Arial com que `medida` mediu (`desenho::fonte_para_desenhar`, via `fontdb`).
   `FEATHERSLIDE_CAPTURAR` não abre janela (o usuário reclamou do pisca-pisca).
   30/11: `a:arcTo` da forma livre vira curvas Bézier (antes o arco sumia e o canto ficava reto).
+- **Auditoria de 30/11/2026 (no `main`):** `.fsdz` estragado dá erro em vez de abortar (`fsdz::blocos_cabem` confere o
+  rodapé Arrow + `catch_unwind`); `arcTo` com ângulo enorme limitado a uma volta; tabela do `.odp` com teto de 1000 × 64;
+  tamanho de slide 0 usa o padrão; degradê fora de ordem é ordenado (e o `.fsdz` descarta degradê torto em vez de não abrir);
+  fontes no `.fsdz` em `assets/fontes/{i}-{nome}-…` (nomes que limpavam igual impediam salvar); bytes das fontes em
+  `Arc<[u8]>` (o desfazer copiava a cada tecla). Motor: `busca_ir` refaz a busca (fechava após excluir slides), busca sem
+  maiúsculas letra a letra ("İ"), Tópicos com título aparado, importar remapeia conectores, `destino` dos gatilhos segue o
+  slide quando a lista muda (`edicao::seguir_destinos`), `texto_digitar` junta as teclas num passo (pausa de 2 s separa),
+  `slide_layout` usa `aplicar_layout`. App: Reverter usa rascunho novo; Salvar como/cópia recusam arquivo aberto em outra
+  aba; gravação pulada por outra mais nova é erro (`GRAVACAO_PULADA`, silencioso), não "salvo"; automático não marca a
+  versão se o destino ainda está gravando; Renomear/Excluir esperam a gravação; Recuperar recusa rascunho em uso e o
+  renomeia para este processo; cada processo trava `rascunhos/.vivo-<pid>.lock` e a Recuperação esconde os rascunhos de
+  outra janela viva. Substituir voltou: Início → Localizar foca a caixa Pesquisar, Substituir abre "Substituir por" ao lado (foto: `FEATHERSLIDE_CAPTURAR_TELA=substituir`).
 - **v0.3.0 (24/11/2026):** interface em inglês e espanhol, caneta/laser/grade ao apresentar, transições no `.pptx`/`.odp`,
   `.pptx` com forma livre (`custGeom`), degradê, entrelinha, caixa alta e a base do texto certa (`desenho::BASE_DO_TEXTO`).
 - **v0.2.2 (16/11/2026):** fontes embutidas no `.pptx` (Barlow Condensed etc.) medidas e desenhadas
@@ -560,7 +572,7 @@ do inventário estejam concluídas.
    Ativadas as 10 ferramentas que estavam cinzas com `breve(...)` na faixa de opções:
    - **Fonte:** `tachado` (strikethrough no motor, salvo no `.fsdz` e desenhado no canvas), `limpar` (reverte formatação para o estilo padrão da caixa).
    - **Parágrafo:** `lista_marcadores` (alterna marcadores `• ` no motor), `lista_numerada` (alterna numeração ordenada `1. `, `2. ` etc. no motor), `entrelinha` (1.0, 1.15, 1.5, 2.0 com espaçamento proporcional no `quadro.rs`), `colunas_texto` (1 e 2 colunas distribuídas no motor), `direcao_texto` (rotação em passos de 90°), `alinhar_justificado` (`Alinhamento::Justificado` com distribuição visual no canvas e no motor, salvo no `.fsdz` e suportado no `.odp`).
-   - **Edição:** `localizar` (Ctrl+F) e `substituir` (Ctrl+H) com painel flutuante `PainelDeBusca` integrado aos atalhos; motor de busca 100% Rust puro em `featherslide-core/src/busca.rs` (diferenciação de maiúsculas, palavra inteira com limites Unicode, navegação próximo/anterior com seleção e troca de slide no motor, substituição unitária e substituir tudo com registro atômico no histórico de desfazer).
+   - **Edição:** (no pelicano, desde 30/11/2026: Início → Localizar/Substituir na caixa Pesquisar da barra de título; sem Ctrl+F/Ctrl+H) `localizar` e `substituir`; motor de busca 100% Rust puro em `featherslide-core/src/busca.rs` (diferenciação de maiúsculas, palavra inteira com limites Unicode, navegação próximo/anterior com seleção e troca de slide no motor, substituição unitária e substituir tudo com registro atômico no histórico de desfazer).
 4. Medida real do texto — **feita em 05/11/2026** com as tabelas AFM (ver "Brainstorm de 05/11/2026"); falta a fonte exata da tela para famílias fora da Liberation.
 5. Texto rico por trecho (negrito numa palavra), listas complexas, tabela, gráfico do FeatherSheet.
    **Dados de gráfico/tabela (decisão do usuário, 07/10):** editam-se no FeatherSheet (fórmula

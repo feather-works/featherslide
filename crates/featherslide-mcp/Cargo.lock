@@ -465,6 +465,7 @@ version = "0.1.0"
 dependencies = [
  "feather-shapes",
  "serde",
+ "ttf-parser",
 ]
 
 [[package]]
@@ -495,7 +496,6 @@ dependencies = [
  "featherslide-core",
  "featherslide-io",
  "image",
- "serde",
  "serde_json",
  "tiny-skia",
 ]

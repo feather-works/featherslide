@@ -25,10 +25,10 @@ pub(super) fn ler_fontes(pres: &No, pac: &mut Pacote, rels: &HashMap<String, Str
         if regular.is_some() || negrito.is_some() || italico.is_some() || negrito_italico.is_some() {
             fontes.push(FonteEmbutida {
                 nome: nome.to_string(),
-                regular,
-                negrito,
-                italico,
-                negrito_italico,
+                regular: regular.map(Into::into),
+                negrito: negrito.map(Into::into),
+                italico: italico.map(Into::into),
+                negrito_italico: negrito_italico.map(Into::into),
             });
         }
     }

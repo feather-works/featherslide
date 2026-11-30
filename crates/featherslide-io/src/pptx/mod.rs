@@ -152,7 +152,9 @@ pub fn ler(bytes: &[u8]) -> Result<Apresentacao, String> {
     }
     let pres = pac.xml("ppt/presentation.xml")?;
     let tam = pres.filho("p:sldSz");
-    let (cx, cy) = (tam.and_then(|t| t.num("cx")).unwrap_or(12_192_000.0), tam.and_then(|t| t.num("cy")).unwrap_or(6_858_000.0));
+    // Tamanho zero, negativo ou NaN deixaria toda forma em posição NaN: vale o padrão.
+    let valido = |v: Option<f64>| v.filter(|v| v.is_finite() && *v > 0.0);
+    let (cx, cy) = (valido(tam.and_then(|t| t.num("cx"))).unwrap_or(12_192_000.0), valido(tam.and_then(|t| t.num("cy"))).unwrap_or(6_858_000.0));
     let (proporcao, dimensoes) = Proporcao::de_tamanho(cx / EMU_POR_PT, cy / EMU_POR_PT);
     let (w, h) = if dimensoes[0] > 0.0 { (dimensoes[0], dimensoes[1]) } else { proporcao.tamanho() };
     let sx = f64::from(w) / cx;
@@ -268,9 +270,11 @@ fn caminho_livre(cust: &No, xfrm: &No, flip_h: bool, flip_v: bool) -> Option<(St
             if c.nome == "a:arcTo" {
                 // Ângulos em 60 000 avos de grau; o arco começa na pena. Raio com fórmula fica de fora.
                 let (Some(wr), Some(hr), Some(st), Some(sw)) = (c.num("wR"), c.num("hR"), c.num("stAng"), c.num("swAng")) else { continue };
-                if !aberto {
+                if !aberto || ![wr, hr, st, sw].iter().all(|v| v.is_finite()) {
                     continue;
                 }
+                // Mais de uma volta só repete o desenho (e um `swAng` enorme travaria o laço).
+                let sw = sw.clamp(-21_600_000.0, 21_600_000.0);
                 let (st, sw) = ((st / 60_000.0).to_radians(), (sw / 60_000.0).to_radians());
                 let centro = (pena.0 - wr * st.cos(), pena.1 - hr * st.sin());
                 let partes = (sw.abs() / std::f64::consts::FRAC_PI_2).ceil().max(1.0);

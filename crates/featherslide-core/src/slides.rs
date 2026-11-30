@@ -2,7 +2,7 @@
 //! fundo, ocultar, as anotações e o tamanho do slide.
 
 use crate::layouts;
-use crate::modelo::{Elemento, Papel, Proporcao};
+use crate::modelo::Proporcao;
 use crate::sessao::{slide_com_layout, Mudanca, Sessao};
 
 impl Sessao {
@@ -96,44 +96,7 @@ impl Sessao {
             return Err(format!("Layout desconhecido: {layout}"));
         }
         self.editar(|s| {
-            let (largura, altura) = s.ap.tamanho();
-            let mut proximo = s.ap.proximo_id;
-            let novas = layouts::elementos_do_layout(layout, largura, altura, &mut || {
-                proximo += 1;
-                proximo - 1
-            })
-            .unwrap_or_default();
-            s.ap.proximo_id = proximo;
-            let slide = s.slide_mut();
-            let mut antigas: Vec<Elemento> = Vec::new();
-            slide.elementos.retain(|e| {
-                let do_layout = e.papel.do_layout();
-                if do_layout {
-                    antigas.push(e.clone());
-                }
-                !do_layout
-            });
-            for mut nova in novas {
-                if let Some(i) = antigas.iter().position(|a| a.papel == nova.papel) {
-                    let velha = antigas.remove(i);
-                    nova.id = velha.id;
-                    nova.texto = velha.texto;
-                }
-                slide.elementos.push(nova);
-            }
-            for mut sobra in antigas.into_iter().filter(|a| !a.texto.is_empty()) {
-                sobra.papel = Papel::Livre;
-                slide.elementos.push(sobra);
-            }
-            slide.layout = layout.into();
-            // Apresentação de modelo: o enfeite do layout novo troca o do antigo.
-            if !s.ap.modelo.is_empty() {
-                let modelo = s.ap.modelo.clone();
-                let mut copia = s.slide().clone();
-                copia.elementos.retain(|e| e.papel != Papel::Fundo);
-                crate::modelos::decorar(&mut s.ap, &mut copia, &modelo, layout);
-                *s.slide_mut() = copia;
-            }
+            crate::operacoes_slides::aplicar_layout(s, s.atual, layout);
             s.selecao.clear();
             Ok((vec![s.atual], false))
         })
@@ -222,14 +185,19 @@ impl Sessao {
                 slide.id = s.ap.novo_id();
                 let mut grupos = std::collections::HashMap::new();
                 let mut grupo_novo = 0u32;
+                let mut mapa = Vec::new();
                 for e in &mut slide.elementos {
+                    let antigo = e.id;
                     e.id = s.ap.novo_id();
+                    mapa.push((antigo, e.id));
                     if e.grupo != 0 {
                         e.grupo = *grupos.entry(e.grupo).or_insert_with(|| { grupo_novo += 1; grupo_novo });
                     }
                     if e.destino > 0 { e.destino = if e.destino as usize <= origem.slides.len() { e.destino + inicio as u32 } else { 0 }; }
                     e.x *= w / ow; e.y *= h / oh; e.largura *= w / ow; e.altura *= h / oh;
                 }
+                // Conectores e diagramas apontam pelos ids: sem isto ligavam às formas erradas.
+                crate::outras_galerias::remapear_conectores(&mut slide.elementos, &mapa);
                 s.ap.slides.push(slide);
             }
             for fonte in &origem.fontes { if !s.ap.fontes.iter().any(|f| f.nome == fonte.nome) { s.ap.fontes.push(fonte.clone()); } }
@@ -264,5 +232,22 @@ mod testes_importacao {
         restaurado.metadados = antes.metadados.clone();
         assert_eq!(restaurado, antes);
         destino.refazer().unwrap(); assert_eq!(destino.ap.slides.len(), 3);
+    }
+
+    #[test]
+    fn importar_liga_os_conectores_as_formas_importadas() {
+        let mut origem = Sessao::default();
+        let ap = origem.apresentacao_mut();
+        let (a, b) = (ap.slides[0].elementos[0].id, ap.slides[0].elementos[1].id);
+        let mut linha = ap.slides[0].elementos[0].clone();
+        linha.id = 999;
+        linha.dados = format!("#CON {a} {b} reto\n");
+        ap.slides[0].elementos.push(linha);
+        let original = ap.clone();
+        let mut destino = Sessao::default();
+        destino.apresentacao_importar(&original).unwrap();
+        let novo = &destino.ap.slides[1].elementos;
+        assert_ne!((novo[0].id, novo[1].id), (a, b), "os ids mudam ao importar");
+        assert!(novo[2].dados.ends_with(&format!("#CON {} {} reto\n", novo[0].id, novo[1].id)), "{}", novo[2].dados);
     }
 }

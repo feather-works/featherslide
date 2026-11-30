@@ -163,6 +163,8 @@ pub struct FeatherSlideApp {
     /// O texto da caixa Pesquisar da barra de título e o resultado ("2 de 5").
     pub pesquisa: String,
     pub pesquisa_resultado: String,
+    /// O campo "Substituir por" (Início → Substituir); `None` = fechado.
+    pub substituir_por: Option<String>,
     /// O painel de seleção (lista dos itens do slide) à direita.
     pub painel_selecao: bool,
     pub alinhar_ao_slide: bool,
@@ -272,6 +274,8 @@ fn nome_da_acao(depurado: &str) -> String {
 const BARRA_ALTURA: f32 = 42.0;
 /// A janela da plateia; as auxiliares do `feather_ui::janelas` contam a partir de 1.
 const ID_PLATEIA: WindowId = WindowId(u64::MAX);
+/// A caixa Pesquisar da barra de título (Início → Localizar leva o foco a ela).
+const ID_PESQUISA: &str = "featherslide.pesquisa";
 
 /// A caixa de Inserir → Link ou Inserir → Comentário, com o texto em digitação.
 #[derive(Debug, Clone)]
@@ -348,6 +352,10 @@ pub enum Mensagem {
     Pesquisa(String),
     /// Enter na caixa Pesquisar: vai ao próximo resultado.
     PesquisaProximo,
+    /// Digitou no campo "Substituir por".
+    SubstituirPor(String),
+    /// Troca o resultado atual (`false`) ou todos (`true`) pelo texto de "Substituir por".
+    Substituir(bool),
     /// Uma apresentação nova a partir de um modelo do usuário.
     NovoDeMeuModelo(std::path::PathBuf),
     ModeloImportarEscolhido(Option<std::path::PathBuf>),
@@ -502,6 +510,7 @@ impl Default for FeatherSlideApp {
             ultimo_clique_barra: None,
             pesquisa: String::new(),
             pesquisa_resultado: String::new(),
+            substituir_por: None,
             painel_selecao: false,
             alinhar_ao_slide: true,
             gravando: Default::default(),
@@ -932,6 +941,22 @@ impl FeatherSlideApp {
                 self.pesquisa_resultado = self.resultado_da_pesquisa(r.total, r.atual);
                 self.editando_id = None;
             }
+            Mensagem::SubstituirPor(t) => self.substituir_por = Some(t),
+            Mensagem::Substituir(tudo) => {
+                let por = self.substituir_por.clone().unwrap_or_default();
+                // Refaz a busca antes: o texto pode ter mudado desde a última tecla na caixa Pesquisar.
+                self.sessao.busca_definir(&self.pesquisa, Default::default());
+                let r = if tudo { self.sessao.busca_substituir_tudo(&por) } else { self.sessao.busca_substituir(&por) };
+                match r {
+                    Ok(r) => {
+                        self.editando_id = None;
+                        let r2 = self.sessao.busca_definir(&self.pesquisa, Default::default());
+                        self.pesquisa_resultado = self.resultado_da_pesquisa(r2.total, r2.atual);
+                        self.status = crate::localidade::trf("{} trocado(s)", &[&r.trocados]);
+                    }
+                    Err(e) => self.status = e,
+                }
+            }
             Mensagem::ArrastarJanela(id) => {
                 // Dois cliques seguidos na barra maximizam ou restauram; um só começa a arrastar.
                 return feather_ui::janelas::arrastar_ou_maximizar(id, &mut self.ultimo_clique_barra);
@@ -1135,6 +1160,11 @@ impl FeatherSlideApp {
                     if let Ok(m) = std::env::var("FEATHERSLIDE_CAPTURAR_MENU") {
                         use crate::menu_fonte::MenuFonte;
                         self.menu_fonte = match m.as_str() { "caixa" => Some(MenuFonte::Caixa), "espacamento" => Some(MenuFonte::Espacamento), "tracos" => Some(MenuFonte::Tracos), _ => None };
+                    }
+                    // `FEATHERSLIDE_CAPTURAR_TELA=substituir`: a caixa Pesquisar com "Substituir por" aberto.
+                    if std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() == Ok("substituir") {
+                        let _ = self.update(Mensagem::Pesquisa(tr("Exemplo de texto").into()));
+                        self.substituir_por = Some(tr("Modelo").into());
                     }
                     self.passo_captura = 1;
                 }
@@ -1869,6 +1899,11 @@ impl FeatherSlideApp {
                         self.status = tr("Escolha outro destino para a apresentação somente leitura").into();
                         return Task::none();
                     }
+                    // Duas abas no mesmo arquivo: a gravação automática de uma cobria o trabalho da outra.
+                    if self.aberto_em_outra_aba(&p) {
+                        self.status = tr("Esse arquivo está aberto em outra aba; escolha outro nome").into();
+                        return Task::none();
+                    }
                     if !self.arquivos.leitura { self.atualizar_imagens_de_gatilhos(); }
                     match crate::arquivos::salvar_em_ordem(self.sessao.apresentacao(), &p) {
                         Ok(_) => {
@@ -2071,18 +2106,18 @@ impl FeatherSlideApp {
                         }
                         Key::Named(Named::Backspace) => {
                             if cursor::apagar_antes(&mut self.texto_edicao, &mut self.cursor_edicao) {
-                                let _ = self.sessao.texto_definir(id, &self.texto_edicao);
+                                let _ = self.sessao.texto_digitar(id, &self.texto_edicao);
                             }
                         }
                         Key::Named(Named::Delete) => {
                             if cursor::apagar_depois(&mut self.texto_edicao, self.cursor_edicao) {
-                                let _ = self.sessao.texto_definir(id, &self.texto_edicao);
+                                let _ = self.sessao.texto_digitar(id, &self.texto_edicao);
                             }
                         }
                         Key::Named(Named::Enter) => {
                             cursor::substituir(&mut self.texto_edicao, &mut self.cursor_edicao, self.ancora_edicao.take(), "\n");
                             crate::ferramentas_texto::corrigir(&mut self.texto_edicao, &mut self.cursor_edicao, &self.config);
-                            let _ = self.sessao.texto_definir(id, &self.texto_edicao);
+                            let _ = self.sessao.texto_digitar(id, &self.texto_edicao);
                         }
                         _ => {
                             if let Some(t) = text {
@@ -2096,7 +2131,7 @@ impl FeatherSlideApp {
                                     if nivel != 0 && inicio < self.cursor_edicao {
                                         let _ = self.sessao.texto_definir_nivelado(id, &self.texto_edicao, inicio, self.cursor_edicao, nivel);
                                     } else {
-                                        let _ = self.sessao.texto_definir(id, &self.texto_edicao);
+                                        let _ = self.sessao.texto_digitar(id, &self.texto_edicao);
                                     }
                                     if self.indice_digitacao.is_some() {
                                         self.indice_digitacao = Some((self.cursor_edicao, nivel));
@@ -2859,12 +2894,16 @@ impl FeatherSlideApp {
         }
     }
 
-    fn salvar_copia(&mut self, mut destino: PathBuf) -> bool {
+    pub(crate) fn salvar_copia(&mut self, mut destino: PathBuf) -> bool {
         destino.set_extension("fsdz");
         if self.caminho_arquivo.as_ref().is_some_and(|original| {
             *original == destino || original.canonicalize().ok().zip(destino.canonicalize().ok()).is_some_and(|(a, b)| a == b)
         }) {
             self.status = tr("Escolha outro destino para salvar a cópia.").into();
+            return false;
+        }
+        if self.aberto_em_outra_aba(&destino) {
+            self.status = tr("Esse arquivo está aberto em outra aba; escolha outro nome").into();
             return false;
         }
         match crate::arquivos::salvar_em_ordem(self.sessao.apresentacao(), &destino) {
@@ -2879,11 +2918,15 @@ impl FeatherSlideApp {
             || agora.saturating_duration_since(self.auto_inicio).as_secs() < self.config.intervalo.max(1) {
             return Task::none();
         }
+        let (destino, no_arquivo) = crate::arquivos::destino_automatico(self.caminho_arquivo.as_deref(), &self.rascunho);
+        // Ainda gravando lá: tenta no próximo tique (marcar a versão como tratada a perdia).
+        if self.gravando.contains(&destino) {
+            return Task::none();
+        }
         self.atualizar_imagens_de_gatilhos();
         self.auto_inicio = agora;
         let versao = self.sessao.estado().versao;
         self.auto_versao = Some(versao);
-        let (destino, no_arquivo) = crate::arquivos::destino_automatico(self.caminho_arquivo.as_deref(), &self.rascunho);
         self.gravar_em_fundo(self.sessao.apresentacao().clone(), self.rascunho.clone(), destino, no_arquivo, versao)
     }
 
@@ -3693,6 +3736,11 @@ impl FeatherSlideApp {
             }
             FaixaMensagem::Excluir => {
                 let _ = self.sessao.selecao_excluir();
+            }
+            FaixaMensagem::Localizar => return Task::focus(ID_PESQUISA),
+            FaixaMensagem::Substituir => {
+                self.substituir_por = if self.substituir_por.is_some() { None } else { Some(String::new()) };
+                return Task::focus(ID_PESQUISA);
             }
             FaixaMensagem::SelecionarTudo => {
                 if self.foco_miniaturas {
@@ -5344,11 +5392,12 @@ impl FeatherSlideApp {
         .align(Align::Center);
         let pesquisa = row![
             text_input(tr("Pesquisar nos slides"), &self.pesquisa)
+                .id(ID_PESQUISA)
                 .on_input(Mensagem::Pesquisa)
                 .on_submit(Mensagem::PesquisaProximo)
                 .size(12.5)
                 .padding([6, 14])
-                .width(Length::Fixed(320.0))
+                .width(Length::Fixed(if self.substituir_por.is_some() { 150.0 } else { 320.0 }))
                 .style(|_, status| Style {
                     background: Some(Background::Color(COR_PAINEL())),
                     border: Border { color: if matches!(status, Status::Focused) { COR_AZUL_ACENTO() } else { COR_BORDA() }, width: 1.0, radius: [16.0; 4] },
@@ -5357,6 +5406,21 @@ impl FeatherSlideApp {
                 }),
             text(self.pesquisa_resultado.clone()).size(11.5).color(COR_TEXTO_MUTED()),
         ]
+        .push_maybe(self.substituir_por.as_ref().map(|por| {
+            let pode = !self.pesquisa.is_empty();
+            row![
+                text_input(tr("Substituir por"), por)
+                    .on_input(Mensagem::SubstituirPor)
+                    .on_submit(Mensagem::Substituir(false))
+                    .size(12.5)
+                    .padding([6, 10])
+                    .width(Length::Fixed(120.0)),
+                button(text(tr("Trocar")).size(12)).padding([5, 8]).style(estilo_botao_pequeno(false)).on_press_maybe(pode.then_some(Mensagem::Substituir(false))),
+                button(text(tr("Tudo")).size(12)).padding([5, 8]).style(estilo_botao_pequeno(false)).on_press_maybe(pode.then_some(Mensagem::Substituir(true))),
+            ]
+            .spacing(6)
+            .align(Align::Center)
+        }))
         .spacing(8)
         .align(Align::Center);
         let apresentar = pelicano::tooltip(

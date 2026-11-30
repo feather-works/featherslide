@@ -146,6 +146,10 @@ pub enum FaixaMensagem {
     Duplicar,
     Excluir,
     SelecionarTudo,
+    /// Leva o foco à caixa Pesquisar da barra de título.
+    Localizar,
+    /// Abre (ou fecha) o campo "Substituir por" ao lado da caixa Pesquisar.
+    Substituir,
     // Fonte
     IndiceTexto(i8),
     EspacamentoLetras(f32),
@@ -728,14 +732,16 @@ pub fn view_faixa<'a>(
                             .align(Align::Center),
                     )
                     .padding([2, 6])
-                    .style(estilo_botao_pequeno(false)),
+                    .style(estilo_botao_pequeno(false))
+                    .on_press(FaixaMensagem::Localizar),
                     button(
                         row![icone_substituir(13.0, "#5f6368"), text(tr("Substituir")).size(11)]
                             .spacing(5)
                             .align(Align::Center),
                     )
                     .padding([2, 6])
-                    .style(estilo_botao_pequeno(false)),
+                    .style(estilo_botao_pequeno(false))
+                    .on_press(FaixaMensagem::Substituir),
                     button(
                         row![icone_selecionar(13.0, "#5f6368"), text(tr("Selecionar tudo")).size(11)]
                             .spacing(5)

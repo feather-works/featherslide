@@ -32,7 +32,7 @@ pub fn registrar_fontes(fontes: &[featherslide_core::modelo::FonteEmbutida]) {
         for f in fontes {
             if feitas.borrow_mut().insert(f.nome.clone()) {
                 for bytes in [&f.regular, &f.negrito, &f.italico, &f.negrito_italico].into_iter().flatten() {
-                    pelicano::load_font(largura_normal(bytes.clone()));
+                    pelicano::load_font(largura_normal(bytes.to_vec()));
                 }
                 // Se já foi desenhada antes de chegar (com a substituta), passa a usar a própria.
                 FAMILIAS.with(|n| n.borrow_mut().remove(&f.nome));

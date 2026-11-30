@@ -32,8 +32,9 @@ impl Sessao {
     pub fn topicos(&self) -> String {
         let mut saida = String::new();
         for s in &self.ap.slides {
-            let titulo = s.elementos.iter().find(|e| e.papel == Papel::Titulo).map_or("", |e| e.texto.as_str());
-            saida.push_str(if titulo.trim().is_empty() { "(sem título)" } else { titulo.lines().next().unwrap_or("") });
+            // Aparado: uma linha que começa com espaço seria lida de volta como corpo e os títulos andavam.
+            let titulo = s.elementos.iter().find(|e| e.papel == Papel::Titulo).map_or("", |e| e.texto.lines().next().unwrap_or("").trim());
+            saida.push_str(if titulo.is_empty() { "(sem título)" } else { titulo });
             saida.push('\n');
             if let Some(corpo) = s.elementos.iter().find(|e| matches!(e.papel, Papel::Corpo | Papel::Subtitulo)) {
                 for l in corpo.texto.lines().filter(|l| !l.trim().is_empty()) {
@@ -64,7 +65,7 @@ impl Sessao {
                 let slide = &mut s.ap.slides[k];
                 if titulo != "(sem título)" {
                     // A estrutura mostra só a 1ª linha do título: troca só ela; as de baixo ficam.
-                    if let Some(e) = slide.elementos.iter_mut().find(|e| e.papel == Papel::Titulo && e.texto.lines().next().unwrap_or("") != titulo) {
+                    if let Some(e) = slide.elementos.iter_mut().find(|e| e.papel == Papel::Titulo && e.texto.lines().next().unwrap_or("").trim() != titulo) {
                         let novo = match e.texto.split_once('\n') {
                             Some((_, resto)) => format!("{titulo}\n{resto}"),
                             None => titulo.clone(),
@@ -90,6 +91,19 @@ impl Sessao {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn titulo_com_espaco_na_frente_nao_desloca_os_outros() {
+        let mut s = Sessao::default();
+        s.topicos_aplicar("Intro\n\tcorpo\nX\nFim\n").unwrap();
+        let id = s.apresentacao().slides[1].elementos.iter().find(|e| e.papel == Papel::Titulo).unwrap().id;
+        s.slide_ir(1).unwrap();
+        s.texto_definir(id, " Resultados").unwrap();
+        let t = s.topicos();
+        s.topicos_aplicar(&t).unwrap();
+        let titulos: Vec<&str> = s.apresentacao().slides.iter().map(|sl| sl.elementos.iter().find(|e| e.papel == Papel::Titulo).unwrap().texto.as_str()).collect();
+        assert_eq!(titulos, ["Intro", " Resultados", "Fim"]);
+    }
 
     #[test]
     fn estrutura_vai_e_volta_e_cria_slides() {

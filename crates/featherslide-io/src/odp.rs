@@ -101,7 +101,8 @@ pub fn ler(bytes: &[u8]) -> Result<Apresentacao, String> {
         e.todos("style:page-layout-properties", &mut v);
         pagina = v.first().and_then(|p| Some((medida(p.attr("fo:page-width")?)?, medida(p.attr("fo:page-height")?)?)));
     }
-    let (pw, ph) = pagina.unwrap_or((792.0, 445.5));
+    // Tamanho zero, negativo ou NaN deixaria toda forma em posição NaN: vale o padrão.
+    let (pw, ph) = pagina.filter(|(w, h)| w.is_finite() && h.is_finite() && *w > 0.0 && *h > 0.0).unwrap_or((792.0, 445.5));
     let (proporcao, dimensoes) = Proporcao::de_tamanho(pw, ph);
     let (w, h) = if dimensoes[0] > 0.0 { (dimensoes[0], dimensoes[1]) } else { proporcao.tamanho() };
     let apresentacao = conteudo.caminho(&["office:body", "office:presentation"]).ok_or("O .odp não tem apresentação (falta office:presentation).")?;
@@ -142,6 +143,10 @@ fn sem_porcento(s: &str) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
+/// Teto da grade lida: as repetições se multiplicam, e um arquivo de 1 kB pedia dezenas de MB.
+const COLUNAS_MAX: usize = 64;
+const LINHAS_MAX: usize = 1000;
+
 fn grade_da_tabela(t: &No) -> Vec<Vec<String>> {
     let mut grade = Vec::new();
     for f in &t.filhos {
@@ -152,13 +157,20 @@ fn grade_da_tabela(t: &No) -> Vec<Vec<String>> {
                 for c in f.filhos.iter().filter(|c| c.nome == "table:table-cell" || c.nome == "table:covered-table-cell") {
                     let texto = if c.nome == "table:table-cell" { c.filhos("text:p").map(texto_do_paragrafo).collect::<Vec<_>>().join("\n") } else { String::new() };
                     let vezes = c.attr("table:number-columns-repeated").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1).clamp(1, 64);
-                    linha.extend(std::iter::repeat_n(texto, vezes));
+                    linha.extend(std::iter::repeat_n(texto, vezes.min(COLUNAS_MAX - linha.len())));
+                    if linha.len() >= COLUNAS_MAX {
+                        break;
+                    }
                 }
                 // Linhas iguais seguidas (do Calc) vêm numa só, com `table:number-rows-repeated`.
                 let vezes = f.attr("table:number-rows-repeated").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1).clamp(1, 64);
                 grade.extend(std::iter::repeat_n(linha, vezes));
             }
             _ => {}
+        }
+        if grade.len() >= LINHAS_MAX {
+            grade.truncate(LINHAS_MAX);
+            break;
         }
     }
     grade

@@ -69,6 +69,21 @@ fn tabela(colunas: Vec<(&str, ArrayRef)>, metadados: HashMap<String, String>) ->
     Ok(bytes)
 }
 
+/// Confere no rodapé do Arrow que cada bloco cabe no arquivo: o leitor reserva a memória pelo
+/// tamanho escrito, e um byte trocado pedia 77 GB (o processo abortava, sem como pegar o erro).
+fn blocos_cabem(bytes: &[u8]) -> Option<()> {
+    let fim = bytes.len().checked_sub(10)?;
+    let tam = usize::try_from(i32::from_le_bytes(bytes[fim..fim + 4].try_into().ok()?)).ok()?;
+    let rodape = arrow::ipc::root_as_footer(bytes.get(fim.checked_sub(tam)?..fim)?).ok()?;
+    let blocos = rodape.recordBatches().into_iter().flatten().chain(rodape.dictionaries().into_iter().flatten());
+    for b in blocos {
+        let partes = [b.offset(), i64::from(b.metaDataLength()), b.bodyLength()];
+        let total = partes.iter().try_fold(0i64, |s, p| (*p >= 0).then(|| s.checked_add(*p)).flatten())?;
+        (u64::try_from(total).ok()? <= bytes.len() as u64).then_some(())?;
+    }
+    Some(())
+}
+
 /// Uma tabela lida: as colunas pelo nome e os metadados do esquema.
 struct Lida {
     lote: RecordBatch,
@@ -77,6 +92,12 @@ struct Lida {
 
 impl Lida {
     fn de(bytes: &[u8], nome: &'static str) -> Result<Self, String> {
+        blocos_cabem(bytes).ok_or_else(|| format!("{nome} ilegível: arquivo corrompido"))?;
+        // A biblioteca Arrow entra em pânico com alguns arquivos estragados: vira erro, não fecha o app.
+        std::panic::catch_unwind(|| Self::ler(bytes, nome)).unwrap_or_else(|_| Err(format!("{nome} ilegível: arquivo corrompido")))
+    }
+
+    fn ler(bytes: &[u8], nome: &'static str) -> Result<Self, String> {
         let leitor = FileReader::try_new(Cursor::new(bytes), None).map_err(|e| format!("{nome} ilegível: {e}"))?;
         let esquema = leitor.schema();
         let lotes: Vec<RecordBatch> = leitor.collect::<Result<_, _>>().map_err(|e| format!("{nome} ilegível: {e}"))?;
@@ -694,10 +715,8 @@ fn ler_elemento(t: &Lida, i: usize) -> Result<Elemento, String> {
         preenchimento: t.texto("preenchimento", i)?,
         gradiente: {
             let texto = t.ou("gradiente_forma", String::new(), |t| t.texto("gradiente_forma", i))?;
-            if texto.is_empty() { None } else {
-                let g: featherslide_core::estilo_forma::Gradiente = serde_json::from_str(&texto).map_err(|e| format!("Gradiente inválido: {e}"))?;
-                g.validar()?; Some(g)
-            }
+            // Degradê torto vira "sem degradê": recusar deixava o arquivo inteiro sem abrir.
+            serde_json::from_str::<featherslide_core::estilo_forma::Gradiente>(&texto).ok().filter(|g| g.validar().is_ok())
         },
         contorno: t.texto("contorno", i)?,
         espessura: t.f32("espessura", i)?,
@@ -799,14 +818,15 @@ fn fontes_arrow(fontes: &[FonteEmbutida]) -> Result<(Vec<u8>, Vec<ArquivoZip>), 
     let mut nits = Vec::new();
     let mut arquivos = Vec::new();
 
-    for f in fontes {
-        let base = sanitizar_nome_fonte(&f.nome);
+    for (i, f) in fontes.iter().enumerate() {
+        // O índice no caminho: "Open Sans" e "OpenSans" limpam para o mesmo nome e o ZIP recusava repetido.
+        let base = format!("{i}-{}", sanitizar_nome_fonte(&f.nome));
         nomes.push(f.nome.clone());
-        let mut guardar_var = |var: &Option<Vec<u8>>, sufixo: &str| -> String {
+        let mut guardar_var = |var: &Option<Arc<[u8]>>, sufixo: &str| -> String {
             match var {
                 Some(b) => {
                     let nome_arq = format!("assets/fontes/{base}-{sufixo}.ttf");
-                    arquivos.push((nome_arq.clone(), b.clone()));
+                    arquivos.push((nome_arq.clone(), b.to_vec()));
                     nome_arq
                 }
                 None => String::new(),
@@ -838,12 +858,12 @@ fn ler_fontes_fsdz(parte: &mut dyn FnMut(&str) -> Result<Vec<u8>, String>) -> Re
     let mut fontes = Vec::new();
     for i in 0..t.linhas() {
         let nome = t.texto("nome", i)?;
-        let mut ler_var = |col: &str| -> Result<Option<Vec<u8>>, String> {
+        let mut ler_var = |col: &str| -> Result<Option<Arc<[u8]>>, String> {
             let cam = t.texto(col, i)?;
             if cam.is_empty() {
                 Ok(None)
             } else {
-                parte(&cam).map(Some)
+                parte(&cam).map(|b| Some(b.into()))
             }
         };
         fontes.push(FonteEmbutida {

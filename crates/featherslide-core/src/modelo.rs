@@ -797,22 +797,24 @@ pub struct Comentario {
 }
 
 /// Uma fonte embutida na apresentação (lida de um `.pptx` ou gravada no `.fsdz`).
+/// Os bytes são compartilhados (`Arc`), como os da `Imagem`: o desfazer guarda a apresentação a
+/// cada tecla, e copiar uma fonte de 4 MB a cada passo chegava a 1,6 GB.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FonteEmbutida {
     /// O nome da família (ex.: "Maven Pro", "Nunito").
     pub nome: String,
     /// Bytes TTF/OTF da variante normal (regular).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub regular: Option<Vec<u8>>,
+    pub regular: Option<std::sync::Arc<[u8]>>,
     /// Bytes TTF/OTF da variante em negrito (bold).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub negrito: Option<Vec<u8>>,
+    pub negrito: Option<std::sync::Arc<[u8]>>,
     /// Bytes TTF/OTF da variante em itálico (italic).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub italico: Option<Vec<u8>>,
+    pub italico: Option<std::sync::Arc<[u8]>>,
     /// Bytes TTF/OTF da variante em negrito e itálico (bold italic).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub negrito_italico: Option<Vec<u8>>,
+    pub negrito_italico: Option<std::sync::Arc<[u8]>>,
 }
 
 /// A apresentação inteira.

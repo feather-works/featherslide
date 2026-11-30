@@ -144,8 +144,8 @@ fn ida_e_volta_com_fontes_embutidas() {
     let mut ap = s.apresentacao().clone();
     ap.fontes.push(featherslide_core::modelo::FonteEmbutida {
         nome: "Minha Fonte".into(),
-        regular: Some(vec![0, 1, 0, 0, 10, 20, 30]),
-        negrito: Some(vec![0, 1, 0, 0, 40, 50, 60]),
+        regular: Some(vec![0, 1, 0, 0, 10, 20, 30].into()),
+        negrito: Some(vec![0, 1, 0, 0, 40, 50, 60].into()),
         italico: None,
         negrito_italico: None,
     });
@@ -153,8 +153,8 @@ fn ida_e_volta_com_fontes_embutidas() {
     let zip = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
     let nomes: Vec<&str> = zip.file_names().collect();
     assert!(nomes.contains(&"data/fontes.arrow"), "{nomes:?}");
-    assert!(nomes.contains(&"assets/fontes/MinhaFonte-regular.ttf"), "{nomes:?}");
-    assert!(nomes.contains(&"assets/fontes/MinhaFonte-negrito.ttf"), "{nomes:?}");
+    assert!(nomes.contains(&"assets/fontes/0-MinhaFonte-regular.ttf"), "{nomes:?}");
+    assert!(nomes.contains(&"assets/fontes/0-MinhaFonte-negrito.ttf"), "{nomes:?}");
 
     let lida = fsdz::ler(&bytes).unwrap();
     assert_eq!(lida, ap);

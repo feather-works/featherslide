@@ -9,7 +9,7 @@ description = "O motor do FeatherSlide: a apresentação (slides e elementos), a
 # interface) e o `ttf-parser` (larguras das fontes embutidas, Rust puro, já vinha pelo pelicano): o motor compila em segundos e roda no app, no teste e em WebAssembly. Ler e
 # gravar arquivo (.fsdz) é do `featherslide-io`.
 [dependencies]
-serde = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive", "rc"] }
 feather-shapes = { git = "https://github.com/feather-works/feather-shapes", tag = "v0.1.2" }
 ttf-parser = "0.25"
 

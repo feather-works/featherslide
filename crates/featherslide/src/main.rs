@@ -55,6 +55,7 @@ use app::FeatherSlideApp;
 
 pub fn main() -> Result<(), pelicano::Error> {
     registro::registrar("[abrir] FeatherSlide iniciado");
+    configuracao::travar_rascunhos();
     // Pânico (bug do programa) também aparece no Console, além do terminal.
     let anterior = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {

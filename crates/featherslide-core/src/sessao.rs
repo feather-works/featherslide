@@ -104,6 +104,8 @@ pub struct Sessao {
     pub(crate) busca: Option<crate::busca::EstadoDaBusca>,
     /// Instante do último comando de edição (não serializado), para estimar tempo ativo.
     pub(crate) ultima_edicao: Option<std::time::Instant>,
+    /// A caixa e a versão da última tecla de `texto_digitar` (as teclas seguidas viram um passo).
+    pub(crate) digitacao: Option<(u64, u64)>,
 }
 
 impl Default for Sessao {
@@ -124,7 +126,7 @@ impl Sessao {
             let slide = slide_com_layout(&mut ap, "titulo");
             ap.slides.push(slide);
         }
-        Self { ap, atual: 0, selecao: Vec::new(), desfazer: Vec::new(), previa: None, previa_sujo: false, refazer: Vec::new(), versao: 1, versoes: HashMap::new(), sujo: false, dicas: Dicas::default(), transferencia: Vec::new(), busca: None, ultima_edicao: None }
+        Self { ap, atual: 0, selecao: Vec::new(), desfazer: Vec::new(), previa: None, previa_sujo: false, refazer: Vec::new(), versao: 1, versoes: HashMap::new(), sujo: false, dicas: Dicas::default(), transferencia: Vec::new(), busca: None, ultima_edicao: None, digitacao: None }
     }
 
     /// Uma cópia recuperada ainda precisa de um destino escolhido pelo usuário.

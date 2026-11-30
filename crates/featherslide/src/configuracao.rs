@@ -2,7 +2,7 @@
 //! (só na máquina: sem conta, sem telemetria).
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use pelicano::{Key, Modifiers};
 
@@ -176,13 +176,44 @@ pub fn pasta_das_apresentacoes() -> Option<PathBuf> {
     Some(if propria.is_dir() { propria } else { docs })
 }
 
-/// Cada apresentação sem nome mantém seu próprio rascunho entre execuções.
+fn pasta_rascunhos() -> PathBuf {
+    caminho().and_then(|p| p.parent().map(PathBuf::from)).unwrap_or_else(|| std::env::temp_dir().join("featherslide")).join("rascunhos")
+}
+
+/// Cada apresentação sem nome mantém seu próprio rascunho entre execuções. O número do processo
+/// fica no nome: é por ele que outra janela do app sabe que o rascunho está em uso.
 pub fn novo_rascunho() -> PathBuf {
     static SEQUENCIA: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let base = caminho().and_then(|p| p.parent().map(PathBuf::from)).unwrap_or_else(|| std::env::temp_dir().join("featherslide"));
     let tempo = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
     let numero = SEQUENCIA.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    base.join("rascunhos").join(format!("apresentacao-{tempo}-{}-{numero}.fsdz", std::process::id()))
+    pasta_rascunhos().join(format!("apresentacao-{tempo}-{}-{numero}.fsdz", std::process::id()))
+}
+
+/// A trava deste processo na pasta dos rascunhos (`.vivo-<pid>.lock`), presa enquanto o app roda:
+/// outra janela do FeatherSlide não mostra (nem apaga) os rascunhos vivos desta.
+pub fn travar_rascunhos() {
+    static TRAVA: std::sync::OnceLock<Option<std::fs::File>> = std::sync::OnceLock::new();
+    TRAVA.get_or_init(|| {
+        let pasta = pasta_rascunhos();
+        std::fs::create_dir_all(&pasta).ok()?;
+        let f = std::fs::File::create(pasta.join(format!(".vivo-{}.lock", std::process::id()))).ok()?;
+        f.lock().ok()?;
+        Some(f)
+    });
+}
+
+/// Se o rascunho é de outra janela do app aberta agora (a trava do processo dela está presa).
+pub fn rascunho_de_outra_janela(p: &Path) -> bool {
+    let pid = p.file_stem().and_then(|n| n.to_str()?.strip_prefix("apresentacao-")?.split('-').nth(1)?.parse::<u32>().ok());
+    let Some(pid) = pid.filter(|pid| *pid != std::process::id()) else { return false };
+    let Ok(trava) = std::fs::File::open(p.with_file_name(format!(".vivo-{pid}.lock"))) else { return false };
+    match trava.try_lock() {
+        Ok(()) => {
+            let _ = trava.unlock();
+            false
+        }
+        Err(_) => true,
+    }
 }
 
 #[cfg(test)]

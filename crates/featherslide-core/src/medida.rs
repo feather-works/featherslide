@@ -276,7 +276,7 @@ mod testes {
     fn fonte_embutida_mede_pelas_proprias_larguras() {
         let mono = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fontes/LiberationMono-Regular.ttf")).unwrap();
         assert!((largura_na_fonte("iiii", 10.0, false, false, "Estreita Teste") - 8.88).abs() < 0.01, "antes: como Sans");
-        registrar_embutidas(&[FonteEmbutida { nome: "Estreita Teste".into(), regular: Some(mono), negrito: None, italico: None, negrito_italico: None }]);
+        registrar_embutidas(&[FonteEmbutida { nome: "Estreita Teste".into(), regular: Some(mono.into()), negrito: None, italico: None, negrito_italico: None }]);
         assert!((largura_na_fonte("iiii", 10.0, false, false, "estreita teste") - 24.0).abs() < 0.01, "depois: larguras do arquivo");
         assert!((largura_na_fonte("iiii", 10.0, true, false, "Estreita Teste") - 11.12).abs() < 0.01, "variante sem arquivo segue a tabela");
     }

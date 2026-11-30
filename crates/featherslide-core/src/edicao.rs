@@ -12,6 +12,23 @@ use crate::sessao::{Mudanca, Retrato, Sessao};
 /// Quantos passos o desfazer guarda.
 const PASSOS: usize = 200;
 
+/// `Elemento::destino` é a posição do slide (1 = o primeiro): quando a lista muda (mover, excluir,
+/// inserir), o gatilho segue o mesmo slide; se ele saiu, o gatilho fica sem destino. Só nos slides
+/// que já existiam: os novos (colar, importar) chegam com o destino já contado na lista nova.
+/// shortcut: a cópia de "Duplicar slide" leva as posições como estavam; guardar o id do slide no
+/// `.fsdz` se isso incomodar.
+fn seguir_destinos(antes: &[Slide], depois: &mut [Slide]) {
+    let velhos: std::collections::HashSet<u64> = antes.iter().map(|s| s.id).collect();
+    let posicao: HashMap<u64, u32> = depois.iter().enumerate().map(|(i, s)| (s.id, i as u32 + 1)).collect();
+    for s in depois.iter_mut().filter(|s| velhos.contains(&s.id)) {
+        for e in s.elementos.iter_mut().filter(|e| e.destino > 0) {
+            if let Some(alvo) = antes.get(e.destino as usize - 1) {
+                e.destino = posicao.get(&alvo.id).copied().unwrap_or(0);
+            }
+        }
+    }
+}
+
 impl Sessao {
     pub(crate) fn retrato(&self) -> Retrato {
         Retrato { ap: self.ap.clone(), atual: self.atual, selecao: self.selecao.clone() }
@@ -24,6 +41,9 @@ impl Sessao {
         let antes = self.retrato();
         match f(self) {
             Ok((slides, lista)) => {
+                if lista {
+                    seguir_destinos(&antes.ap.slides, &mut self.ap.slides);
+                }
                 for slide in &mut self.ap.slides { crate::outras_galerias::atualizar_conectores(slide); }
                 self.desfazer.push(antes);
                 if self.desfazer.len() > PASSOS {

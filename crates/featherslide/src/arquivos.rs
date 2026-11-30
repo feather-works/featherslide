@@ -57,13 +57,17 @@ pub(crate) fn senha() -> u64 {
     SENHAS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
 }
 
+/// O erro de uma gravação pulada porque outra, mais nova, já gravou o mesmo arquivo.
+pub(crate) const GRAVACAO_PULADA: &str = "um salvamento mais novo já gravou este arquivo";
+
 /// Grava só se nada mais novo já foi gravado em `destino`: o salvamento automático que termina
 /// depois de um Ctrl+S não pode pôr a versão velha por cima (perdia as últimas edições).
 pub(crate) fn gravar_em_ordem(destino: &Path, senha: u64, gravar: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
     let mut gravadas = GRAVADAS.lock().unwrap_or_else(|e| e.into_inner());
     let i = gravadas.iter().position(|(p, _)| p == destino);
     if i.is_some_and(|i| gravadas[i].1 > senha) {
-        return Ok(());
+        // Não é "ok": quem pediu não pode se marcar como salvo (outra aba pode ter gravado por cima).
+        return Err(GRAVACAO_PULADA.into());
     }
     gravar()?;
     match i {
@@ -328,10 +332,14 @@ impl FeatherSlideApp {
             {
                 continue;
             }
+            let (destino, no_arquivo) = destino_automatico(doc.caminho.as_deref(), &doc.rascunho);
+            // Ainda gravando lá: tenta no próximo tique (marcar a versão como tratada a perdia).
+            if self.gravando.contains(&destino) {
+                continue;
+            }
             let versao = estado.versao;
             doc.auto_inicio = agora;
             doc.auto_versao = Some(versao);
-            let (destino, no_arquivo) = destino_automatico(doc.caminho.as_deref(), &doc.rascunho);
             pedidos.push((doc.sessao.apresentacao().clone(), doc.rascunho.clone(), destino, no_arquivo, versao));
         }
         pedidos.into_iter().map(|(ap, r, d, a, v)| self.gravar_em_fundo(ap, r, d, a, v)).collect()
@@ -382,7 +390,9 @@ impl FeatherSlideApp {
         let nome: String = g.destino.file_name().unwrap_or_default().to_string_lossy().into();
         let ativo = self.rascunho == g.rascunho;
         if let Err(e) = g.resultado {
-            self.status = crate::localidade::trf("Não consegui salvar automaticamente {}: {}", &[&nome, &e]);
+            if e != GRAVACAO_PULADA {
+                self.status = crate::localidade::trf("Não consegui salvar automaticamente {}: {}", &[&nome, &e]);
+            }
             // Tenta de novo no próximo intervalo.
             if ativo {
                 self.auto_versao = None;
@@ -442,7 +452,7 @@ impl FeatherSlideApp {
             .collect();
         self.arquivos.recuperacoes = listar(&pasta)
             .into_iter()
-            .filter(|p| !ativos.contains(&p))
+            .filter(|p| !ativos.contains(&p) && !crate::configuracao::rascunho_de_outra_janela(p))
             .collect();
         // Mais recente primeiro: o rascunho que a pessoa procura costuma ser o último.
         self.arquivos.recuperacoes.sort_by_key(|p| {
@@ -544,6 +554,8 @@ impl FeatherSlideApp {
             }
             Cancelar => {
                 self.arquivos.pendente = None;
+                // A lista pode estar velha (um rascunho recuperado enquanto o aviso estava aberto).
+                self.atualizar_arquivos();
                 Ok(())
             }
             Confirmar => {
@@ -607,6 +619,9 @@ impl FeatherSlideApp {
                             self.status = e;
                             return Task::none();
                         }
+                        // O rascunho com as alterações fica para a Recuperação; a versão revertida
+                        // ganha outro (senão o próximo salvamento apagava o que prometemos guardar).
+                        self.rascunho = crate::configuracao::novo_rascunho();
                         self.sessao = Sessao::nova(ap);
                         self.aplicar_dicas();
                         self.limpar_interface_documento();
@@ -685,6 +700,9 @@ impl FeatherSlideApp {
                 Ok(())
             }
             Descartar(alvo) => {
+                if alvo.is_none() {
+                    self.atualizar_arquivos();
+                }
                 for p in alvo.map_or_else(|| self.arquivos.recuperacoes.clone(), |p| vec![p]) {
                     let _ = std::fs::remove_file(&p);
                 }
@@ -696,13 +714,19 @@ impl FeatherSlideApp {
                 self.atualizar_arquivos();
                 Ok(())
             }
+            Recuperar(p) if p == self.rascunho || self.arquivos.abertos.iter().any(|d| d.rascunho == p) || crate::configuracao::rascunho_de_outra_janela(&p) => {
+                self.atualizar_arquivos();
+                Err(tr("Esse rascunho já está aberto").into())
+            }
             Recuperar(p) | Versao(p) => match ler(&p) {
                 Ok(ap) => {
                     self.trocar_sessao(Sessao::nova(ap));
-                    // Continua no mesmo rascunho: recuperar não deixa uma cópia a mais na lista.
+                    // Continua no mesmo rascunho (recuperar não deixa uma cópia a mais na lista), com o
+                    // nome deste processo: outra janela do app passa a vê-lo como em uso.
                     // Só um `.fsdz`: o ponto de recuperação grava `.fsdz` e não pode cair num `.pptx` guardado.
                     if recuperar && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("fsdz")) {
-                        self.rascunho = p.clone();
+                        let novo = crate::configuracao::novo_rascunho();
+                        self.rascunho = if std::fs::rename(&p, &novo).is_ok() { novo } else { p.clone() };
                     }
                     self.caminho_arquivo = None;
                     self.nome_arquivo = tr("Apresentação recuperada").into();
@@ -735,6 +759,19 @@ impl FeatherSlideApp {
         }
         Task::none()
     }
+    /// Se outra aba aberta usa o arquivo `p`.
+    pub(crate) fn aberto_em_outra_aba(&self, p: &Path) -> bool {
+        self.arquivos.abertos.iter().any(|d| d.caminho.as_deref().is_some_and(|c| mesmo_arquivo(c, p)))
+    }
+
+    /// Recusa mexer num arquivo que uma gravação em fundo ainda vai pôr no lugar (ele voltava).
+    fn sem_gravacao_em(&self, p: &Path) -> Result<(), String> {
+        if self.gravando.iter().any(|g| mesmo_arquivo(g, p)) {
+            return Err(tr("Ainda gravando este arquivo; tente de novo em instantes").into());
+        }
+        Ok(())
+    }
+
     fn renomear_documento(&mut self, mut novo: PathBuf) -> Result<(), String> {
         if self.arquivos.leitura {
             return Err(tr("Arquivo aberto somente para leitura").into());
@@ -743,6 +780,7 @@ impl FeatherSlideApp {
             .caminho_arquivo
             .clone()
             .ok_or(tr("Salve a apresentação antes de renomear"))?;
+        self.sem_gravacao_em(&origem)?;
         novo.set_extension(origem.extension().unwrap_or_default());
         if novo.exists() {
             return Err(tr("O destino já existe; escolha outro nome").into());
@@ -783,6 +821,7 @@ impl FeatherSlideApp {
             .caminho_arquivo
             .clone()
             .ok_or(tr("A apresentação ainda não tem arquivo"))?;
+        self.sem_gravacao_em(&origem)?;
         // Preserva o arquivo em lixeira própria e oferece recuperação pelo painel.
         let pasta = self
             .rascunho
@@ -1425,8 +1464,13 @@ mod testes {
         let pendente = app.sessao.apresentacao().clone();
         let _ = app.tratar_arquivos(Acao::Reverter);
         assert!(app.arquivos.pendente.is_some());
+        let guardado = app.rascunho.clone();
         let _ = app.tratar_arquivos(Acao::Confirmar);
-        assert_eq!(ler(&app.rascunho).unwrap(), pendente);
+        assert_eq!(ler(&guardado).unwrap(), pendente);
+        // A versão revertida grava em outro rascunho: salvar não apaga o que foi guardado.
+        assert_ne!(app.rascunho, guardado);
+        assert!(app.gravar_no_caminho());
+        assert_eq!(ler(&guardado).unwrap(), pendente);
         assert_eq!(app.sessao.apresentacao(), &ler(&destino).unwrap());
         assert!(!app.sessao.estado().sujo);
     }
@@ -1626,12 +1670,59 @@ mod testes {
     }
 
     #[test]
+    fn salvar_como_recusa_o_arquivo_de_outra_aba() {
+        let pasta = Pasta::nova();
+        let a = pasta.arquivo("a.fsdz");
+        let mut app = app();
+        app.caminho_arquivo = Some(a.clone());
+        app.rascunho = pasta.arquivo("r1.fsdz");
+        assert!(app.gravar_no_caminho());
+        let _ = app.update(Mensagem::NovaApresentacao);
+        app.rascunho = pasta.arquivo("r2.fsdz");
+        app.sessao.wordart_inserir().unwrap();
+        let _ = app.update(Mensagem::ArquivoEscolhidoParaSalvar(Some(a.clone())));
+        assert_eq!(app.caminho_arquivo, None, "a aba B não pode tomar o arquivo da aba A");
+        assert!(app.sessao.estado().sujo);
+        assert!(!app.salvar_copia(a));
+    }
+
+    #[test]
+    fn o_mesmo_rascunho_nao_e_recuperado_duas_vezes() {
+        let pasta = Pasta::nova();
+        let r = pasta.arquivo("rascunho.fsdz");
+        let mut app = app();
+        app.sessao.wordart_inserir().unwrap();
+        checkpoint(&app.sessao, &r).unwrap();
+        let _ = app.tratar_arquivos(Acao::Recuperar(r.clone()));
+        let abertos = app.arquivos.abertos.len();
+        let primeiro = app.rascunho.clone();
+        let _ = app.tratar_arquivos(Acao::Recuperar(primeiro.clone()));
+        let _ = app.tratar_arquivos(Acao::Recuperar(r));
+        assert_eq!(app.arquivos.abertos.len(), abertos);
+        assert_eq!(app.rascunho, primeiro);
+        let _ = std::fs::remove_file(primeiro);
+    }
+
+    #[test]
+    fn rascunho_de_outra_janela_viva_fica_de_fora() {
+        let pasta = Pasta::nova();
+        let r = pasta.arquivo("apresentacao-1-4242424-0.fsdz");
+        let trava = std::fs::File::create(pasta.arquivo(".vivo-4242424.lock")).unwrap();
+        trava.lock().unwrap();
+        assert!(crate::configuracao::rascunho_de_outra_janela(&r));
+        trava.unlock().unwrap();
+        assert!(!crate::configuracao::rascunho_de_outra_janela(&r), "a janela fechou: o rascunho volta à lista");
+        assert!(!crate::configuracao::rascunho_de_outra_janela(&pasta.arquivo("apresentacao-1-4242425-0.fsdz")));
+    }
+
+    #[test]
     fn gravacao_velha_que_termina_depois_nao_cobre_a_nova() {
         let pasta = Pasta::nova();
         let destino = pasta.arquivo("a.fsdz");
         let (velha, nova) = (senha(), senha());
         gravar_em_ordem(&destino, nova, || std::fs::write(&destino, b"nova").map_err(|e| e.to_string())).unwrap();
-        gravar_em_ordem(&destino, velha, || std::fs::write(&destino, b"velha").map_err(|e| e.to_string())).unwrap();
+        // Pulada não é "ok": quem pediu não pode se marcar como salvo.
+        assert_eq!(gravar_em_ordem(&destino, velha, || std::fs::write(&destino, b"velha").map_err(|e| e.to_string())), Err(GRAVACAO_PULADA.into()));
         assert_eq!(std::fs::read(&destino).unwrap(), b"nova");
     }
 
