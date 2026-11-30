@@ -235,7 +235,7 @@ fn quadro_grafico(e: &Elemento, id: usize, nome: &str, uri: &str, dentro: &str) 
 fn tabela(e: &Elemento, id: usize) -> String {
     let g = featherslide_core::dados::ler_tabela(e);
     let (linhas, colunas) = (g.len().max(1), g.first().map_or(1, Vec::len).max(1));
-    let alt = emu(e.altura.abs()) / linhas as i64;
+    let alturas = featherslide_core::dados::fracoes_linhas(e);
     let est = &e.estilo;
     let cabecalho = hex(&e.preenchimento).unwrap_or_else(|| "E8F0FE".into());
     let borda = if e.espessura <= 0.0 { None } else { Some(hex(&e.contorno).unwrap_or_else(|| "BDC1C6".into())) };
@@ -262,6 +262,7 @@ fn tabela(e: &Elemento, id: usize) -> String {
     }
     t.push_str("</a:tblGrid>");
     for (r, linha) in g.iter().enumerate() {
+        let alt = (alturas.get(r).copied().unwrap_or(1.0 / linhas as f32) * emu(e.altura.abs()) as f32).round() as i64;
         let _ = write!(t, r#"<a:tr h="{alt}">"#);
         let destaque = r == 0 || (totais && r + 1 == n && n > 1);
         for (c, celula) in linha.iter().enumerate() {

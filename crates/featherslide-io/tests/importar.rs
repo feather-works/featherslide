@@ -422,13 +422,17 @@ fn pptx_tabela_volta_ao_abrir() {
     let tabela = ap.slides[0].elementos.iter_mut().find(|e| e.tipo == Tipo::Tabela).unwrap();
     tabela.dados = featherslide_core::dados::gravar_tabela(&grade);
     let meio = tabela.x + tabela.largura * 0.7;
-    featherslide_core::dados::mover_divisa(tabela, 0, meio);
+    featherslide_core::dados::mover_divisa(tabela, 0, meio, false);
+    let baixo = tabela.y + tabela.altura * 0.5;
+    featherslide_core::dados::mover_divisa(tabela, 0, baixo, true);
     let lida = pptx::ler(&pptx::gravar::gravar(&ap, "").unwrap().bytes).unwrap();
     let t = lida.slides[0].elementos.iter().find(|e| e.tipo == Tipo::Tabela).expect("a tabela sumiu ao abrir");
     assert_eq!(featherslide_core::dados::ler_tabela(t), grade);
     assert!((t.largura - original.largura).abs() < 1.0 && (t.x - original.x).abs() < 1.0);
     let f = featherslide_core::dados::fracoes_colunas(t, 2);
     assert!((f[0] - 0.7).abs() < 0.001, "a largura das colunas volta: {f:?}");
+    let l = featherslide_core::dados::fracoes_linhas(t);
+    assert!((l[0] - 0.5).abs() < 0.001, "a altura das linhas volta: {l:?}");
 }
 
 #[test]

@@ -1534,8 +1534,8 @@ impl FeatherSlideApp {
                         }
                     }
                     PalcoMensagem::Pan { x, y } => self.pan = (x, y),
-                    PalcoMensagem::Divisa { id, divisa, x } => {
-                        if let Err(e) = self.sessao.tabela_divisa_mover(id, divisa, x) {
+                    PalcoMensagem::Divisa { id, divisa, pos, linha } => {
+                        if let Err(e) = self.sessao.tabela_divisa_mover(id, divisa, pos, linha) {
                             self.status = e;
                         }
                     }
@@ -6905,7 +6905,7 @@ fn arrastar_a_divisa_da_tabela_muda_a_largura_e_desfaz_num_passo() {
     let id = app.sessao.estado().selecao[0];
     let tabela = |app: &FeatherSlideApp| app.sessao.slide().elementos.iter().find(|e| e.id == id).unwrap().clone();
     let t = tabela(&app);
-    let _ = app.update(Mensagem::Palco(crate::palco::PalcoMensagem::Divisa { id, divisa: 0, x: t.x + t.largura / 2.0 }));
+    let _ = app.update(Mensagem::Palco(crate::palco::PalcoMensagem::Divisa { id, divisa: 0, pos: t.x + t.largura / 2.0, linha: false }));
     let f = featherslide_core::dados::fracoes_colunas(&tabela(&app), 3);
     assert!((f[0] - 0.5).abs() < 0.001 && (f[2] - 1.0 / 3.0).abs() < 0.001, "{f:?}");
     app.sessao.desfazer().unwrap();

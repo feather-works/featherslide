@@ -629,11 +629,16 @@ impl Leitor<'_> {
         if let Some(sz) = sz {
             estilo.tamanho = (sz / 100.0) as f32 * self.escala;
         }
-        // As larguras das colunas (`a:gridCol`), depois das opções de estilo padrão; iguais, ficam de fora.
+        // As larguras das colunas (`a:gridCol`) e as alturas das linhas (`a:tr h`), depois das opções de
+        // estilo padrão; todas iguais, ficam de fora.
         let larguras: Vec<f32> = tbl.filho("a:tblGrid").map_or(Vec::new(), |g| g.filhos("a:gridCol").filter_map(|c| c.num("w")).map(|w| w as f32).collect());
+        let alturas: Vec<f32> = tbl.filhos("a:tr").filter_map(|tr| tr.num("h")).map(|h| h as f32).collect();
         let colunas = grade.iter().map(Vec::len).max().unwrap_or(0);
-        let desiguais = larguras.len() == colunas && larguras.iter().all(|w| *w > 0.0) && larguras.iter().any(|w| (w - larguras[0]).abs() > 1.0);
-        let ajustes = if desiguais { [1.0, 0.0, 0.0].into_iter().chain(larguras).collect() } else { Vec::new() };
+        let validas = |v: &[f32], k: usize| v.len() == k && v.iter().all(|w| *w > 0.0);
+        let desiguais = |v: &[f32]| v.iter().any(|w| (w - v[0]).abs() > 1.0);
+        let larguras = if validas(&larguras, colunas) { larguras } else { vec![1.0; colunas] };
+        let alturas = if validas(&alturas, grade.len()) && desiguais(&alturas) { alturas } else { Vec::new() };
+        let ajustes = if desiguais(&larguras) || !alturas.is_empty() { [1.0, 0.0, 0.0].into_iter().chain(larguras).chain(alturas).collect() } else { Vec::new() };
         Some(Elemento {
             id: self.novo_id(),
             tipo: Tipo::Tabela,

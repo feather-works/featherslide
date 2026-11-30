@@ -101,10 +101,12 @@ pub struct ElementoDesenhado {
     /// O retângulo (x, y, largura, altura) para o qual as primitivas foram calculadas: a
     /// interface usa para esticar o desenho enquanto se puxa uma alça.
     pub base: [f32; 4],
-    /// As divisas entre as colunas de uma tabela, em x do slide (vazio nos outros tipos): onde se
-    /// arrasta para mudar a largura.
+    /// As divisas internas de uma tabela (vazias nos outros tipos): x entre as colunas e y entre as
+    /// linhas, em pontos do slide; onde se arrasta para mudar a medida.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub divisas: Vec<f32>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub divisas_linhas: Vec<f32>,
 }
 
 /// O slide pronto para desenhar.
@@ -259,6 +261,7 @@ fn com_escala(e: &Elemento, f: f32) -> Elemento {
 fn desenhar(e: &Elemento, dicas: &Dicas, editor: bool) -> ElementoDesenhado {
     let (texto, dica) = texto_a_mostrar(e, dicas, editor);
     let escala = escala_para(e, texto);
+    let divisas = if e.tipo == Tipo::Tabela { dados::divisas(e) } else { Default::default() };
     let encolhido;
     let e = if escala < 1.0 {
         encolhido = com_escala(e, escala);
@@ -316,7 +319,8 @@ fn desenhar(e: &Elemento, dicas: &Dicas, editor: bool) -> ElementoDesenhado {
             _ => Vec::new(),
         },
         base: [e.x, e.y, e.largura, e.altura],
-        divisas: if e.tipo == Tipo::Tabela { dados::divisas_colunas(e) } else { Vec::new() },
+        divisas: divisas.0,
+        divisas_linhas: divisas.1,
     }
 }
 

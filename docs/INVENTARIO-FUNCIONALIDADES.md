@@ -605,8 +605,8 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [x] **FTS-0459** — Excluir coluna. **Feito**.
 - [ ] **FTS-0460** — Mesclar células. **Pendente**.
 - [ ] **FTS-0461** — Dividir células. **Pendente**.
-- [ ] **FTS-0462** — Redimensionar linhas. **Pendente**.
-- [/] **FTS-0463** — Redimensionar colunas. **Parcial**: com a tabela selecionada, arrastar a divisa entre duas colunas muda as duas (mínimo 12 pt, um Ctrl+Z); larguras em `Elemento::ajustes[3..]` (`dados::fracoes_colunas`), no `.fsdz` e no `.pptx` (`a:gridCol`, ida e volta). Inserir/apagar coluna volta às larguras iguais; tabela girada não arrasta. O cursor vira seta de coluna sobre a divisa.
+- [/] **FTS-0462** — Redimensionar linhas. **Parcial**: arrastar a divisa entre duas linhas da tabela selecionada (mínimo 12 pt, um Ctrl+Z); alturas em `Elemento::ajustes` depois das larguras (`dados::fracoes_linhas`), `.fsdz` e `.pptx` (`a:tr h`). A linha não cresce sozinha com o texto da célula.
+- [/] **FTS-0463** — Redimensionar colunas. **Parcial**: com a tabela selecionada, arrastar a divisa entre duas colunas muda as duas (mínimo 12 pt, um Ctrl+Z); larguras em `Elemento::ajustes[3..]` (`dados::fracoes_colunas`), no `.fsdz` e no `.pptx` (`a:gridCol`, ida e volta). Coluna ou linha inserida/apagada mantém as medidas das outras (`dados::seguir_medidas`); tabela girada não arrasta. O cursor vira seta de coluna sobre a divisa.
 - [ ] **FTS-0464** — Distribuir linhas. **A verificar**.
 - [ ] **FTS-0465** — Distribuir colunas. **A verificar**.
 - [x] **FTS-0466** — Ajustar dimensões da tabela. **Feito**.

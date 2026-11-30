@@ -112,8 +112,9 @@ pub enum PalcoMensagem {
     TextoPressionou { x: f32, y: f32, duplo: bool },
     /// Arrastando com o botão apertado: estende a seleção até este ponto.
     TextoArrastou { x: f32, y: f32 },
-    /// Soltou a divisa entre duas colunas da tabela: a divisa (0 = depois da 1ª coluna) e o x novo.
-    Divisa { id: u64, divisa: usize, x: f32 },
+    /// Soltou a divisa entre duas colunas (ou linhas, se `linha`) da tabela: a divisa (0 = depois da
+    /// 1ª) e o x (ou y) novo.
+    Divisa { id: u64, divisa: usize, pos: f32, linha: bool },
 }
 
 #[derive(Default)]
@@ -141,8 +142,8 @@ pub struct PalcoEstado {
     /// Selecionando texto com o mouse dentro da caixa em edição.
     texto_arrasto: bool,
     gradiente_arrasto: Option<usize>,
-    /// Arrastando a divisa entre duas colunas de uma tabela: a tabela e qual divisa.
-    divisa_arrasto: Option<(u64, usize)>,
+    /// Arrastando a divisa entre duas colunas (ou linhas) de uma tabela: a tabela, qual divisa e se é de linha.
+    divisa_arrasto: Option<(u64, usize, bool)>,
 }
 
 pub struct PalcoPrograma {
@@ -424,10 +425,11 @@ impl Program<PalcoMensagem> for PalcoPrograma {
     fn mouse_interaction(&self, state: &PalcoEstado, bounds: Rectangle, cursor: Option<Point>) -> CursorIcon {
         let (Some(q), Some(c)) = (&self.quadro, cursor) else { return CursorIcon::Default };
         let pos = Point::new(c.x - bounds.x, c.y - bounds.y);
-        if state.divisa_arrasto.is_some() || self.divisa_sob(q, pos, self.geometria(bounds.size(), q)).is_some() {
-            return CursorIcon::ColResize;
+        match state.divisa_arrasto.or_else(|| self.divisa_sob(q, pos, self.geometria(bounds.size(), q))) {
+            Some((_, _, true)) => CursorIcon::RowResize,
+            Some(_) => CursorIcon::ColResize,
+            None => CursorIcon::Default,
         }
-        CursorIcon::Default
     }
 
     fn draw(&self, state: &PalcoEstado, renderer: &mut Renderer, bounds: Rectangle, _theme: &Theme, cursor: Option<Point>) {
@@ -437,12 +439,16 @@ impl Program<PalcoMensagem> for PalcoPrograma {
 }
 
 impl PalcoPrograma {
-    /// A divisa entre colunas da tabela selecionada sob o ponto (pixels da área), se houver.
-    fn divisa_sob(&self, quadro: &Quadro, pos: Point, (escala, ox, oy): (f32, f32, f32)) -> Option<(u64, usize)> {
-        let e = self.unico_selecionado(quadro).filter(|e| e.rotacao == 0.0 && e.altura > 0.0)?;
-        let dentro = pos.y >= oy + e.y * escala && pos.y <= oy + (e.y + e.altura) * escala;
-        let i = e.divisas.iter().position(|d| dentro && (ox + d * escala - pos.x).abs() <= 4.0)?;
-        Some((e.id, i))
+    /// A divisa entre colunas (ou linhas) da tabela selecionada sob o ponto (pixels da área), se houver.
+    fn divisa_sob(&self, quadro: &Quadro, pos: Point, (escala, ox, oy): (f32, f32, f32)) -> Option<(u64, usize, bool)> {
+        let e = self.unico_selecionado(quadro).filter(|e| e.rotacao == 0.0 && e.altura > 0.0 && e.largura > 0.0)?;
+        let entre_y = pos.y >= oy + e.y * escala && pos.y <= oy + (e.y + e.altura) * escala;
+        let entre_x = pos.x >= ox + e.x * escala && pos.x <= ox + (e.x + e.largura) * escala;
+        if let Some(i) = e.divisas.iter().position(|d| entre_y && (ox + d * escala - pos.x).abs() <= 4.0) {
+            return Some((e.id, i, false));
+        }
+        let i = e.divisas_linhas.iter().position(|d| entre_x && (oy + d * escala - pos.y).abs() <= 4.0)?;
+        Some((e.id, i, true))
     }
 
     fn atualizar(&self, state: &mut PalcoEstado, event: &Event, bounds: Rectangle, cursor: Cursor) -> (Captured, Option<PalcoMensagem>) {
@@ -719,8 +725,9 @@ impl PalcoPrograma {
                 let fim = state.ultimo_ponto.take();
                 state.inicio_arrasto = None;
                 state.andou = false;
-                if let (Some((id, divisa)), Some(p)) = (arrasto, fim) {
-                    return (Captured::Yes, Some(PalcoMensagem::Divisa { id, divisa, x: (p.x - ox) / escala }));
+                if let (Some((id, divisa, linha)), Some(p)) = (arrasto, fim) {
+                    let pos = if linha { (p.y - oy) / escala } else { (p.x - ox) / escala };
+                    return (Captured::Yes, Some(PalcoMensagem::Divisa { id, divisa, pos, linha }));
                 }
             }
             Event::MouseReleased(MouseButton::Left) if state.girando.is_some() => {
@@ -890,11 +897,18 @@ impl PalcoPrograma {
                 if let Some(c) = Path::circle(p, 5.0) { traco(frame, &c, 1.5, Color::WHITE); };
             }
         }
-        // A divisa sendo arrastada: uma linha onde a coluna vai terminar.
-        if let (Some((id, _)), Some(u)) = (state.divisa_arrasto, state.ultimo_ponto) {
+        // A divisa sendo arrastada: uma linha onde a coluna (ou a linha) vai terminar.
+        if let (Some((id, _, linha)), Some(u)) = (state.divisa_arrasto, state.ultimo_ponto) {
             if let Some(e) = quadro.elementos.iter().find(|e| e.id == id) {
-                let x = u.x.clamp(ox + e.x * escala, ox + (e.x + e.largura) * escala);
-                riscar(frame, Path::line(Point::new(x, oy + e.y * escala), Point::new(x, oy + (e.y + e.altura) * escala)), (2.0, crate::tema::COR_AZUL_ACENTO()));
+                let (x0, y0, x1, y1) = (ox + e.x * escala, oy + e.y * escala, ox + (e.x + e.largura) * escala, oy + (e.y + e.altura) * escala);
+                let traco = if linha {
+                    let y = u.y.clamp(y0, y1);
+                    Path::line(Point::new(x0, y), Point::new(x1, y))
+                } else {
+                    let x = u.x.clamp(x0, x1);
+                    Path::line(Point::new(x, y0), Point::new(x, y1))
+                };
+                riscar(frame, traco, (2.0, crate::tema::COR_AZUL_ACENTO()));
             }
         }
         if let Some(e) = self.unico_selecionado(quadro_pintado) {

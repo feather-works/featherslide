@@ -380,16 +380,22 @@ impl Sessao {
             return Ok(self.mudou(Vec::new(), false));
         }
         let dados = dados.to_owned();
+        let antes = crate::dados::ler_tabela(atual);
+        let antes = (antes.len(), antes[0].len());
         self.editar(|s| {
-            s.elemento_do_tipo(id, Tipo::Tabela)?.dados = dados;
+            let e = s.elemento_do_tipo(id, Tipo::Tabela)?;
+            e.dados = dados;
+            // Coluna ou linha a mais ou a menos: as medidas das que ficaram seguem.
+            crate::dados::seguir_medidas(e, antes, (grade.len(), grade[0].len()));
             Ok((vec![s.atual], false))
         })
     }
 
-    /// Arrasta a divisa `divisa` da tabela `id` (0 = entre a 1ª e a 2ª coluna) até o x do slide.
-    pub fn tabela_divisa_mover(&mut self, id: u64, divisa: usize, x: f32) -> Result<Mudanca, String> {
+    /// Arrasta a divisa `divisa` da tabela `id` (0 = depois da 1ª coluna, ou da 1ª linha se `linha`)
+    /// até `pos` (x ou y do slide).
+    pub fn tabela_divisa_mover(&mut self, id: u64, divisa: usize, pos: f32, linha: bool) -> Result<Mudanca, String> {
         let mut e = self.slide().elementos.iter().find(|e| e.id == id && e.tipo == Tipo::Tabela).ok_or("Essa tabela não está no slide.")?.clone();
-        if !crate::dados::mover_divisa(&mut e, divisa, x) {
+        if !crate::dados::mover_divisa(&mut e, divisa, pos, linha) {
             return Err("Essa divisa não existe na tabela.".into());
         }
         self.editar(|s| {
