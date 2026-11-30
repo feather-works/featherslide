@@ -295,7 +295,7 @@ fn grafico_xml(e: &Elemento) -> String {
     let g = featherslide_core::dados::ler_grafico(e);
     let cats: Vec<&str> = g.grade.iter().skip(1).filter_map(|l| l.first().map(String::as_str)).collect();
     let nomes: Vec<&str> = g.grade.first().map_or(Vec::new(), |l| l.iter().skip(1).map(String::as_str).collect());
-    let valor = |c: usize, s: usize| g.grade.get(c + 1).and_then(|l| l.get(s + 1)).and_then(|v| v.trim().replace(',', ".").parse::<f64>().ok()).unwrap_or(0.0);
+    let valor = |c: usize, s: usize| g.grade.get(c + 1).and_then(|l| l.get(s + 1)).map_or(0.0, |v| f64::from(featherslide_core::dados::numero(v)));
     let pizza = g.tipo == "pizza" || g.tipo == "rosca";
     let mut series = String::new();
     for (s, nome) in nomes.iter().enumerate() {
@@ -384,8 +384,9 @@ fn slide(sl: &Slide, n: usize, total: usize, midia: &mut Midia, graficos: &mut G
         // Hiperlink ou gatilho (clicar leva ao slide): o `a:hlinkClick` dentro do `p:cNvPr` da forma.
         let clique = if (1..=total).contains(&(e.destino as usize)) {
             Some((R_SLIDE, format!("slide{}.xml", e.destino), r#" action="ppaction://hlinksldjump""#))
-        } else if !e.link.trim().is_empty() {
-            Some((R_LINK, e.link.trim().to_string(), ""))
+        } else if let Some(u) = featherslide_core::links::endereco_valido(&e.link).ok().filter(|u| *u == e.link) {
+            // O mesmo filtro de abrir o link: um `javascript:` vindo de um .fsdz recebido não passa adiante.
+            Some((R_LINK, u, ""))
         } else {
             None
         };
@@ -468,7 +469,8 @@ const GRUPO_VAZIO: &str = r#"<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr
 const MAPA_CORES: &str = r#"<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>"#;
 
 /// Grava a apresentação como `.pptx` em memória.
-pub fn gravar(ap: &Apresentacao) -> Result<Gravado, String> {
+/// `hoje`: a data local do rodapé ("" = a data em UTC).
+pub fn gravar(ap: &Apresentacao, hoje: &str) -> Result<Gravado, String> {
     let (w, h) = ap.tamanho();
     let mut partes: Vec<(String, Vec<u8>)> = Vec::new();
     let mut midia: Midia = Vec::new();
@@ -480,7 +482,7 @@ pub fn gravar(ap: &Apresentacao) -> Result<Gravado, String> {
     for (i, sl) in ap.slides.iter().enumerate() {
         let k = i + 1;
         // O rodapé (data, número, texto) vai como caixas de texto comuns em cada slide.
-        let rodape = featherslide_core::rodape::elementos(ap, i, "");
+        let rodape = featherslide_core::rodape::elementos(ap, i, hoje);
         let com_rodape;
         let sl = if rodape.is_empty() {
             sl
@@ -549,8 +551,8 @@ pub fn gravar(ap: &Apresentacao) -> Result<Gravado, String> {
 }
 
 /// Grava o `.pptx` em `destino` (troca atômica: um erro no meio não estraga o arquivo que já existia).
-pub fn salvar(ap: &Apresentacao, destino: &std::path::Path) -> Result<Gravado, String> {
-    let g = gravar(ap)?;
+pub fn salvar(ap: &Apresentacao, hoje: &str, destino: &std::path::Path) -> Result<Gravado, String> {
+    let g = gravar(ap, hoje)?;
     crate::arquivo::gravar_atomico(destino, &g.bytes)?;
     Ok(g)
 }

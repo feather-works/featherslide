@@ -9,4 +9,6 @@ use featherslide_core::sessao::Sessao;
 pub struct Agente {
     pub sessao: Sessao,
     pub arquivo: Option<PathBuf>,
+    /// A sessão é a da janela aberta: o agente edita, mas não troca o documento por outro.
+    pub ao_vivo: bool,
 }

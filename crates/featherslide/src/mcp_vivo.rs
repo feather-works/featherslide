@@ -89,7 +89,9 @@ impl FeatherSlideApp {
             _ => self.sessao.marca_desfazer(),
         };
         let antes = self.sessao.apresentacao().clone();
-        let mut agente = Agente { sessao: std::mem::take(&mut self.sessao), arquivo: self.caminho_arquivo.clone() };
+        // Somente leitura: o agente não recebe o caminho, então `slide_salvar` sem destino não cobre o arquivo.
+        let arquivo = if self.arquivos.leitura { None } else { self.caminho_arquivo.clone() };
+        let mut agente = Agente { sessao: std::mem::take(&mut self.sessao), arquivo, ao_vivo: true };
         let resposta = rpc::atender(&mut agente, featherslide_mcp::fonte::da_sessao(), &pedido.0 .0);
         self.sessao = agente.sessao;
         if self.sessao.estado().versao != versao {
@@ -97,11 +99,11 @@ impl FeatherSlideApp {
             self.mcp_grupo = Some((marca, self.sessao.estado().versao, std::time::Instant::now()));
             self.mostrar_mudancas_do_agente(&antes);
         }
-        if agente.arquivo != self.caminho_arquivo {
-            if let Some(p) = &agente.arquivo {
-                self.nome_arquivo = p.file_name().unwrap_or_default().to_string_lossy().into();
-            }
-            self.caminho_arquivo = agente.arquivo;
+        // Só `slide_salvar` muda o caminho (para um destino novo); trocar de documento é recusado ao vivo.
+        if let Some(p) = agente.arquivo.filter(|p| Some(p) != self.caminho_arquivo.as_ref()) {
+            self.nome_arquivo = p.file_name().unwrap_or_default().to_string_lossy().into();
+            self.caminho_arquivo = Some(p);
+            self.arquivos.leitura = false;
         }
         if let (Some(r), Some(tx)) = (resposta, pedido.0 .1.lock().ok().and_then(|mut g| g.take())) {
             let _ = tx.send(r);

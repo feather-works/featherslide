@@ -60,8 +60,8 @@ fn pintar_forma(pix: &mut Pixmap, elem: &ElementoDesenhado, escala: f32, tr: Tra
 
     if elem.tipo == "imagem" && !elem.imagem.is_empty() {
         if let Some((_, bytes)) = featherslide_io::base64::de_data_url(&elem.imagem) {
-            if let Ok(img) = image::load_from_memory(&bytes) {
-                let mut rgba = img.to_rgba8();
+            // Pelos mesmos limites do palco (40 MP, lado reduzido), não pelos 512 MB padrão do `image`.
+            if let Some(mut rgba) = featherslide_io::imagem_compartilhada::decodificar_raster(&bytes, 2048) {
                 let (iw, ih) = (rgba.width(), rgba.height());
                 if !elem.recorte.is_empty() && elem.recorte != "retangulo" {
                     let (rw, rh) = (iw as f32, ih as f32);
@@ -89,6 +89,14 @@ fn pintar_forma(pix: &mut Pixmap, elem: &ElementoDesenhado, escala: f32, tr: Tra
                             _ => 1.0,
                         };
                         p.0[3] = (p.0[3] as f32 * dentro) as u8;
+                    }
+                }
+                // O Pixmap guarda a cor já multiplicada pelo alfa; sem isso, o que o recorte apagou
+                // (alfa 0, cor intacta) ainda pintava por cima.
+                for p in rgba.pixels_mut() {
+                    let a = u16::from(p.0[3]);
+                    for c in &mut p.0[..3] {
+                        *c = ((u16::from(*c) * a + 127) / 255) as u8;
                     }
                 }
                 if let Some(mut img_pix) = Pixmap::new(iw, ih) {
@@ -344,9 +352,13 @@ fn desenhar_linhas(pix: &mut Pixmap, fonte: &Fonte, elem: &ElementoDesenhado, es
 
 /// Renderiza o `Quadro` em imagem PNG com a largura dada em pixels e retorna os bytes do PNG.
 pub fn renderizar_png(quadro: &Quadro, largura_px: u32, rotulos: bool, fonte: &Fonte) -> Result<Vec<u8>, String> {
-    let largura_px = largura_px.clamp(320, 3840);
-    let escala = largura_px as f32 / quadro.largura.max(1.0);
-    let altura_px = ((quadro.altura * escala).round() as u32).max(180);
+    // O maior lado fica em 3840 px: num slide de 36 × 7200 pt, só a largura presa dava 1000 × 200000 px (1,6 GB).
+    let mut escala = largura_px.clamp(320, 3840) as f32 / quadro.largura.max(1.0);
+    if quadro.altura * escala > 3840.0 {
+        escala = 3840.0 / quadro.altura;
+    }
+    let largura_px = ((quadro.largura * escala).round() as u32).max(1);
+    let altura_px = ((quadro.altura * escala).round() as u32).max(1);
 
     let mut pix = Pixmap::new(largura_px, altura_px).ok_or_else(|| "Não foi possível alocar o Pixmap".to_string())?;
 
@@ -386,5 +398,23 @@ mod testes_primitivas {
         let img = image::load_from_memory(&png).unwrap().to_rgb8();
         // O azul da primeira fatia (#1a73e8) tem de aparecer em algum lugar.
         assert!(img.pixels().any(|p| p.0[2] > 200 && p.0[0] < 60 && p.0[1] > 90 && p.0[1] < 140), "a rosca não foi desenhada");
+    }
+
+    #[test]
+    fn recorte_em_elipse_nao_pinta_os_cantos() {
+        let mut s = featherslide_core::sessao::Sessao::default();
+        s.slide_novo("em_branco").unwrap();
+        s.slide_fundo("#000000", false).unwrap();
+        s.elemento_inserir_com_estilo(featherslide_core::modelo::Tipo::Retangulo, Some([0.0, 0.0, 960.0, 540.0]), String::new(), None, None, None, None, None, vec![]).unwrap();
+        let mut q = s.quadro(1, None, false).unwrap().unwrap();
+        let mut png = Vec::new();
+        image::RgbImage::from_pixel(100, 100, image::Rgb([0, 255, 0])).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let e = q.elementos.last_mut().unwrap();
+        e.tipo = "imagem";
+        e.imagem = featherslide_io::base64::para_data_url("image/png", &png).into();
+        e.recorte = "elipse";
+        let img = image::load_from_memory(&renderizar_png(&q, 960, false, crate::fonte::da_sessao()).unwrap()).unwrap().to_rgb8();
+        assert_eq!(img.get_pixel(5, 5).0, [0, 0, 0], "fora da elipse fica o fundo");
+        assert_eq!(img.get_pixel(480, 270).0[1], 255, "no meio, a foto");
     }
 }

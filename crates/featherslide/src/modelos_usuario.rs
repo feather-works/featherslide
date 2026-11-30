@@ -18,11 +18,12 @@ pub struct MeuModelo {
     pub quadro: Option<Quadro>,
 }
 
-/// `~/.local/share/featherslide/modelos` (ou `XDG_DATA_HOME`).
+/// `~/.local/share/featherslide/modelos` (ou `XDG_DATA_HOME`; no Windows, `%APPDATA%`).
 pub fn pasta() -> Option<PathBuf> {
     let base = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))?;
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+        .or_else(|| std::env::var_os("APPDATA").map(PathBuf::from))?;
     Some(base.join("featherslide").join("modelos"))
 }
 
@@ -96,9 +97,27 @@ pub fn exportar(modelo: &Path, destino: &Path) -> Result<(), String> {
     if destino.extension().map_or(true, |e| !e.eq_ignore_ascii_case("fsdz")) {
         destino.set_extension("fsdz");
     }
+    // Copiar um arquivo sobre ele mesmo esvazia o arquivo: aí já está exportado.
+    if modelo.canonicalize().ok().is_some_and(|m| destino.canonicalize().ok() == Some(m)) {
+        return Ok(());
+    }
     std::fs::copy(modelo, &destino).map(|_| ()).map_err(|e| crate::localidade::trf("Não consegui exportar o modelo: {}", &[&e]))
 }
 
 pub fn remover(modelo: &Path) -> Result<(), String> {
     std::fs::remove_file(modelo).map_err(|e| crate::localidade::trf("Não consegui remover o modelo: {}", &[&e]))
+}
+
+#[cfg(test)]
+mod testes {
+    #[test]
+    fn exportar_o_modelo_sobre_ele_mesmo_nao_o_esvazia() {
+        let pasta = std::env::temp_dir().join(format!("featherslide-modelo-{}", std::process::id()));
+        std::fs::create_dir_all(&pasta).unwrap();
+        let m = pasta.join("m.fsdz");
+        std::fs::write(&m, b"conteudo").unwrap();
+        super::exportar(&m, &m).unwrap();
+        assert_eq!(std::fs::read(&m).unwrap(), b"conteudo");
+        let _ = std::fs::remove_dir_all(&pasta);
+    }
 }

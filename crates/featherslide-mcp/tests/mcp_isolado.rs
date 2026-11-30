@@ -34,8 +34,11 @@ fn ciclo_de_edicao_e_arquivos_no_mcp() {
     assert!(texto_resumo.contains("total_slides"));
 
     // 3. Inserir slide
-    let r_ins = chamar(&mut ag, &fonte, 3, "slide_inserir", json!({ "layout": "duas_colunas" }));
+    let r_ins = chamar(&mut ag, &fonte, 3, "slide_inserir", json!({ "layout": "dois_conteudos" }));
     assert_eq!(r_ins["result"]["isError"], false);
+    // Layout que não existe é erro, não um slide em branco com "ok".
+    let r_ruim = chamar(&mut ag, &fonte, 30, "slide_inserir", json!({ "layout": "duas_colunas" }));
+    assert_eq!(r_ruim["result"]["isError"], true);
 
     // 4. Inserir elemento (retângulo com texto)
     let r_elem = chamar(&mut ag, &fonte, 4, "slide_elemento_inserir", json!({
@@ -90,4 +93,34 @@ fn ciclo_de_edicao_e_arquivos_no_mcp() {
     assert_eq!(r_desfazer["result"]["isError"], false);
 
     let _ = std::fs::remove_dir_all(&pasta);
+}
+
+fn resposta(r: &Value) -> Value {
+    serde_json::from_str(r["result"]["content"][0]["text"].as_str().unwrap_or("{}")).unwrap_or(Value::Null)
+}
+
+#[test]
+fn negrito_pede_o_estado_e_ao_vivo_nao_troca_o_documento() {
+    let mut ag = Agente::default();
+    let fonte = Fonte::Basica;
+    let r = chamar(&mut ag, &fonte, 1, "slide_elemento_inserir", json!({ "tipo": "texto", "texto": "Oi", "x": 10.0, "y": 10.0, "largura": 200.0, "altura": 50.0 }));
+    let id = resposta(&r)["id"].as_u64().expect("id do elemento");
+    let negrito = |ag: &Agente| ag.sessao.slide().elementos.iter().find(|e| e.id == id).unwrap().estilo.negrito;
+    for _ in 0..2 {
+        chamar(&mut ag, &fonte, 2, "slide_elemento_editar", json!({ "id": id, "negrito": true }));
+        assert!(negrito(&ag), "pedir negrito duas vezes deixa negrito");
+    }
+    chamar(&mut ag, &fonte, 3, "slide_elemento_editar", json!({ "id": id, "negrito": false }));
+    assert!(!negrito(&ag));
+
+    // A legenda diz o tamanho gerado (o pedido de 5 px vira o mínimo).
+    let ver = chamar(&mut ag, &fonte, 4, "slide_ver", json!({ "largura_px": 5 }));
+    let legenda = ver["result"]["content"].as_array().unwrap().iter().find_map(|c| c["text"].as_str()).unwrap().to_string();
+    assert!(legenda.contains("320×180"), "{legenda}");
+
+    ag.ao_vivo = true;
+    let n = ag.sessao.apresentacao().slides[0].elementos.len();
+    let r = chamar(&mut ag, &fonte, 5, "slide_novo", json!({}));
+    assert_eq!(r["result"]["isError"], true);
+    assert_eq!(ag.sessao.apresentacao().slides[0].elementos.len(), n, "o documento da janela ficou");
 }

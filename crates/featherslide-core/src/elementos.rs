@@ -363,16 +363,16 @@ impl Sessao {
         let atual = self.slide().elementos.iter()
             .find(|e| e.id == id && e.tipo == Tipo::Tabela)
             .ok_or("Essa tabela não está no slide.")?;
-        // A interface impõe 30 x 15; validar novamente protege a API pública.
+        // Os mesmos tetos da leitura: tabela colada (até 60 × 20) ou importada também se edita.
         let grade = crate::dados::decodificar(dados);
         if grade.is_empty()
-            || grade.len() > 30
+            || grade.len() > crate::dados::LINHAS_MAX
             || grade[0].is_empty()
-            || grade[0].len() > 15
+            || grade[0].len() > crate::dados::COLUNAS_MAX
             || grade.iter().any(|linha| linha.len() != grade[0].len())
             || crate::dados::gravar_tabela(&grade) != dados
         {
-            return Err("A grade da tabela é inválida (máximo 30 x 15).".into());
+            return Err(format!("A grade da tabela é inválida (máximo {} x {}).", crate::dados::LINHAS_MAX, crate::dados::COLUNAS_MAX));
         }
         if atual.dados == dados {
             return Ok(self.mudou(Vec::new(), false));
@@ -407,29 +407,6 @@ impl Sessao {
         let e = self.slide().elementos.iter().find(|e| e.id == id && e.tipo == Tipo::Tabela)?;
         let g = crate::dados::ler_tabela(e);
         Some((g.len(), g[0].len()))
-    }
-
-    /// Acrescenta ou tira uma linha ou coluna: `acao` = `linha+`, `linha-`, `coluna+`, `coluna-`
-    /// (a linha e a coluna do fim; a tabela mantém o tamanho na tela).
-    pub fn tabela_estrutura(&mut self, id: u64, acao: &str) -> Result<Mudanca, String> {
-        let atual = self.slide().elementos.iter().find(|e| e.id == id && e.tipo == Tipo::Tabela).ok_or("Essa tabela não está no slide.")?;
-        let mut g = crate::dados::ler_tabela(atual);
-        match acao {
-            "linha+" if g.len() < 30 => g.push(vec![String::new(); g[0].len()]),
-            "linha-" if g.len() > 1 => {
-                g.pop();
-            }
-            "coluna+" if g[0].len() < 15 => g.iter_mut().for_each(|l| l.push(String::new())),
-            "coluna-" if g[0].len() > 1 => g.iter_mut().for_each(|l| {
-                l.pop();
-            }),
-            _ => return Err("Não dá para fazer isso nessa tabela.".into()),
-        }
-        let dados = crate::dados::gravar_tabela(&g);
-        self.editar(|s| {
-            s.elemento_do_tipo(id, Tipo::Tabela)?.dados = dados;
-            Ok((vec![s.atual], false))
-        })
     }
 
     /// Insere um gráfico de verdade (`colunas`, `barras`, `pizza` ou `linhas`) com dados de exemplo.

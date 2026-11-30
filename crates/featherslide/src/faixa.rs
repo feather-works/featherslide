@@ -76,11 +76,6 @@ pub enum FaixaMensagem {
     ImagemFundoDetalhes(bool),
     ImagemAltExpandir(bool),
     ImagemCortarMargem(&'static str, f32),
-    /// Abre/fecha o painel com ajustes e filtros avançados.
-    ImagemAbrirAjustes,
-    /// Troca a aba do painel avançado, sem modificar o documento.
-    ImagemPagina(crate::imagem_painel::Pagina),
-    ImagemFecharAjustes,
     ImagemVisual(&'static str, f32),
     ImagemResetarVisual,
     ImagemTextoAltAlterado(String),

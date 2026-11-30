@@ -308,8 +308,11 @@ fn inserir_tabela_e_grafico() {
 
     s.tabela_celula_definir(id, 1, 2, "olá	tab").unwrap();
     assert_eq!(s.tabela_celula_texto(id, 1, 2).as_deref(), Some("olá	tab"));
-    s.tabela_estrutura(id, "linha+").unwrap();
-    s.tabela_estrutura(id, "coluna-").unwrap();
+    let mut g = featherslide_core::dados::decodificar(&s.apresentacao().slides[0].elementos.iter().find(|e| e.id == id).unwrap().dados);
+    g.push(vec![String::new(); 4]);
+    s.tabela_dados_definir(id, &featherslide_core::dados::gravar_tabela(&g)).unwrap();
+    g.iter_mut().for_each(|l| { l.pop(); });
+    s.tabela_dados_definir(id, &featherslide_core::dados::gravar_tabela(&g)).unwrap();
     assert_eq!(s.tabela_tamanho(id), Some((4, 3)));
 
     // A célula sob o ponto e o desenho (primitivas) saem do motor.

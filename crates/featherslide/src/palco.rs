@@ -58,6 +58,10 @@ thread_local! {
 /// Converte cor hexadecimal (`#rrggbb` ou `#rrggbbaa`) para `pelicano::Color`.
 pub fn cor_hex(hex: &str) -> Option<Color> {
     let s = hex.trim().trim_start_matches('#');
+    // Os cortes abaixo são por byte: "#0é000" tem 6 bytes e cortava no meio do "é".
+    if !s.is_ascii() {
+        return None;
+    }
     match s.len() {
         6 => {
             let r = u8::from_str_radix(&s[0..2], 16).ok()?;

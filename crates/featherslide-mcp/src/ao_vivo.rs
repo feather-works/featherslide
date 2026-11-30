@@ -43,7 +43,7 @@ fn atender_conexao(leitura: impl BufRead, mut escrita: impl Write, tratar: &(imp
 // ------------------------------------------------------------------ transporte TCP (Windows / testes)
 #[cfg_attr(unix, allow(dead_code))]
 pub mod tcp {
-    use std::io::{BufRead, BufReader, Write};
+    use std::io::{BufRead, BufReader, Read, Write};
     use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
     use std::path::PathBuf;
     use std::sync::Arc;
@@ -136,7 +136,8 @@ pub mod tcp {
                     let Ok(leitura) = conexao.try_clone() else { return };
                     let mut leitura = BufReader::new(leitura);
                     let mut primeira = String::new();
-                    if leitura.read_line(&mut primeira).is_err() || primeira.trim() != token {
+                    // A senha vem antes de tudo e é curta: sem o `take`, quem conectasse podia mandar bytes sem fim.
+                    if (&mut leitura).take(256).read_line(&mut primeira).is_err() || primeira.trim() != token {
                         return;
                     }
                     atender_conexao(leitura, conexao, &*tratar);

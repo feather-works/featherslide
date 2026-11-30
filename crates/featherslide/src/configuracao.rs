@@ -92,7 +92,9 @@ impl Default for Configuracao {
 fn caminho() -> Option<PathBuf> {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        // Windows não tem HOME: sem isto nada era salvo (configurações, recentes, atalhos).
+        .or_else(|| std::env::var_os("APPDATA").map(PathBuf::from))?;
     Some(base.join("featherslide").join("config.json"))
 }
 
@@ -161,7 +163,7 @@ impl Configuracao {
 
 /// A pasta Documentos do usuário (`XDG_DOCUMENTS_DIR`; "Documentos" ou "Documents" se não houver).
 fn pasta_documentos() -> Option<PathBuf> {
-    let home = PathBuf::from(std::env::var_os("HOME")?);
+    let home = PathBuf::from(std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?);
     let do_xdg = std::fs::read_to_string(home.join(".config/user-dirs.dirs")).ok().and_then(|s| {
         s.lines().find_map(|l| {
             let v = l.strip_prefix("XDG_DOCUMENTS_DIR=")?.trim().trim_matches('"');

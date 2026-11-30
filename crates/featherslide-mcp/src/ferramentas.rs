@@ -19,6 +19,23 @@ fn texto(v: &Value) -> Conteudo {
     vec![json!({ "type": "text", "text": serde_json::to_string_pretty(v).unwrap_or_default() })]
 }
 
+/// Só arquivo comum e de até 1 GB: `/dev/zero` ou um FIFO prendiam o servidor (e, ao vivo, o app).
+fn ler_arquivo(caminho: &str) -> Result<Vec<u8>, String> {
+    let meta = std::fs::metadata(caminho).map_err(|e| format!("Não foi possível ler \"{caminho}\": {e}"))?;
+    if !meta.is_file() || meta.len() > 1 << 30 {
+        return Err(format!("\"{caminho}\" não é um arquivo de apresentação (ou passa de 1 GB)."));
+    }
+    std::fs::read(caminho).map_err(|e| format!("Não foi possível ler \"{caminho}\": {e}"))
+}
+
+/// No modo ao vivo, trocar a sessão jogaria fora o que a pessoa tem na tela (sem Ctrl+Z).
+fn sem_trocar_ao_vivo(ag: &Agente) -> Result<(), String> {
+    if ag.ao_vivo {
+        return Err("No modo ao vivo o agente não troca o documento aberto na janela; peça à pessoa para abrir ou criar o arquivo no FeatherSlide.".into());
+    }
+    Ok(())
+}
+
 fn navegar_slide(s: &mut Sessao, opt_slide: Option<usize>) -> Result<(), String> {
     if let Some(num) = opt_slide {
         if num == 0 {
@@ -32,8 +49,9 @@ fn navegar_slide(s: &mut Sessao, opt_slide: Option<usize>) -> Result<(), String>
 // ------------------------------------------------------------------ Ferramentas de Arquivo
 
 fn slide_abrir(ag: &mut Agente, args: &Value) -> Result<Conteudo, String> {
+    sem_trocar_ao_vivo(ag)?;
     let caminho = args.get("caminho").and_then(Value::as_str).ok_or("Faltou o argumento `caminho`.")?;
-    let bytes = std::fs::read(caminho).map_err(|e| format!("Não foi possível ler \"{caminho}\": {e}"))?;
+    let bytes = ler_arquivo(caminho)?;
     let ap = featherslide_io::fsdz::ler(&bytes)?;
     ag.sessao = Sessao::nova(ap);
     ag.arquivo = Some(PathBuf::from(caminho));
@@ -48,6 +66,7 @@ fn slide_abrir(ag: &mut Agente, args: &Value) -> Result<Conteudo, String> {
 }
 
 fn slide_novo(ag: &mut Agente, args: &Value) -> Result<Conteudo, String> {
+    sem_trocar_ao_vivo(ag)?;
     let prop = match args.get("proporcao").and_then(Value::as_str) {
         Some("4:3") => Proporcao::Padrao,
         _ => Proporcao::Larga,
@@ -83,6 +102,9 @@ fn slide_salvar(ag: &mut Agente, args: &Value) -> Result<Conteudo, String> {
         .or_else(|| ag.arquivo.clone())
         .ok_or("Informe o caminho para salvar o arquivo .fsdz.")?;
     let sobrescrever = args.get("sobrescrever").and_then(Value::as_bool).unwrap_or(false);
+    if caminho.exists() && !caminho.is_file() {
+        return Err(format!("\"{}\" não é um arquivo.", caminho.display()));
+    }
     if caminho.exists() && !sobrescrever && ag.arquivo.as_deref() != Some(caminho.as_path()) {
         return Err(format!("O arquivo \"{}\" já existe. Use sobrescrever: true para substituir.", caminho.display()));
     }
@@ -97,8 +119,9 @@ fn slide_salvar(ag: &mut Agente, args: &Value) -> Result<Conteudo, String> {
 }
 
 fn slide_importar(ag: &mut Agente, args: &Value) -> Result<Conteudo, String> {
+    sem_trocar_ao_vivo(ag)?;
     let caminho = args.get("caminho").and_then(Value::as_str).ok_or("Faltou o argumento `caminho`.")?;
-    let bytes = std::fs::read(caminho).map_err(|e| format!("Não foi possível ler \"{caminho}\": {e}"))?;
+    let bytes = ler_arquivo(caminho)?;
     let ap = if caminho.to_lowercase().ends_with(".pptx") {
         featherslide_io::pptx::ler(&bytes)?
     } else if caminho.to_lowercase().ends_with(".odp") {
@@ -193,7 +216,9 @@ fn slide_ver(ag: &mut Agente, fonte: &Fonte, args: &Value) -> Result<Conteudo, S
     let rotulos = args.get("rotulos").and_then(Value::as_bool).unwrap_or(true);
     let bytes_png = renderizar_png(&quadro, larg, rotulos, fonte)?;
     let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes_png);
-    let legenda = format!("Slide {}/{} ({}×{} px). {}", i + 1, ag.sessao.apresentacao().slides.len(), larg, ((quadro.altura * (larg as f32 / quadro.largura)).round() as u32), if rotulos { "Rótulos #id indicam o ID de cada elemento." } else { "" });
+    // O tamanho de verdade, do cabeçalho do PNG (o pedido passa por limites).
+    let px = |k: usize| bytes_png.get(k..k + 4).map_or(0, |b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]));
+    let legenda = format!("Slide {}/{} ({}×{} px). {}", i + 1, ag.sessao.apresentacao().slides.len(), px(16), px(20), if rotulos { "Rótulos #id indicam o ID de cada elemento." } else { "" });
 
     Ok(vec![
         json!({
@@ -215,6 +240,9 @@ fn slide_inserir(ag: &mut Agente, args: &Value) -> Result<Conteudo, String> {
         navegar_slide(&mut ag.sessao, Some(depois as usize))?;
     }
     let layout = args.get("layout").and_then(Value::as_str).unwrap_or("titulo_conteudo");
+    if !featherslide_core::layouts::LAYOUTS.contains(&layout) {
+        return Err(format!("Layout desconhecido: \"{layout}\". Use um destes: {}.", featherslide_core::layouts::LAYOUTS.join(", ")));
+    }
     let mud = ag.sessao.slide_novo(layout)?;
     let atual = ag.sessao.atual() + 1;
     Ok(texto(&json!({ "ok": true, "slide": atual, "layout": layout, "versao": mud.versao })))
@@ -283,14 +311,13 @@ fn aplicar_formatos_extras(ag: &mut Agente, args: &Value) {
     if let Some(c) = args.get("cor").and_then(Value::as_str) {
         let _ = ag.sessao.formatar(Formatacao::CorDoTexto(c.into()));
     }
-    if let Some(true) = args.get("negrito").and_then(Value::as_bool) {
-        let _ = ag.sessao.formatar(Formatacao::Negrito);
-    }
-    if let Some(true) = args.get("italico").and_then(Value::as_bool) {
-        let _ = ag.sessao.formatar(Formatacao::Italico);
-    }
-    if let Some(true) = args.get("sublinhado").and_then(Value::as_bool) {
-        let _ = ag.sessao.formatar(Formatacao::Sublinhado);
+    // No motor estes três alternam; o agente pede o estado (`true`/`false`), então só alterna se for diferente.
+    let sel = ag.sessao.estado().selecao;
+    let estilo = ag.sessao.slide().elementos.iter().find(|e| sel.contains(&e.id)).map(|e| e.estilo.clone()).unwrap_or_default();
+    for (nome, atual, f) in [("negrito", estilo.negrito, Formatacao::Negrito), ("italico", estilo.italico, Formatacao::Italico), ("sublinhado", estilo.sublinhado, Formatacao::Sublinhado)] {
+        if args.get(nome).and_then(Value::as_bool).is_some_and(|quer| quer != atual) {
+            let _ = ag.sessao.formatar(f);
+        }
     }
     if let Some(p) = args.get("preenchimento").and_then(Value::as_str) {
         let _ = ag.sessao.formatar(Formatacao::Preenchimento(p.into()));

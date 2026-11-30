@@ -62,11 +62,15 @@ pub fn codificar(grade: &Grade) -> String {
     grade.iter().map(|l| l.iter().map(|c| escapar(c)).collect::<Vec<_>>().join("\t")).collect::<Vec<_>>().join("\n")
 }
 
+/// Tetos da grade lida (os mesmos do `.odp`): sem eles, 40 kB de Tabs e quebras pediam ~10 GB.
+pub const LINHAS_MAX: usize = 1000;
+pub const COLUNAS_MAX: usize = 64;
+
 pub fn decodificar(texto: &str) -> Grade {
     if texto.is_empty() {
         return Vec::new();
     }
-    texto.split('\n').map(|l| l.split('\t').map(desescapar).collect()).collect()
+    texto.split('\n').take(LINHAS_MAX).map(|l| l.split('\t').take(COLUNAS_MAX).map(desescapar).collect()).collect()
 }
 
 /// Deixa a grade retangular (todas as linhas com o mesmo número de colunas) e com ao menos 1×1.
@@ -253,8 +257,10 @@ fn mistura_branco(cor: &str, t: f32) -> String {
     format!("#{:02x}{:02x}{:02x}", m(0), m(1), m(2))
 }
 
-fn numero(s: &str) -> f32 {
-    s.trim().replace(',', ".").parse::<f32>().unwrap_or(0.0).max(0.0)
+/// O valor de uma célula do gráfico, de 0 a 10^15: `inf` vira 0 e o teto deixa a escala finita
+/// (com o topo infinito, o laço da grade não acabava).
+pub fn numero(s: &str) -> f32 {
+    s.trim().replace(',', ".").parse::<f32>().ok().filter(|v| v.is_finite()).unwrap_or(0.0).clamp(0.0, 1e15)
 }
 
 fn formatar(v: f32) -> String {
@@ -280,7 +286,10 @@ fn caber(t: &str, tamanho: f32, max: f32) -> String {
     if medida::largura(t, tamanho, false) <= max {
         return t.to_string();
     }
-    let mut s: String = t.to_string();
+    // Nenhuma letra é mais estreita que ~0,2 do tamanho: corta antes, senão um título de 20 mil
+    // letras media o texto inteiro a cada letra tirada (0,7 s por desenho).
+    let cabe = (max / (tamanho * 0.2).max(0.1)).max(0.0) as usize + 1;
+    let mut s: String = t.chars().take(cabe).collect();
     while !s.is_empty() && medida::largura(&format!("{s}…"), tamanho, false) > max {
         s.pop();
     }
@@ -476,6 +485,23 @@ mod testes_rosca_area {
         let a = primitivas_grafico(&grafico("area"));
         assert_eq!(a.iter().filter(|q| matches!(q, Primitiva::Poligono { .. })).count(), 2, "uma área por série");
         assert_eq!(grafico_exemplo("rosca").titulo, "Gráfico de rosca");
+    }
+
+    #[test]
+    fn dados_hostis_nao_travam_nem_explodem() {
+        // Valores infinitos ou no limite do f32 deixavam a grade num laço sem fim.
+        for v in ["inf", "1e39", "NaN", "3.4e38", "-5"] {
+            for tipo in ["colunas", "barras", "pizza", "linhas"] {
+                let mut g = grafico_exemplo(tipo);
+                g.grade[1][1] = v.into();
+                g.titulo = "x".repeat(20_000);
+                let e = Elemento { dados: gravar_grafico(&g), ..grafico(tipo) };
+                assert!(primitivas_grafico(&e).len() < 500, "{tipo} {v}");
+            }
+        }
+        let tabela = Elemento { tipo: Tipo::Tabela, dados: format!("{}{}", "\t".repeat(20_000), "\n".repeat(20_000)), ..Elemento::default() };
+        let g = ler_tabela(&tabela);
+        assert_eq!((g.len(), g[0].len()), (LINHAS_MAX, COLUNAS_MAX));
     }
 }
 

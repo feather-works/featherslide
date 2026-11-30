@@ -88,7 +88,7 @@ fn editar_converter_desfazer_redimensionar_e_persistir() {
 #[test]
 fn exportacao_svg_roundtrip_e_pdf_com_bezier_e_regra_par() {
     let d = svg::importar(DESENHO).unwrap();
-    let texto = svg::exportar(&d.elementos, d.tamanho).unwrap();
+    let texto = featherslide_io::drawing::exportar_svg(&d.elementos, d.tamanho).unwrap();
     assert!(texto.contains("evenodd"));
     assert!(texto.contains("C"));
     let volta = svg::importar(texto.as_bytes()).unwrap();

@@ -37,6 +37,18 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   Depois: Ctrl+F/Ctrl+H (atalhos regraváveis `localizar`/`substituir`); a cópia de Duplicar slide acerta os gatilhos;
   copiar/recortar/colar slides desceram para baixo de Excluir slide (o grupo Edição cabia cortado em 1280 px); testes gravam
   rascunhos numa pasta temporária (`pasta_rascunhos` com `cfg!(test)`), não mais em `~/.config`.
+- **2ª auditoria de 30/11/2026 (no `main`):** MCP ao vivo não troca o documento da janela (`Agente::ao_vivo`: `slide_novo`/
+  `abrir`/`importar` dão erro) nem recebe o caminho de arquivo somente leitura; `slide_abrir`/`importar` só leem arquivo comum
+  ≤ 1 GB; negrito/itálico/sublinhado do MCP pedem estado (não alternam); `slide_inserir` recusa layout desconhecido; prévia com
+  maior lado ≤ 3840 px, imagem pelo `decodificar_raster` e alfa pré-multiplicado (o recorte pintava os cantos); porta TCP lê
+  ≤ 256 bytes antes da senha. Gráfico: `dados::numero` público, finito e ≤ 10^15 (inf/1e39 travava a grade; o `.pptx` usa o
+  mesmo), `caber` corta antes (título enorme era quadrático). Tabela: `dados::LINHAS_MAX/COLUNAS_MAX` (1000 × 64) na leitura e
+  na edição (colada de 60 × 20 não editava). `palco::cor_hex` recusa não-ASCII ("#0é000" derrubava). Imagens: `image` com webp,
+  bmp e gif; `imagem_arquivo::do_arquivo` (tipo pelo conteúdo, em pé, tamanho conferido antes de abrir, acima de 40 MP encolhe)
+  nos três pontos que leem imagem do disco. Windows: configuração e modelos em `%APPDATA%`, Documentos por `USERPROFILE`.
+  `.pptx` exportado: link validado como ao abrir, data do rodapé local. Exportar modelo sobre ele mesmo não o esvazia. Saíram
+  `imagem_painel.rs` (nada o abria), `svg::exportar` (o app usa `drawing::exportar_svg`, agora com o teste de ida e volta) e
+  `Sessao::tabela_estrutura`. Ficou: a gravação do agente ao vivo não passa por `gravar_em_ordem`; cinco leitores de cor.
 - **v0.3.0 (24/11/2026):** interface em inglês e espanhol, caneta/laser/grade ao apresentar, transições no `.pptx`/`.odp`,
   `.pptx` com forma livre (`custGeom`), degradê, entrelinha, caixa alta e a base do texto certa (`desenho::BASE_DO_TEXTO`).
 - **v0.2.2 (16/11/2026):** fontes embutidas no `.pptx` (Barlow Condensed etc.) medidas e desenhadas
@@ -519,8 +531,8 @@ do inventário estejam concluídas.
 - Estado de UI em gui/src/app.rs (seletores, expandir, rascunhos);
   layout em gui/src/faixa_abas.rs; mensagens em gui/src/faixa.rs.
   O novo desenho não altera estruturas de arquivo ou algoritmos
-  do motor. O painel gui/src/imagem_painel.rs permanece no código por
-  compatibilidade, mas não é necessário para ajustar a imagem.
+  do motor. O antigo painel `imagem_painel.rs` foi apagado em 30/11/2026
+  (no pelicano nada o abria).
 - Compactação efetiva só ao clicar: JPEG 60/85 para foto opaca e PNG
   para foto com alfa; redução 1280/800 px por Lanczos3. Ambas modificam
   a imagem incorporada, são reversíveis por Ctrl+Z, preservando

@@ -195,8 +195,6 @@ pub struct FeatherSlideApp {
     pub marcando: Option<bool>,
     /// O elemento com ajuste de enquadramento ativo no palco.
     pub ajustando_recorte: Option<u64>,
-    pub painel_imagem: bool,
-    pub pagina_imagem: crate::imagem_painel::Pagina,
     pub imagem_alt_rascunho: String,
     /// Rascunhos e grupos compactos da aba de imagem; não são dados do .fsdz.
     pub imagem_alt_rascunho_id: Option<u64>,
@@ -527,8 +525,6 @@ impl Default for FeatherSlideApp {
             conta_gotas: None,
             marcando: None,
             ajustando_recorte: None,
-            painel_imagem: false,
-            pagina_imagem: crate::imagem_painel::Pagina::Cor,
             imagem_alt_rascunho: String::new(),
             imagem_alt_rascunho_id: None,
             imagem_opacidade_rascunho: None,
@@ -792,10 +788,7 @@ impl FeatherSlideApp {
                             let arquivo = rfd::AsyncFileDialog::new().add_filter(tr("Imagem"), &["png", "jpg", "jpeg", "webp", "bmp"]).pick_file().await?;
                             let caminho = arquivo.path().to_path_buf();
                             tokio::task::spawn_blocking(move || {
-                                let bytes = crate::imagem_arquivo::em_pe(std::fs::read(caminho).ok()?);
-                                let formato = image::guess_format(&bytes).ok()?;
-                                image::load_from_memory(&bytes).ok()?;
-                                let mime = match formato { image::ImageFormat::Jpeg => "image/jpeg", image::ImageFormat::WebP => "image/webp", image::ImageFormat::Bmp => "image/bmp", _ => "image/png" };
+                                let (mime, bytes, _, _) = crate::imagem_arquivo::do_arquivo(std::fs::read(caminho).ok()?)?;
                                 Some(base64::para_data_url(mime, &bytes))
                             }).await.ok().flatten()
                         }, Mensagem::FundoImagemLida);
@@ -3137,7 +3130,7 @@ impl FeatherSlideApp {
     /// Exporta como `.pptx` e diz na barra de status o que ficou de fora.
     fn exportar_pptx(&self, destino: &std::path::Path) -> String {
         let nome = destino.file_name().unwrap_or_default().to_string_lossy().to_string();
-        match featherslide_io::pptx::gravar::salvar(self.sessao.apresentacao(), destino) {
+        match featherslide_io::pptx::gravar::salvar(self.sessao.apresentacao(), &crate::data_local::agora().0, destino) {
             Ok(g) if g.de_fora == 0 => crate::localidade::trf("PowerPoint exportado: {}", &[&nome]),
             Ok(g) => crate::localidade::trf("PowerPoint exportado: {}. {} elemento(s) sem equivalente ficaram de fora (ícones, WordArt, desenhos livres).", &[&nome, &g.de_fora]),
             Err(e) => crate::localidade::trf("Não consegui exportar o PowerPoint: {}", &[&e]),
@@ -3359,19 +3352,6 @@ impl FeatherSlideApp {
             FaixaMensagem::AbrirAjuda => return self.alternar(Janela::Ajuda),
             FaixaMensagem::AbrirMonitor => return self.alternar(Janela::Monitor),
             FaixaMensagem::AbrirConfig => return self.alternar(Janela::Config),
-            FaixaMensagem::ImagemAbrirAjustes => {
-                if let Some(el) = self.sessao.estado().selecao.first()
-                    .and_then(|id| self.sessao.slide().elementos.iter().find(|e| e.id == *id))
-                    .filter(|e| e.tipo == Tipo::Imagem)
-                {
-                    self.imagem_alt_rascunho = el.texto_alternativo.clone();
-                    self.pagina_imagem = crate::imagem_painel::Pagina::Cor;
-                    self.painel_imagem = true;
-                } else {
-                    self.status = tr("Selecione uma imagem para abrir os ajustes.").into();
-                }
-            }
-            FaixaMensagem::ImagemFecharAjustes => self.painel_imagem = false,
             FaixaMensagem::ImagemAjusteSelecionado(campo) => self.imagem_ajuste_selecionado = campo,
             FaixaMensagem::ImagemEfeitoSelecionado(campo) => self.imagem_efeito_selecionado = campo,
             FaixaMensagem::ImagemBordaSelecionada(borda) => self.imagem_borda_selecionada = borda,
@@ -3398,7 +3378,6 @@ impl FeatherSlideApp {
                     }
                 }
             },
-            FaixaMensagem::ImagemPagina(pagina) => self.pagina_imagem = pagina,
             FaixaMensagem::ImagemCortarMargem(borda, valor) => {
                 if let Err(e) = self.sessao.imagem_cortar_margem(borda, valor) {
                     self.status = e;
@@ -3456,15 +3435,7 @@ impl FeatherSlideApp {
                         .pick_file().await.map(|f| f.path().to_path_buf());
                     let Some(caminho) = caminho else { return (id,None) };
                     let img = tokio::task::spawn_blocking(move || {
-                        let bytes = std::fs::read(&caminho).ok()?;
-                        if bytes.len() > 64*1024*1024 { return None; }
-                        let bytes = crate::imagem_arquivo::em_pe(bytes);
-                        let tipo = match caminho.extension()?.to_string_lossy().to_lowercase().as_str() {
-                            "jpeg"|"jpg" => "image/jpeg",
-                            "gif" => "image/gif", "bmp" => "image/bmp",
-                            "webp" => "image/webp", _ => "image/png",
-                        };
-                        image::load_from_memory(&bytes).ok()?;
+                        let (tipo, bytes, _, _) = crate::imagem_arquivo::do_arquivo(std::fs::read(&caminho).ok()?)?;
                         Some(featherslide_io::base64::para_data_url(tipo,&bytes))
                     }).await.ok().flatten();
                     (id,img)
@@ -4516,18 +4487,9 @@ impl FeatherSlideApp {
                             .await
                             .map(|f| f.path().to_path_buf())?;
                         tokio::task::spawn_blocking(move || {
-                            let bytes = crate::imagem_arquivo::em_pe(std::fs::read(&caminho).ok()?);
-                            let ext = caminho.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-                            let tipo = match ext.as_str() {
-                                "jpg" | "jpeg" => "image/jpeg",
-                                "gif" => "image/gif",
-                                "webp" => "image/webp",
-                                "bmp" => "image/bmp",
-                                _ => "image/png",
-                            };
                             // O tamanho natural, para a imagem nascer na proporção certa.
-                            let (w, h) = image::load_from_memory(&bytes).map(|i| (i.width() as f32, i.height() as f32)).unwrap_or((4.0, 3.0));
-                            Some((base64::para_data_url(tipo, &bytes), w, h))
+                            let (tipo, bytes, w, h) = crate::imagem_arquivo::do_arquivo(std::fs::read(&caminho).ok()?)?;
+                            Some((base64::para_data_url(tipo, &bytes), w as f32, h as f32))
                         })
                         .await
                         .ok()
@@ -4646,22 +4608,6 @@ impl FeatherSlideApp {
             },
             None => tela,
         };
-        let tela = if self.painel_imagem {
-            if let Some(e) = self.sessao.estado().selecao.first()
-                .and_then(|id| self.sessao.slide().elementos.iter().find(|e| e.id==*id && e.tipo==Tipo::Imagem))
-            {
-                let margens = [
-                    e.ajustes.get(4).copied().unwrap_or(0.0),
-                    e.ajustes.get(5).copied().unwrap_or(0.0),
-                    e.ajustes.get(6).copied().unwrap_or(0.0),
-                    e.ajustes.get(7).copied().unwrap_or(0.0),
-                ];
-                crate::imagem_painel::sobrepor(tela, &e.visual_imagem,
-                    &self.imagem_alt_rascunho, !e.sombra.cor.is_empty(),
-                    margens, self.tamanho_janela.width,
-                    self.tamanho_janela.height, self.pagina_imagem)
-            } else { tela }
-        } else { tela };
         let tela = match &self.configuracao_slide { Some(e) => crate::configuracao_slide::sobrepor(tela, e), None => tela };
         let tela = match &self.ferramentas_texto { Some(e) => crate::ferramentas_texto::sobrepor(tela, e, &self.config), None => tela };
         let tela = match &self.propriedades {

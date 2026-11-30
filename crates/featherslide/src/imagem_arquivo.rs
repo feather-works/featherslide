@@ -39,10 +39,47 @@ pub fn recomprimir(origem: &str, lado: Option<u32>, qualidade: u8) -> Result<Str
     Ok(featherslide_io::base64::para_data_url(tipo, &out))
 }
 
+/// Os bytes de uma imagem do disco prontos para o slide: o tipo pelo conteúdo (não pela extensão),
+/// em pé e com no máximo `LIMITE_PIXELS_RASTER` (acima disso o desenho não a mostrava: a foto de
+/// 48 MP de um celular entrava em branco). Devolve `(tipo, bytes, largura, altura)`.
+pub fn do_arquivo(bytes: Vec<u8>) -> Option<(&'static str, Vec<u8>, u32, u32)> {
+    use featherslide_io::imagem_compartilhada::LIMITE_PIXELS_RASTER;
+    if bytes.len() > 64 * 1024 * 1024 {
+        return None;
+    }
+    // O tamanho vem do cabeçalho, antes de abrir: um JPEG de 65000 × 65000 pedia 12 GB.
+    let (w, h) = image::ImageReader::new(Cursor::new(&bytes)).with_guessed_format().ok()?.into_dimensions().ok()?;
+    if w == 0 || h == 0 || u64::from(w) * u64::from(h) > 80_000_000 {
+        return None;
+    }
+    let mut bytes = em_pe(bytes);
+    let mut imagem = image::load_from_memory(&bytes).ok()?;
+    if u64::from(imagem.width()) * u64::from(imagem.height()) > LIMITE_PIXELS_RASTER {
+        let f = (LIMITE_PIXELS_RASTER as f64 / (f64::from(imagem.width()) * f64::from(imagem.height()))).sqrt();
+        let (nw, nh) = ((f64::from(imagem.width()) * f).floor() as u32, (f64::from(imagem.height()) * f).floor() as u32);
+        imagem = imagem.resize_exact(nw.max(1), nh.max(1), image::imageops::FilterType::Lanczos3);
+        let mut out = Vec::new();
+        if imagem.color().has_alpha() {
+            imagem.write_to(&mut Cursor::new(&mut out), image::ImageFormat::Png).ok()?;
+        } else {
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90).encode_image(&imagem.to_rgb8()).ok()?;
+        }
+        bytes = out;
+    }
+    let tipo = match image::guess_format(&bytes).ok()? {
+        image::ImageFormat::Jpeg => "image/jpeg",
+        image::ImageFormat::Gif => "image/gif",
+        image::ImageFormat::WebP => "image/webp",
+        image::ImageFormat::Bmp => "image/bmp",
+        _ => "image/png",
+    };
+    Some((tipo, bytes, imagem.width(), imagem.height()))
+}
+
 /// A foto do celular guarda "deitada" + a orientação no EXIF; quem desenha os bytes não olha o EXIF
 /// e a foto entra de lado. Com orientação, gira os pixels e regrava o JPEG; sem, devolve os bytes intactos.
 // shortcut: só JPEG (é onde a câmera grava a orientação); PNG/WebP com EXIF seguem como estão.
-pub fn em_pe(bytes: Vec<u8>) -> Vec<u8> {
+fn em_pe(bytes: Vec<u8>) -> Vec<u8> {
     use image::ImageDecoder;
     if image::guess_format(&bytes).ok() != Some(image::ImageFormat::Jpeg) {
         return bytes;
@@ -82,6 +119,21 @@ mod testes {
         let dado=featherslide_io::base64::para_data_url("image/png",&buf.into_inner());
         let out=recomprimir(&dado,None,60).unwrap();
         assert!(out.starts_with("data:image/png;"));
+    }
+
+    #[test]
+    fn foto_grande_encolhe_e_webp_entra() {
+        let mut png = Vec::new();
+        image::RgbImage::from_pixel(7000, 6000, image::Rgb([30, 60, 90]))
+            .write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let (tipo, bytes, w, h) = do_arquivo(png).unwrap();
+        assert_eq!(tipo, "image/jpeg");
+        assert!(u64::from(w) * u64::from(h) <= featherslide_io::imagem_compartilhada::LIMITE_PIXELS_RASTER, "{w}×{h}");
+        assert!(featherslide_io::imagem_compartilhada::decodificar_raster(&bytes, 1024).is_some(), "o desenho mostra a foto");
+        let mut webp = Vec::new();
+        image::RgbaImage::from_pixel(4, 3, image::Rgba([1, 2, 3, 255]))
+            .write_to(&mut Cursor::new(&mut webp), image::ImageFormat::WebP).unwrap();
+        assert_eq!(do_arquivo(webp).map(|(t, _, w, h)| (t, w, h)), Some(("image/webp", 4, 3)));
     }
 
     #[test]

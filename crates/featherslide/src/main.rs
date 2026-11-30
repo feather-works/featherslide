@@ -38,7 +38,6 @@ mod registro;
 mod desenho;
 mod drawing_iced;
 mod imagem_processamento;
-mod imagem_painel;
 mod imagem_arquivo;
 mod texto_artistico;
 mod faixa;

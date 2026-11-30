@@ -377,7 +377,7 @@ fn pptx_gravado_le_de_volta_igual() {
     s.formatar(Formatacao::Preenchimento("#34a853".into())).unwrap();
     const PNG: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
     s.elemento_inserir(Tipo::Imagem, Some([400.0, 300.0, 120.0, 90.0]), Some(PNG.into())).unwrap();
-    let g = pptx::gravar::gravar(s.apresentacao()).unwrap();
+    let g = pptx::gravar::gravar(s.apresentacao(), "").unwrap();
     assert_eq!(g.de_fora, 0);
     let lida = pptx::ler(&g.bytes).unwrap();
     assert_eq!(lida.slides.len(), 2);
@@ -396,7 +396,7 @@ fn pptx_gravado_leva_tabela_e_grafico_nativos() {
     let mut s = Sessao::default();
     s.tabela_inserir(3, 2).unwrap();
     s.grafico_inserir("colunas").unwrap();
-    let g = pptx::gravar::gravar(s.apresentacao()).unwrap();
+    let g = pptx::gravar::gravar(s.apresentacao(), "").unwrap();
     assert_eq!(g.de_fora, 0);
     let mut z = zip::ZipArchive::new(Cursor::new(g.bytes)).unwrap();
     let mut ler = |nome: &str| { let mut c = String::new(); std::io::Read::read_to_string(&mut z.by_name(nome).unwrap(), &mut c).unwrap(); c };
@@ -420,7 +420,7 @@ fn pptx_tabela_volta_ao_abrir() {
     grade[1][1] = "linha 1\nlinha 2".into();
     let mut ap = s.apresentacao().clone();
     ap.slides[0].elementos.iter_mut().find(|e| e.tipo == Tipo::Tabela).unwrap().dados = featherslide_core::dados::gravar_tabela(&grade);
-    let lida = pptx::ler(&pptx::gravar::gravar(&ap).unwrap().bytes).unwrap();
+    let lida = pptx::ler(&pptx::gravar::gravar(&ap, "").unwrap().bytes).unwrap();
     let t = lida.slides[0].elementos.iter().find(|e| e.tipo == Tipo::Tabela).expect("a tabela sumiu ao abrir");
     assert_eq!(featherslide_core::dados::ler_tabela(t), grade);
     assert!((t.largura - original.largura).abs() < 1.0 && (t.x - original.x).abs() < 1.0);
@@ -438,7 +438,9 @@ fn pptx_hiperlink_e_ir_ao_slide_voltam_ao_abrir() {
     let n = ap.slides[0].elementos.len();
     ap.slides[0].elementos[n - 2].link = "https://example.com/a?b=1&c=2".into();
     ap.slides[0].elementos[n - 1].destino = 2;
-    let lida = pptx::ler(&pptx::gravar::gravar(&ap).unwrap().bytes).unwrap();
+    // Link que o app não abriria (veio de um arquivo recebido) também não vai para o .pptx.
+    ap.slides[1].elementos[n - 2].link = "javascript:alert(1)".into();
+    let lida = pptx::ler(&pptx::gravar::gravar(&ap, "").unwrap().bytes).unwrap();
     let ret = lida.slides[0].elementos.iter().find(|e| e.tipo == Tipo::Retangulo).unwrap();
     let eli = lida.slides[0].elementos.iter().find(|e| e.tipo == Tipo::Elipse).unwrap();
     assert_eq!(ret.link, "https://example.com/a?b=1&c=2");

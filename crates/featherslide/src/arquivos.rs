@@ -252,7 +252,6 @@ impl FeatherSlideApp {
         self.revisao = None;
         self.propriedades = None;
         self.reutilizacao = None;
-        self.painel_imagem = false;
         self.imagem_alt_rascunho.clear();
         self.ir_numero = None;
         self.foco_miniaturas = false;
