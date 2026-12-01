@@ -44,14 +44,29 @@ pub(crate) fn ler(slide: &No) -> Transicao {
         Some("p:pull") => TipoTransicao::Revelar,
         Some("p:wipe") => TipoTransicao::Cortina,
         Some("p:zoom") => TipoTransicao::Zoom,
+        Some("p:split") => TipoTransicao::Dividir,
+        Some("p:blinds") => TipoTransicao::Persianas,
+        Some("p:checker") => TipoTransicao::Quadriculado,
+        Some("p:dissolve") => TipoTransicao::Dissolver,
+        Some("p14:flash") => TipoTransicao::Flash,
+        Some("p:circle" | "p:diamond" | "p:plus" | "p:wedge") => TipoTransicao::Forma,
+        Some("p:randomBar") => TipoTransicao::BarrasAleatorias,
         // shortcut: os efeitos que ainda não temos (dividir, persiana, vórtice…) tocam como esmaecer; mapear um a um quando houver o efeito.
         Some(_) => TipoTransicao::Esmaecer,
     };
-    Transicao { tipo, direcao: direcao_de(efeito.and_then(|e| e.attr("dir"))), duracao: duracao.clamp(0.0, 60.0), apos: apos.clamp(0.0, 86_400.0) }
+    // Os efeitos de eixo guardam `orient` (split) ou `dir` = "horz"/"vert".
+    let eixo = efeito.and_then(|e| e.attr("orient").or_else(|| e.attr("dir")).filter(|d| *d == "horz" || *d == "vert"));
+    let direcao = match eixo {
+        Some("horz") if tipo.so_eixo() => Direcao::Cima,
+        Some(_) if tipo.so_eixo() => Direcao::Esquerda,
+        _ => direcao_de(efeito.and_then(|e| e.attr("dir"))),
+    };
+    Transicao { tipo, direcao, duracao: duracao.clamp(0.0, 60.0), apos: apos.clamp(0.0, 86_400.0) }
 }
 
 /// O XML da transição, para ir logo depois do `p:clrMapOvr` (vazio sem transição nem avanço automático).
 pub(crate) fn gravar(t: &Transicao) -> String {
+    let eixo = if matches!(t.direcao, Direcao::Cima | Direcao::Baixo) { "horz" } else { "vert" };
     let efeito = match t.tipo {
         TipoTransicao::Nenhuma => String::new(),
         TipoTransicao::Esmaecer => "<p:fade/>".into(),
@@ -60,7 +75,16 @@ pub(crate) fn gravar(t: &Transicao) -> String {
         TipoTransicao::Empurrar => format!(r#"<p:push dir="{}"/>"#, dir_de(t.direcao)),
         TipoTransicao::Revelar => format!(r#"<p:pull dir="{}"/>"#, dir_de(t.direcao)),
         TipoTransicao::Cortina => format!(r#"<p:wipe dir="{}"/>"#, dir_de(t.direcao)),
+        TipoTransicao::Dividir => format!(r#"<p:split orient="{eixo}" dir="out"/>"#),
+        TipoTransicao::Persianas => format!(r#"<p:blinds dir="{eixo}"/>"#),
+        TipoTransicao::Quadriculado => format!(r#"<p:checker dir="{eixo}"/>"#),
+        TipoTransicao::BarrasAleatorias => format!(r#"<p:randomBar dir="{eixo}"/>"#),
+        TipoTransicao::Dissolver => "<p:dissolve/>".into(),
+        TipoTransicao::Forma => "<p:circle/>".into(),
+        TipoTransicao::Flash => "<p14:flash/>".into(),
     };
+    // O flash é do p14: quem não o conhece (o `mc:Fallback`) toca um esmaecer.
+    let reserva = if t.tipo == TipoTransicao::Flash { "<p:fade/>".to_string() } else { efeito.clone() };
     if efeito.is_empty() && t.apos <= 0.0 {
         return String::new();
     }
@@ -68,7 +92,7 @@ pub(crate) fn gravar(t: &Transicao) -> String {
     let avanco = if t.apos > 0.0 { format!(r#" advTm="{}""#, (t.apos * 1000.0).round() as u64) } else { String::new() };
     let dur = (t.duracao * 1000.0).round() as u64;
     format!(
-        r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" Requires="p14"><p:transition spd="{spd}" p14:dur="{dur}"{avanco}>{efeito}</p:transition></mc:Choice><mc:Fallback><p:transition spd="{spd}"{avanco}>{efeito}</p:transition></mc:Fallback></mc:AlternateContent>"#
+        r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" Requires="p14"><p:transition spd="{spd}" p14:dur="{dur}"{avanco}>{efeito}</p:transition></mc:Choice><mc:Fallback><p:transition spd="{spd}"{avanco}>{reserva}</p:transition></mc:Fallback></mc:AlternateContent>"#
     )
 }
 
@@ -90,7 +114,10 @@ mod testes {
                 assert_eq!(lida.tipo, tipo);
                 assert_eq!(lida.duracao, 1.2, "{tipo:?}");
                 assert_eq!(lida.apos, t.apos);
-                if tipo.tem_direcao() {
+                let eixo = |d: Direcao| matches!(d, Direcao::Cima | Direcao::Baixo);
+                if tipo.so_eixo() {
+                    assert_eq!(eixo(lida.direcao), eixo(direcao), "{tipo:?}");
+                } else if tipo.tem_direcao() {
                     assert_eq!(lida.direcao, direcao, "{tipo:?}");
                 }
             }
@@ -103,8 +130,11 @@ mod testes {
         // "Empurrar, De baixo", 2 s, avança depois de 5 s; sem p14, a velocidade decide.
         let t = ler(&slide_com(r#"<p:transition spd="slow" advTm="5000"><p:push dir="u"/></p:transition>"#));
         assert_eq!((t.tipo, t.direcao, t.duracao, t.apos), (TipoTransicao::Empurrar, Direcao::Baixo, 1.0, 5.0));
-        let t = ler(&slide_com(r#"<p:transition spd="med"><p:randomBar/></p:transition>"#));
+        let t = ler(&slide_com(r#"<p:transition spd="med"><p:vortex/></p:transition>"#));
         assert_eq!(t.tipo, TipoTransicao::Esmaecer, "efeito que não temos ainda vira esmaecer");
+        let t = ler(&slide_com(r#"<p:transition><p:blinds dir="horz"/></p:transition>"#));
+        assert_eq!((t.tipo, t.direcao), (TipoTransicao::Persianas, Direcao::Cima));
+        assert!(gravar(&Transicao { tipo: TipoTransicao::Flash, ..Transicao::default() }).contains("<mc:Fallback><p:transition spd=\"med\"><p:fade/>"));
         assert_eq!(ler(&slide_com("")).tipo, TipoTransicao::Nenhuma);
         let t = ler(&slide_com(r#"<p:transition><p:sndAc><p:stSnd><p:snd r:embed="rId2"/></p:stSnd></p:sndAc></p:transition>"#));
         assert_eq!(t.tipo, TipoTransicao::Nenhuma, "só som não é esmaecer");

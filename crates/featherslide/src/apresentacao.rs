@@ -96,6 +96,66 @@ fn suavizar(p: f32) -> f32 {
 }
 
 /// De onde o slide novo vem, como vetor unitário.
+/// Um número de 0 a 1 que parece sorteado, sempre o mesmo para o mesmo `i` (a ordem dos blocos
+/// do dissolver e das barras não pisca de um quadro para o outro).
+fn sorteio(i: u32) -> f32 {
+    let mut x = i.wrapping_mul(0x9E37_79B9) ^ 0x5bd1_e995;
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x2c1b_3c6d);
+    x ^= x >> 12;
+    (x % 10_000) as f32 / 10_000.0
+}
+
+/// As partes do slide (em coordenadas da janela) onde o slide novo já aparece, no andamento `p`
+/// (linear) ou `e` (suavizado) de 0 a 1.
+pub(crate) fn pedacos(tipo: TipoTransicao, direcao: Direcao, p: f32, e: f32, r: Rectangle) -> Vec<Rectangle> {
+    let (x, y, w, h) = (r.x, r.y, r.width, r.height);
+    let ret = |x: f32, y: f32, w: f32, h: f32| Rectangle::new(Point::new(x, y), Size::new(w.max(0.0), h.max(0.0)));
+    let deitado = matches!(direcao, Direcao::Cima | Direcao::Baixo);
+    match tipo {
+        TipoTransicao::Cortina => vec![match direcao {
+            Direcao::Esquerda => ret(x, y, w * e, h),
+            Direcao::Direita => ret(x + w * (1.0 - e), y, w * e, h),
+            Direcao::Cima => ret(x, y, w, h * e),
+            Direcao::Baixo => ret(x, y + h * (1.0 - e), w, h * e),
+        }],
+        TipoTransicao::Dividir if deitado => vec![ret(x, y + h * (1.0 - e) / 2.0, w, h * e)],
+        TipoTransicao::Dividir => vec![ret(x + w * (1.0 - e) / 2.0, y, w * e, h)],
+        TipoTransicao::Forma => vec![ret(x + w * (1.0 - e) / 2.0, y + h * (1.0 - e) / 2.0, w * e, h * e)],
+        TipoTransicao::Persianas => (0..6).map(|i| {
+            let k = i as f32;
+            if deitado { ret(x, y + h * k / 6.0, w, h / 6.0 * e) } else { ret(x + w * k / 6.0, y, w / 6.0 * e, h) }
+        }).collect(),
+        TipoTransicao::Quadriculado => {
+            // Cada fileira anda meio quadradinho atrás da vizinha, como no PowerPoint.
+            let (cols, lins) = (10, 6);
+            let (cw, ch) = (w / cols as f32, h / lins as f32);
+            let mut v = Vec::new();
+            for l in 0..lins {
+                for c in 0..cols {
+                    let f = ((p - if (l + c) % 2 == 1 { 0.5 } else { 0.0 }) * 2.0).clamp(0.0, 1.0);
+                    let (cx, cy) = (x + c as f32 * cw, y + l as f32 * ch);
+                    v.push(if deitado { ret(cx, cy, cw, ch * f) } else { ret(cx, cy, cw * f, ch) });
+                }
+            }
+            v
+        }
+        TipoTransicao::Dissolver => {
+            let (cols, lins) = (16, 9);
+            let (cw, ch) = (w / cols as f32, h / lins as f32);
+            (0..cols * lins).filter(|&i| sorteio(i) < p).map(|i| ret(x + (i % cols) as f32 * cw, y + (i / cols) as f32 * ch, cw + 0.5, ch + 0.5)).collect()
+        }
+        TipoTransicao::BarrasAleatorias => {
+            let n = 40;
+            (0..n).filter(|&i| sorteio(i + 7) < p).map(|i| {
+                let k = i as f32;
+                if deitado { ret(x, y + h * k / n as f32, w, h / n as f32 + 0.5) } else { ret(x + w * k / n as f32, y, w / n as f32 + 0.5, h) }
+            }).collect()
+        }
+        _ => vec![r],
+    }
+}
+
 fn de_onde(d: Direcao) -> (f32, f32) {
     match d {
         Direcao::Esquerda => (-1.0, 0.0),
@@ -213,8 +273,23 @@ impl Program<Acao> for Programa {
                 let (novo_dx, novo_dy) = (vx * sw * (1.0 - e), vy * sh * (1.0 - e));
                 match tr.tipo {
                     TipoTransicao::Nenhuma => pintar(f, q, 0.0, 0.0, Some(&self.efeitos)),
-                    // A cortina (varredura) pedia recorte; sem ele, fica como o esmaecer.
-                    TipoTransicao::Esmaecer | TipoTransicao::Cortina => {
+                    TipoTransicao::Flash => {
+                        // Metade do tempo o antigo vai ao branco; na outra, o novo sai dele.
+                        let (quadro, branco) = if e < 0.5 { (antigo, e * 2.0) } else { (q, (1.0 - e) * 2.0) };
+                        pintar(f, quadro, 0.0, 0.0, Some(if e < 0.5 { &sem_efeitos } else { &self.efeitos }));
+                        preencher_ret(f, Point::new(ox, oy), Size::new(sw, sh), Color::WHITE.alpha(branco.clamp(0.0, 1.0)));
+                    }
+                    tipo @ (TipoTransicao::Cortina | TipoTransicao::Dividir | TipoTransicao::Persianas | TipoTransicao::Quadriculado
+                        | TipoTransicao::Dissolver | TipoTransicao::Forma | TipoTransicao::BarrasAleatorias) => {
+                        // O novo aparece por pedaços (recortes) sobre o antigo.
+                        pintar(f, antigo, 0.0, 0.0, Some(&sem_efeitos));
+                        for area in pedacos(tipo, tr.direcao, *p, e, Rectangle::new(Point::new(ox, oy), Size::new(sw, sh))) {
+                            f.push_clip(area, [0.0; 4]);
+                            pintar(f, q, 0.0, 0.0, Some(&self.efeitos));
+                            f.pop_clip();
+                        }
+                    }
+                    TipoTransicao::Esmaecer => {
                         pintar(f, antigo, 0.0, 0.0, Some(&sem_efeitos));
                         OPACIDADE.with(|o| o.set(e));
                         pintar(f, q, 0.0, 0.0, Some(&self.efeitos));
@@ -270,6 +345,30 @@ impl Program<Acao> for Programa {
             for (raio, cor) in [(14.0, Color::rgba(1.0, 0.1, 0.1, 0.25)), (7.0, Color::rgb(0.95, 0.05, 0.05))] {
                 let caixa = Rectangle::new(Point::new(c.x - raio, c.y - raio), Size::new(raio * 2.0, raio * 2.0));
                 frame.fill_quad(caixa, Some(&cor.into()), pelicano::Border { radius: [raio; 4], ..Default::default() }, None);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod testes_pedacos {
+    use super::*;
+
+    fn area(v: &[Rectangle]) -> f32 {
+        v.iter().map(|r| r.width * r.height).sum()
+    }
+
+    #[test]
+    fn cada_transicao_por_pedacos_comeca_vazia_e_termina_cobrindo_o_slide() {
+        let r = Rectangle::new(Point::new(10.0, 20.0), Size::new(960.0, 540.0));
+        for tipo in [TipoTransicao::Cortina, TipoTransicao::Dividir, TipoTransicao::Persianas, TipoTransicao::Quadriculado,
+            TipoTransicao::Dissolver, TipoTransicao::Forma, TipoTransicao::BarrasAleatorias] {
+            for d in Direcao::TODOS {
+                assert!(area(&pedacos(tipo, d, 0.0, 0.0, r)) < 1.0, "{tipo:?} {d:?} começa vazia");
+                let meio = area(&pedacos(tipo, d, 0.5, 0.5, r));
+                assert!(meio > 960.0 * 540.0 * 0.1 && meio < 960.0 * 540.0 * 0.95, "{tipo:?} {d:?} pela metade: {meio}");
+                assert!(area(&pedacos(tipo, d, 1.0, 1.0, r)) >= 960.0 * 540.0 - 1.0, "{tipo:?} {d:?} termina cobrindo");
+                assert!(pedacos(tipo, d, 0.7, 0.7, r).iter().all(|q| q.x >= r.x - 0.01 && q.y >= r.y - 0.01), "dentro do slide");
             }
         }
     }

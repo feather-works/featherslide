@@ -935,20 +935,20 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [/] **FTS-0699** — Cortar. **Parcial**.
 - [x] **FTS-0700** — Esmaecer. **Feito**.
 - [x] **FTS-0701** — Empurrar. **Feito**.
-- [/] **FTS-0702** — Apagar. **Parcial**.
-- [ ] **FTS-0703** — Dividir. **Pendente**.
+- [x] **FTS-0702** — Apagar. **Feito**.
+- [x] **FTS-0703** — Dividir. **Feito**.
 - [x] **FTS-0704** — Revelar. **Feito**.
 - [x] **FTS-0705** — Cobrir. **Feito**.
 - [x] **FTS-0706** — Descobrir. **Feito**.
-- [ ] **FTS-0707** — Barras aleatórias. **Pendente**.
-- [ ] **FTS-0708** — Forma. **Pendente**.
-- [ ] **FTS-0709** — Flash. **Pendente**.
+- [x] **FTS-0707** — Barras aleatórias. **Feito**.
+- [x] **FTS-0708** — Forma. **Feito**.
+- [x] **FTS-0709** — Flash. **Feito**.
 
 ### 13.2. Transições dinâmicas
 
-- [ ] **FTS-0710** — Dissolver. **Pendente**.
-- [ ] **FTS-0711** — Quadriculado. **Pendente**.
-- [ ] **FTS-0712** — Persianas. **Pendente**.
+- [x] **FTS-0710** — Dissolver. **Feito**.
+- [x] **FTS-0711** — Quadriculado. **Feito**.
+- [x] **FTS-0712** — Persianas. **Feito**.
 - [ ] **FTS-0713** — Relógio. **Pendente**.
 - [ ] **FTS-0714** — Ondulação. **Pendente**.
 - [ ] **FTS-0715** — Favo de mel. **Pendente**.

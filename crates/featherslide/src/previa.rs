@@ -32,6 +32,14 @@ impl Previa {
         }
     }
 
+    /// Leva a prévia ao meio (a captura `FEATHERSLIDE_CAPTURAR_TRANSICAO` fotografa o efeito andando).
+    pub fn congelar_no_meio(&mut self) {
+        if let Efeito::Transicao(_, t) = &mut self.efeito {
+            t.duracao = 600.0;
+        }
+        self.inicio = Instant::now() - std::time::Duration::from_secs(300);
+    }
+
     fn duracao(&self) -> f32 {
         match &self.efeito {
             Efeito::Transicao(_, t) => t.duracao,

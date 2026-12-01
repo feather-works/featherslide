@@ -1219,13 +1219,18 @@ pub fn design<'a>(c: &Contexto) -> Element<'a, Msg> {
 
 pub fn transicoes<'a>(c: &Contexto) -> Element<'a, Msg> {
     let t = &c.transicao;
-    let mut efeitos = row![].spacing(3).align(Align::Center);
-    for tipo in TipoTransicao::TODOS {
-        let icone = if tipo == TipoTransicao::Nenhuma { icone_cancelar(20.0, "#1a73e8") } else { icone_transicao(20.0, "#1a73e8") };
-        efeitos = efeitos.push(pelicano::mouse_area(grande(icone, tr(tipo.nome()), Some(Msg::TransicaoTipo(tipo)), t.tipo == tipo))
-            .on_enter(Msg::PreviaTransicao(tipo)).on_exit(Msg::PreviaEncerrar));
+    // Catorze efeitos em três fileiras de botões pequenos (grandes, passavam da janela de 1280 px).
+    let mut colunas = row![].spacing(2);
+    for trio in TipoTransicao::TODOS.chunks(3) {
+        let mut coluna = column![].spacing(2);
+        for &tipo in trio {
+            let icone = if tipo == TipoTransicao::Nenhuma { icone_cancelar(13.0, "#1a73e8") } else { icone_transicao(13.0, "#1a73e8") };
+            coluna = coluna.push(pelicano::mouse_area(pequeno(icone, tr(tipo.nome()), Some(Msg::TransicaoTipo(tipo)), t.tipo == tipo))
+                .on_enter(Msg::PreviaTransicao(tipo)).on_exit(Msg::PreviaEncerrar));
+        }
+        colunas = colunas.push(coluna);
     }
-    let efeito = grupo(efeitos.into(), tr("Transição para este slide"));
+    let efeito = grupo(colunas.into(), tr("Transição para este slide"));
     let ligado = t.tipo.tem_direcao();
     let opcoes = grupo(
         column![

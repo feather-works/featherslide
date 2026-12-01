@@ -279,6 +279,12 @@ fn transicao(filtro: Option<&No>, apos: f32) -> featherslide_core::modelo::Trans
             }
             TipoTransicao::Cortina
         }
+        Some("barnDoorWipe") => TipoTransicao::Dividir,
+        Some("blindsWipe") => TipoTransicao::Persianas,
+        Some("checkerBoardWipe") => TipoTransicao::Quadriculado,
+        Some("dissolve") => TipoTransicao::Dissolver,
+        Some("randomBarWipe") => TipoTransicao::BarrasAleatorias,
+        Some("irisWipe" | "ellipseWipe" | "fourBoxWipe") => TipoTransicao::Forma,
         // shortcut: os efeitos do Impress que ainda não temos tocam como esmaecer; mapear um a um quando houver o efeito.
         _ => TipoTransicao::Esmaecer,
     };

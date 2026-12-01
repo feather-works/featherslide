@@ -552,11 +552,25 @@ pub enum TipoTransicao {
     Cortina,
     /// O slide novo cresce do centro.
     Zoom,
+    /// O slide novo abre do meio para as bordas (na horizontal ou na vertical).
+    Dividir,
+    /// Faixas (persianas) se abrem juntas.
+    Persianas,
+    /// Quadradinhos em xadrez.
+    Quadriculado,
+    /// Blocos aparecem em ordem aleatória.
+    Dissolver,
+    /// Um clarão branco entre os slides.
+    Flash,
+    /// Uma forma cresce do centro mostrando o slide novo.
+    Forma,
+    /// Barras finas aparecem em ordem aleatória.
+    BarrasAleatorias,
 }
 
 impl TipoTransicao {
     /// Todos, na ordem dos códigos gravados no arquivo.
-    pub const TODOS: [TipoTransicao; 7] = [
+    pub const TODOS: [TipoTransicao; 14] = [
         TipoTransicao::Nenhuma,
         TipoTransicao::Esmaecer,
         TipoTransicao::Deslizar,
@@ -564,6 +578,13 @@ impl TipoTransicao {
         TipoTransicao::Revelar,
         TipoTransicao::Cortina,
         TipoTransicao::Zoom,
+        TipoTransicao::Dividir,
+        TipoTransicao::Persianas,
+        TipoTransicao::Quadriculado,
+        TipoTransicao::Dissolver,
+        TipoTransicao::Flash,
+        TipoTransicao::Forma,
+        TipoTransicao::BarrasAleatorias,
     ];
 
     pub fn nome(self) -> &'static str {
@@ -575,12 +596,24 @@ impl TipoTransicao {
             TipoTransicao::Revelar => "Revelar",
             TipoTransicao::Cortina => "Cortina",
             TipoTransicao::Zoom => "Zoom",
+            TipoTransicao::Dividir => "Dividir",
+            TipoTransicao::Persianas => "Persianas",
+            TipoTransicao::Quadriculado => "Quadriculado",
+            TipoTransicao::Dissolver => "Dissolver",
+            TipoTransicao::Flash => "Flash",
+            TipoTransicao::Forma => "Forma",
+            TipoTransicao::BarrasAleatorias => "Barras aleatórias",
         }
+    }
+
+    /// Esse efeito só tem eixo (horizontal ou vertical): Cima e Baixo valem o mesmo, e Esquerda e Direita.
+    pub fn so_eixo(self) -> bool {
+        matches!(self, TipoTransicao::Dividir | TipoTransicao::Persianas | TipoTransicao::Quadriculado | TipoTransicao::BarrasAleatorias)
     }
 
     /// Esse efeito anda numa direção?
     pub fn tem_direcao(self) -> bool {
-        matches!(self, TipoTransicao::Deslizar | TipoTransicao::Empurrar | TipoTransicao::Revelar | TipoTransicao::Cortina)
+        matches!(self, TipoTransicao::Deslizar | TipoTransicao::Empurrar | TipoTransicao::Revelar | TipoTransicao::Cortina) || self.so_eixo()
     }
 }
 

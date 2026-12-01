@@ -65,6 +65,12 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   `marL`/`marR`/`indent`/`spcBef`/`spcAft`. Início → Parágrafo → botão de entrelinha (`MenuFonte::Paragrafo`): entrelinha, colunas,
   espaço entre parágrafos e recuos prontos (`FaixaMensagem::FormatarDoMenu`). Corrigido: o `.pptx` gravava a entrelinha ×1,2 a cada
   ida e volta; os ícones de alinhar vertical e distribuir (nomes que o feather-ui v0.3.16 não tem) apareciam como "+".
+  Transições novas (fim de `TipoTransicao::TODOS`): Dividir, Persianas, Quadriculado, Dissolver, Flash, Forma, Barras aleatórias;
+  a Cortina agora varre de verdade. `apresentacao::pedacos` dá os retângulos já revelados e o slide novo é pintado em cada um
+  com `push_clip`. `so_eixo()`: Cima/Baixo = horizontal. `.pptx`: split/blinds/checker/randomBar (`orient`/`dir` horz|vert),
+  dissolve, circle (a Forma é um retângulo crescendo; lê circle/diamond/plus/wedge), `p14:flash` com `p:fade` no Fallback.
+  `.odp` lê barnDoor/blinds/checkerBoard/dissolve/randomBar/iris. Faixa Transições em 3 fileiras de botões pequenos.
+  Foto da prévia parada no meio: `FEATHERSLIDE_CAPTURAR_TRANSICAO=Persianas` (com `FEATHERSLIDE_CAPTURAR_TELA=slide arquivo.fsdz`).
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
   desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não

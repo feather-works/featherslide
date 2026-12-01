@@ -1158,6 +1158,15 @@ impl FeatherSlideApp {
                             self.sessao.selecionar_por_id(id);
                         }
                     }
+                    // `FEATHERSLIDE_CAPTURAR_TRANSICAO=Persianas`: a prévia da transição parada no meio.
+                    if let Ok(nome) = std::env::var("FEATHERSLIDE_CAPTURAR_TRANSICAO") {
+                        if let Some(t) = featherslide_core::modelo::TipoTransicao::TODOS.into_iter().find(|t| t.nome() == nome) {
+                            let _ = self.tratar_faixa(FaixaMensagem::PreviaTransicao(t));
+                            if let Some(p) = self.previa.as_mut() {
+                                p.congelar_no_meio();
+                            }
+                        }
+                    }
                     if let Ok(m) = std::env::var("FEATHERSLIDE_CAPTURAR_MENU") {
                         use crate::menu_fonte::MenuFonte;
                         self.menu_fonte = match m.as_str() { "caixa" => Some(MenuFonte::Caixa), "espacamento" => Some(MenuFonte::Espacamento), "tracos" => Some(MenuFonte::Tracos), "paragrafo" => Some(MenuFonte::Paragrafo), _ => None };
