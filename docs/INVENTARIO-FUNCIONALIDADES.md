@@ -826,7 +826,7 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 - [/] **FTS-0621** — Inserir vídeo local. **Parcial**.
 - [ ] **FTS-0622** — Inserir vídeo online. **Pendente**.
-- [ ] **FTS-0623** — Inserir vídeo incorporado. **Pendente**.
+- [x] **FTS-0623** — Inserir vídeo incorporado. **Feito**.
 - [ ] **FTS-0624** — Inserir vídeo vinculado. **Pendente**.
 - [ ] **FTS-0625** — Inserir vídeo de biblioteca. **Pendente**.
 - [ ] **FTS-0626** — Inserir vídeo da área de transferência. **Pendente**.
@@ -834,14 +834,14 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 ### 10.2. Reprodução
 
-- [ ] **FTS-0628** — Reproduzir. **Pendente**.
+- [/] **FTS-0628** — Reproduzir. **Parcial**.
 - [ ] **FTS-0629** — Pausar. **Pendente**.
 - [ ] **FTS-0630** — Parar. **Pendente**.
 - [ ] **FTS-0631** — Reiniciar. **Pendente**.
 - [ ] **FTS-0632** — Ajustar volume. **Pendente**.
 - [ ] **FTS-0633** — Silenciar. **Pendente**.
 - [ ] **FTS-0634** — Reproduzir automaticamente. **Pendente**.
-- [ ] **FTS-0635** — Reproduzir ao clicar. **Pendente**.
+- [x] **FTS-0635** — Reproduzir ao clicar. **Feito**.
 - [ ] **FTS-0636** — Reproduzir em sequência de cliques. **Pendente**.
 - [ ] **FTS-0637** — Reproduzir em tela cheia. **Pendente**.
 - [ ] **FTS-0638** — Repetir continuamente. **Pendente**.
@@ -858,7 +858,7 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [ ] **FTS-0646** — Remover marcador. **Pendente**.
 - [ ] **FTS-0647** — Configurar fade-in. **Pendente**.
 - [ ] **FTS-0648** — Configurar fade-out. **Pendente**.
-- [ ] **FTS-0649** — Alterar tamanho. **Pendente**.
+- [x] **FTS-0649** — Alterar tamanho. **Feito**.
 - [ ] **FTS-0650** — Cortar enquadramento. **Pendente**.
 - [ ] **FTS-0651** — Aplicar bordas e efeitos. **Pendente**.
 - [ ] **FTS-0652** — Aplicar estilos de moldura. **Pendente**.
@@ -875,12 +875,12 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [ ] **FTS-0657** — Gravar áudio. **Pendente**.
 - [ ] **FTS-0658** — Importar narração. **Pendente**.
 - [ ] **FTS-0659** — Inserir áudio vinculado. **Pendente**.
-- [ ] **FTS-0660** — Incorporar áudio. **Pendente**.
+- [x] **FTS-0660** — Incorporar áudio. **Feito**.
 
 ### 11.2. Reprodução
 
 - [ ] **FTS-0661** — Reproduzir automaticamente. **Pendente**.
-- [ ] **FTS-0662** — Reproduzir ao clicar. **Pendente**.
+- [x] **FTS-0662** — Reproduzir ao clicar. **Feito**.
 - [ ] **FTS-0663** — Reproduzir entre slides. **Pendente**.
 - [ ] **FTS-0664** — Repetir áudio. **Pendente**.
 - [ ] **FTS-0665** — Executar em segundo plano. **Pendente**.
@@ -1264,8 +1264,8 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 - [x] **FTS-0963** — Criar layout de folheto. **Feito**.
 - [x] **FTS-0964** — Configurar slides por página. **Feito**.
-- [ ] **FTS-0965** — Configurar cabeçalho. **Pendente**.
-- [ ] **FTS-0966** — Configurar rodapé. **Pendente**.
+- [/] **FTS-0965** — Configurar cabeçalho. **Parcial**.
+- [/] **FTS-0966** — Configurar rodapé. **Parcial**.
 - [ ] **FTS-0967** — Configurar orientação. **Pendente**.
 - [ ] **FTS-0968** — Configurar margens. **Pendente**.
 - [ ] **FTS-0969** — Definir aparência das anotações. **Pendente**.
