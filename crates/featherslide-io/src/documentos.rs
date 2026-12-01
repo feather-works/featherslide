@@ -4,31 +4,36 @@ use featherslide_core::modelo::Apresentacao;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Abre um arquivo nativo, PPTX ou ODP pelo caminho.
+/// As extensões do PowerPoint que se abrem como `.pptx` (apresentação de slides, modelo e com macros:
+/// as macros nunca rodam, só os slides vêm) e as do Impress que se abrem como `.odp`.
+pub const DO_POWERPOINT: [&str; 6] = ["pptx", "ppsx", "potx", "pptm", "ppsm", "potm"];
+pub const DO_IMPRESS: [&str; 2] = ["odp", "otp"];
+
+fn extensao(path: &Path) -> String {
+    path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase()
+}
+
+/// Arquivo de outro programa (PowerPoint ou Impress): abre, mas salvar vai para um `.fsdz` ao lado.
+pub fn de_fora(path: &Path) -> bool {
+    let e = extensao(path);
+    DO_POWERPOINT.contains(&e.as_str()) || DO_IMPRESS.contains(&e.as_str())
+}
+
+/// Abre um arquivo nativo, do PowerPoint ou do Impress pelo caminho.
 pub fn ler(path: &Path) -> Result<Apresentacao, String> {
     let bytes =
         std::fs::read(path).map_err(|e| format!("Não consegui abrir {}: {e}", path.display()))?;
-    match path
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_lowercase()
-        .as_str()
-    {
-        "pptx" => pptx::ler(&bytes),
-        "odp" => odp::ler(&bytes),
-        _ => fsdz::ler(&bytes),
+    let e = extensao(path);
+    if DO_POWERPOINT.contains(&e.as_str()) {
+        pptx::ler(&bytes)
+    } else if DO_IMPRESS.contains(&e.as_str()) {
+        odp::ler(&bytes)
+    } else {
+        fsdz::ler(&bytes)
     }
 }
 fn aceito(path: &Path) -> bool {
-    matches!(
-        path.extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_lowercase()
-            .as_str(),
-        "fsdz" | "pptx" | "odp"
-    )
+    extensao(path) == "fsdz" || de_fora(path)
 }
 /// Filtra os nomes dos arquivos sem diferenciar maiúsculas e minúsculas.
 pub fn pesquisar(lista: &[PathBuf], consulta: &str) -> Vec<PathBuf> {
@@ -130,5 +135,17 @@ mod testes {
         let ultima = fsdz::ler(&std::fs::read(&versoes[0]).unwrap()).unwrap();
         assert_eq!(ultima.titulo, format!("versão {}", VERSOES_GUARDADAS + 3));
         std::fs::remove_dir_all(pasta).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod testes_extensoes {
+    use super::*;
+
+    #[test]
+    fn modelos_e_apresentacoes_de_slides_abrem_como_pptx_e_odp() {
+        assert!(de_fora(Path::new("a.PPSX")) && de_fora(Path::new("b.potx")) && de_fora(Path::new("c.otp")));
+        assert!(!de_fora(Path::new("d.fsdz")) && !de_fora(Path::new("e.ppt")));
+        assert!(aceito(Path::new("x.pptm")));
     }
 }

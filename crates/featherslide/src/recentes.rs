@@ -21,7 +21,7 @@ pub struct Recente {
 }
 
 fn aceito(p: &Path) -> bool {
-    matches!(p.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref(), Some("fsdz" | "pptx" | "odp"))
+    p.extension().is_some_and(|e| e.eq_ignore_ascii_case("fsdz")) || featherslide_io::documentos::de_fora(p)
 }
 
 /// Os caminhos a mostrar: os recentes gravados (que ainda existem) e, se faltar, os arquivos

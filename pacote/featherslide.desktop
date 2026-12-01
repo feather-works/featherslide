@@ -9,4 +9,4 @@ Terminal=false
 Categories=Office;Presentation;
 Keywords=apresentação;slides;pptx;powerpoint;odp;
 StartupWMClass=featherslide
-MimeType=application/x-featherslide;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.oasis.opendocument.presentation;
+MimeType=application/x-featherslide;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.openxmlformats-officedocument.presentationml.slideshow;application/vnd.openxmlformats-officedocument.presentationml.template;application/vnd.ms-powerpoint.presentation.macroEnabled.12;application/vnd.oasis.opendocument.presentation;application/vnd.oasis.opendocument.presentation-template;

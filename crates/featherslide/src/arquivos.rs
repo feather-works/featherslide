@@ -15,10 +15,10 @@ use std::time::Instant;
 /// Diálogo "Abrir" de apresentação: "Todas as apresentações" e um filtro por formato lido.
 pub(crate) fn dialogo_abrir() -> rfd::AsyncFileDialog {
     rfd::AsyncFileDialog::new()
-        .add_filter(tr("Todas as apresentações"), &["fsdz", "pptx", "odp"])
+        .add_filter(tr("Todas as apresentações"), &["fsdz", "pptx", "ppsx", "potx", "pptm", "ppsm", "potm", "odp", "otp"])
         .add_filter(tr("FeatherSlide (*.fsdz)"), &["fsdz"])
-        .add_filter(tr("PowerPoint (*.pptx)"), &["pptx"])
-        .add_filter(tr("OpenDocument (*.odp)"), &["odp"])
+        .add_filter(tr("PowerPoint (*.pptx)"), &featherslide_io::documentos::DO_POWERPOINT)
+        .add_filter(tr("OpenDocument (*.odp)"), &featherslide_io::documentos::DO_IMPRESS)
 }
 
 /// O `.fsdz` que guarda um `.pptx`/`.odp` editado, ao lado dele: se já existe um `.fsdz` com
@@ -39,7 +39,7 @@ pub(crate) fn fsdz_ao_lado(original: &Path) -> PathBuf {
 /// `.fsdz` ao lado) ou, sem arquivo ainda, o rascunho de recuperação. `true` = arquivo da pessoa.
 pub(crate) fn destino_automatico(caminho: Option<&Path>, rascunho: &Path) -> (PathBuf, bool) {
     match caminho {
-        Some(p) if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("pptx") || e.eq_ignore_ascii_case("odp")) => (fsdz_ao_lado(p), true),
+        Some(p) if featherslide_io::documentos::de_fora(p) => (fsdz_ao_lado(p), true),
         Some(p) => (p.to_path_buf(), true),
         None => (rascunho.to_path_buf(), false),
     }
@@ -828,7 +828,7 @@ impl FeatherSlideApp {
             .ok_or(tr("Pasta de recuperação inválida"))?;
         std::fs::create_dir_all(pasta).map_err(|e| e.to_string())?;
         // Os bytes do original, com a extensão dele: um `.pptx` convertido para `.fsdz` perdia o que não importamos.
-        let extensao = origem.extension().map(|e| e.to_string_lossy().to_lowercase()).filter(|e| e == "pptx" || e == "odp").unwrap_or_else(|| "fsdz".into());
+        let extensao = origem.extension().map(|e| e.to_string_lossy().to_lowercase()).filter(|_| featherslide_io::documentos::de_fora(&origem)).unwrap_or_else(|| "fsdz".into());
         let recuperacao = pasta.join(format!("excluida-{}.{extensao}", id()));
         std::fs::copy(&origem, &recuperacao).map_err(|e| e.to_string())?;
         checkpoint(&self.sessao, &self.rascunho)?;

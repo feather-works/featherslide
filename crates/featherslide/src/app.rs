@@ -3005,7 +3005,7 @@ impl FeatherSlideApp {
         self.atualizar_imagens_de_gatilhos();
         let Some(mut path) = self.caminho_arquivo.clone() else { return false };
         // Nunca grava `.fsdz` por cima de um `.pptx`/`.odp` (corrompia o original): vai para um `.fsdz` ao lado.
-        if path.extension().is_some_and(|e| matches!(e.to_string_lossy().to_lowercase().as_str(), "pptx" | "odp")) {
+        if featherslide_io::documentos::de_fora(&path) {
             path = crate::arquivos::fsdz_ao_lado(&path);
         }
         match crate::arquivos::salvar_em_ordem(self.sessao.apresentacao(), &path) {

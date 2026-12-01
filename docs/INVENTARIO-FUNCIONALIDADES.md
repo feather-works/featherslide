@@ -69,13 +69,13 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 ### 1.2. Formatos de arquivo — Microsoft
 
 - [/] **FTS-0027** — PPTX — apresentação Open XML. **Parcial**.
-- [ ] **FTS-0028** — PPTM — apresentação com macros. **Pendente**.
+- [/] **FTS-0028** — PPTM — apresentação com macros. **Parcial**.
 - [ ] **FTS-0029** — PPT — formato binário legado. **Pendente**.
-- [ ] **FTS-0030** — POTX — modelo Open XML. **Pendente**.
-- [ ] **FTS-0031** — POTM — modelo com macros. **Pendente**.
+- [/] **FTS-0030** — POTX — modelo Open XML. **Parcial**.
+- [/] **FTS-0031** — POTM — modelo com macros. **Parcial**.
 - [ ] **FTS-0032** — POT — modelo legado. **Pendente**.
-- [ ] **FTS-0033** — PPSX — apresentação de slides. **Pendente**.
-- [ ] **FTS-0034** — PPSM — apresentação de slides com macros. **Pendente**.
+- [/] **FTS-0033** — PPSX — apresentação de slides. **Parcial**.
+- [/] **FTS-0034** — PPSM — apresentação de slides com macros. **Parcial**.
 - [ ] **FTS-0035** — PPS — apresentação de slides legada. **Pendente**.
 - [ ] **FTS-0036** — PPAM — suplemento com macros. **Pendente**.
 - [ ] **FTS-0037** — THMX — tema. **Pendente**.
