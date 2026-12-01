@@ -11,6 +11,7 @@
 //! letra). O que fica de fora, por ora: fundo com imagem ou gradiente, recorte da imagem (`a:srcRect`),
 //! estilo diferente por trecho (vale o predominante), animações e transições.
 
+mod animacao;
 mod cores;
 pub mod gravar;
 mod fontes;
@@ -142,6 +143,8 @@ struct Leitor<'a> {
     temas: HashMap<String, Rc<Tema>>,
     /// Os caminhos dos slides, na ordem: o gatilho "ir ao slide" vira o número dele.
     slides: Vec<String>,
+    /// O `id` de cada forma do slide que se lê (`p:cNvPr`) → os elementos que ela virou (para as animações).
+    spids: HashMap<String, Vec<u64>>,
 }
 
 /// Lê um `.pptx`. Arquivo malformado dá erro em português, nunca pânico.
@@ -163,7 +166,7 @@ pub fn ler(bytes: &[u8]) -> Result<Apresentacao, String> {
     let caminhos: Vec<String> = pres.filho("p:sldIdLst").map(|l| l.filhos("p:sldId").filter_map(|s| s.attr("r:id")).filter_map(|id| rels.get(id).cloned()).collect()).unwrap_or_default();
     let fontes = fontes::ler_fontes(&pres, &mut pac, &rels);
     let (titulo, autor, metadados) = crate::metadados_externos::pptx(&mut pac);
-    let mut leitor = Leitor { pac, t: Transformacao::nova(sx, sy), escala: (sx.min(sy) * EMU_POR_PT) as f32, proximo: 1, temas: HashMap::new(), slides: caminhos.clone() };
+    let mut leitor = Leitor { pac, t: Transformacao::nova(sx, sy), escala: (sx.min(sy) * EMU_POR_PT) as f32, proximo: 1, temas: HashMap::new(), slides: caminhos.clone(), spids: HashMap::new() };
     let mut slides = Vec::new();
     for c in caminhos {
         slides.push(leitor.slide(&c)?);
@@ -444,9 +447,11 @@ impl Leitor<'_> {
                 }
             }
         }
+        self.spids.clear();
         if let Some(raiz) = arvore.caminho(&["p:cSld", "p:spTree"]) {
             self.formas(raiz, t, &ctx, Origem { ligacoes: &ctx.ligacoes, fundo: false }, &mut elementos)?;
         }
+        animacao::ler(&arvore, &self.spids, &mut elementos);
         let notas = self.notas(&ctx.ligacoes);
         Ok(Slide {
             id: self.novo_id(),
@@ -498,6 +503,11 @@ impl Leitor<'_> {
                     }
                 }
                 _ => {}
+            }
+            if !o.fundo && saida.len() > antes {
+                if let Some(spid) = f.filhos.iter().filter(|n| n.nome.starts_with("p:nv")).find_map(|n| n.filho("p:cNvPr")).and_then(|c| c.attr("id")) {
+                    self.spids.entry(spid.to_string()).or_default().extend(saida[antes..].iter().map(|e| e.id));
+                }
             }
             if !o.fundo && f.nome != "p:grpSp" && f.nome != "mc:AlternateContent" {
                 let (link, destino) = self.clique(f, ctx);
