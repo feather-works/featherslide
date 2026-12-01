@@ -87,6 +87,12 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   o `ElementoDesenhado` vai sem os bytes. Na apresentação, clicar toca no reprodutor do sistema (`tocar_midia`: grava em
   `/tmp/featherslide-midia-<hash>.<ext>` e `abrir_endereco`) — sem reprodutor embutido. `.fsdz` em `assets/` com a extensão
   (`midia::extensao`); `.fsdz` formato 13 (mídia, transições/ênfases novas, mestre). `.pptx`: fica de fora (`de_fora`).
+  Revisão independente do dia (corrigido): com o mestre aberto, F5/PDF/impressão mostravam só o mestre (`Sessao::quadro` só
+  mostra o mestre sozinho com `editor`); desfazer até antes do mestre deixava `no_mestre` sem mestre; `mesclar` mede cada dona
+  uma vez (1000 × 64 em 0,03 s) e o `.odp` lê até 2000 mesclagens; mídia toca de uma pasta temporária criada pelo processo.
+  Limites que ficaram: Localizar, ortografia e Tópicos não olham o texto do mestre; mesclagem não acompanha linha/coluna
+  apagada no meio (a interface só apaga a última). Faixa: só Inserir, Design e Imagem rolam para o lado — faixa mais alta muda
+  a posição do palco e o redesenho parcial do pelicano deixa rastro ao arrastar (teste `rastros`).
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
   desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não
