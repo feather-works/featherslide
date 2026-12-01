@@ -1081,7 +1081,7 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [x] **FTS-0818** — Reordenar animações. **Feito**.
 - [ ] **FTS-0819** — Copiar animação. **Pendente**.
 - [x] **FTS-0820** — Remover animação. **Feito**.
-- [ ] **FTS-0821** — Animar texto por parágrafo. **Pendente**.
+- [x] **FTS-0821** — Animar texto por parágrafo. **Feito**.
 - [ ] **FTS-0822** — Animar texto por palavra. **Pendente**.
 - [ ] **FTS-0823** — Animar texto por caractere. **Pendente**.
 - [ ] **FTS-0824** — Animar elementos de gráficos. **Pendente**.

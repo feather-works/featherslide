@@ -1303,7 +1303,10 @@ pub fn animacoes<'a>(c: &Contexto) -> Element<'a, Msg> {
         column![
             text(tr("Direção")).size(10.5).color(COR_TEXTO_MUTED()),
             menu(a.direcao.nome(), &DIRECOES, |n| Msg::AnimDirecao(direcao_de(n)), 120.0, ligado && a.tipo.tem_direcao()),
-            dica(pequeno(icone_descer(13.0, "#5f6368"), tr("Saída"), (ligado && a.tipo != TipoAnimacao::Nenhuma).then_some(Msg::AnimSaida), a.saida), tr("O efeito toca ao contrário e o elemento sai do slide.")),
+            row![
+                dica(pequeno(icone_descer(13.0, "#5f6368"), tr("Saída"), (ligado && a.tipo != TipoAnimacao::Nenhuma).then_some(Msg::AnimSaida), a.saida), tr("O efeito toca ao contrário e o elemento sai do slide.")),
+                dica(pequeno(crate::icones::icone_lista(13.0, "#5f6368"), tr("Por parágrafo"), (ligado && a.tipo != TipoAnimacao::Nenhuma).then_some(Msg::AnimParagrafo), a.por_paragrafo), tr("Num texto, cada parágrafo entra num clique (os marcadores um a um).")),
+            ].spacing(2),
         ]
         .spacing(2)
         .into(),

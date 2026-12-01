@@ -95,7 +95,18 @@ impl Sessao {
 
     /// Os elementos do slide `indice` com animação, na ordem em que acontecem.
     pub fn animacoes_do_slide(&self, indice: usize) -> Vec<(u64, Animacao)> {
-        self.ap.slides.get(indice).map(|s| s.elementos.iter().filter(|e| e.papel != Papel::Fundo && e.animacao.tipo != TipoAnimacao::Nenhuma).map(|e| (e.id, e.animacao.clone())).collect()).unwrap_or_default()
+        let Some(s) = self.ap.slides.get(indice) else { return Vec::new() };
+        let mut v = Vec::new();
+        for e in s.elementos.iter().filter(|e| e.papel != Papel::Fundo && e.animacao.tipo != TipoAnimacao::Nenhuma) {
+            v.push((e.id, e.animacao.clone()));
+            // Por parágrafo: os seguintes entram cada um no seu passo ("com a anterior" vira "após a anterior").
+            let mut seguinte = e.animacao.clone();
+            if seguinte.inicio == InicioAnimacao::ComAnterior {
+                seguinte.inicio = InicioAnimacao::AposAnterior;
+            }
+            v.extend((1..paragrafos_animados(e)).map(|k| (parte_id(e.id, k), seguinte.clone())));
+        }
+        v
     }
 
     /// Os passos da apresentação do slide `indice`: cada clique dispara um passo. "Ao clicar"
@@ -123,9 +134,91 @@ impl Sessao {
     }
 }
 
+/// O id da parte `k` (k ≥ 1) de um elemento animado por parágrafo; a parte 0 é o próprio elemento.
+pub fn parte_id(id: u64, k: usize) -> u64 {
+    id + ((k as u64) << 40)
+}
+
+/// Em quantos passos o texto do elemento entra: um por parágrafo com texto quando animado por
+/// parágrafo, senão um.
+pub fn paragrafos_animados(e: &crate::modelo::Elemento) -> usize {
+    if !e.animacao.por_paragrafo || !e.tipo.aceita_texto() {
+        return 1;
+    }
+    e.texto.split('\n').filter(|p| !p.trim().is_empty()).count().max(1)
+}
+
+/// Na apresentação, cada elemento animado por parágrafo vira uma parte por parágrafo: a 0 leva a
+/// caixa (fundo, contorno, sombra) e o 1º parágrafo; as outras, só as linhas do seu parágrafo.
+/// Linhas vazias ficam com o parágrafo de antes.
+pub(crate) fn dividir_por_paragrafo(q: &mut crate::quadro::Quadro, slide: &crate::modelo::Slide) {
+    let alvos: Vec<u64> = slide.elementos.iter().filter(|e| e.animacao.tipo != TipoAnimacao::Nenhuma && paragrafos_animados(e) > 1).map(|e| e.id).collect();
+    if alvos.is_empty() {
+        return;
+    }
+    let mut saida = Vec::with_capacity(q.elementos.len());
+    for el in std::mem::take(&mut q.elementos) {
+        if !alvos.contains(&el.id) {
+            saida.push(el);
+            continue;
+        }
+        let mut grupos: Vec<Vec<crate::quadro::LinhaDeTexto>> = vec![Vec::new()];
+        let mut ultimo = None;
+        for l in &el.linhas {
+            let vazia = l.texto.trim().is_empty();
+            let com_texto = grupos.last().is_some_and(|g| g.iter().any(|x| !x.texto.trim().is_empty()));
+            if !vazia && com_texto && ultimo != Some(l.paragrafo) {
+                grupos.push(Vec::new());
+            }
+            if !vazia {
+                ultimo = Some(l.paragrafo);
+            }
+            grupos.last_mut().expect("um grupo").push(l.clone());
+        }
+        for (k, linhas) in grupos.into_iter().enumerate() {
+            let mut parte = if k == 0 { el.clone() } else {
+                let mut p = el.clone();
+                p.id = parte_id(el.id, k);
+                p.preenchimento.clear();
+                p.gradiente = None;
+                p.contorno.clear();
+                p.espessura = 0.0;
+                p.sombra = None;
+                p.primitivas.clear();
+                p.imagem = Default::default();
+                p
+            };
+            parte.linhas = linhas;
+            saida.push(parte);
+        }
+    }
+    q.elementos = saida;
+}
+
 #[cfg(test)]
 mod testes {
     use crate::sessao::Sessao;
+
+    #[test]
+    fn por_paragrafo_cada_marcador_e_um_passo_e_uma_parte() {
+        use crate::modelo::{Animacao, TipoAnimacao};
+        let mut s = Sessao::default();
+        s.slide_novo("titulo_conteudo").unwrap();
+        let id = s.slide().elementos[1].id;
+        s.texto_definir(id, "• um\n\n• dois com bastante texto para quebrar em mais de uma linha dentro da caixa do corpo do slide e seguir adiante, ainda mais longo do que a largura inteira da caixa\n• três").unwrap();
+        s.selecionar_por_id(id);
+        s.animacao_definir(Animacao { tipo: TipoAnimacao::Surgir, por_paragrafo: true, ..Animacao::default() }).unwrap();
+        let i = s.atual();
+        assert_eq!(s.passos_de_animacao(i).len(), 3, "um clique por marcador");
+        let q = s.quadro(i, None, false).unwrap().unwrap();
+        let partes: Vec<_> = q.elementos.iter().filter(|e| e.id & ((1 << 40) - 1) == id).collect();
+        assert_eq!(partes.len(), 3);
+        assert!(partes[1].linhas.len() > 1 && partes[1].linhas[0].texto.starts_with("• dois"), "{:?}", partes[1].linhas);
+        assert!(partes[2].linhas[0].texto.starts_with("• três"));
+        assert!(partes[1].preenchimento.is_empty() && partes[1].primitivas.is_empty());
+        // No editor a caixa continua uma só.
+        assert_eq!(s.quadro(i, None, true).unwrap().unwrap().elementos.iter().filter(|e| e.id & ((1 << 40) - 1) == id).count(), 1);
+    }
 
     #[test]
     fn tempos_do_ensaio_viram_avanco_automatico_com_um_desfazer() {

@@ -283,7 +283,7 @@ mod testes {
     use super::*;
 
     fn linha(texto: &str, y: f32) -> LinhaDeTexto {
-        LinhaDeTexto { texto: texto.into(), x: 10.0, y, largura: medida::largura(texto, 20.0, false), glifos: Vec::new() }
+        LinhaDeTexto { texto: texto.into(), x: 10.0, y, largura: medida::largura(texto, 20.0, false), glifos: Vec::new(), paragrafo: 0 }
     }
 
     fn disp(linhas: &[LinhaDeTexto]) -> Disposicao<'_> {

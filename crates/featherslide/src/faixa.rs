@@ -340,6 +340,7 @@ pub enum FaixaMensagem {
     AnimDirecao(Direcao),
     /// Liga/desliga "saída" na animação da seleção (o efeito toca ao contrário e o elemento some).
     AnimSaida,
+    AnimParagrafo,
     AnimDuracao(f32),
     /// Gira os elementos selecionados (graus, horário).
     GirarSelecao(f32),

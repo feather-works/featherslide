@@ -95,7 +95,9 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   apagada no meio (a interface só apaga a última). Faixa: só Inserir, Design e Imagem rolam para o lado — faixa mais alta muda
   a posição do palco e o redesenho parcial do pelicano deixa rastro ao arrastar (teste `rastros`).
   `.pptx` lê gráficos (`pptx::Leitor::grafico`: tipo, agrupamento, título e os valores do cache de `c:numRef`/`c:strRef`
-  ou `c:numLit`; a planilha embutida e as cores não). Abre `.ppsx/.potx/.pptm/.ppsm/.potm/.otp`
+  ou `c:numLit`; a planilha embutida e as cores não). Animar por parágrafo (`Animacao::por_paragrafo`, coluna `anim_paragrafo`; faixa Animações → Por parágrafo):
+  só no quadro da apresentação (`editor = false`) `efeitos::dividir_por_paragrafo` parte a caixa — parte 0 = id e caixa, parte k = `parte_id`
+  (id + k << 40) só com as linhas (`LinhaDeTexto::paragrafo`); `animacoes_do_slide` dá um passo por parágrafo com texto. `.pptx` não leva animações. Abre `.ppsx/.potx/.pptm/.ppsm/.potm/.otp`
   (`documentos::DO_POWERPOINT/DO_IMPRESS`, `de_fora`). `.odp` lê recuos e espaço do parágrafo (`fo:margin-*`).
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no

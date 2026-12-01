@@ -58,6 +58,9 @@ pub fn view<'a>(sessao: &Sessao) -> Element<'a, Msg> {
         for (id, _) in &passo.elementos {
             n += 1;
             let Some(a) = sessao.animacoes_do_slide(sessao.atual()).into_iter().find(|(i, _)| i == id).map(|(_, a)| a) else { continue };
+            // Uma parte de "por parágrafo" (id com o número do parágrafo no alto) age sobre o próprio texto.
+            let (id, paragrafo) = (*id & ((1 << 40) - 1), (*id >> 40) as usize);
+            let id = &id;
             let marcado = selecao.contains(id);
             let inicio = match a.inicio {
                 InicioAnimacao::AoClicar => tr("Ao clicar"),
@@ -70,7 +73,7 @@ pub fn view<'a>(sessao: &Sessao) -> Element<'a, Msg> {
                     row![
                         text(format!("{n}")).size(12).color(COR_TEXTO_MUTED()).width(Length::Fixed(18.0)),
                         column![
-                            text(rotulo_do_elemento(sessao, id)).size(13),
+                            text(if paragrafo == 0 { rotulo_do_elemento(sessao, id) } else { crate::localidade::trf("{} · parágrafo {}", &[&rotulo_do_elemento(sessao, id), &(paragrafo + 1)]) }).size(13),
                             text(format!("{}{} · {inicio} · {:.1} s", tr(a.tipo.nome()), if a.saida { tr(" (saída)") } else { "" }, a.duracao)).size(11).color(COR_TEXTO_MUTED()),
                         ]
                         .spacing(1),

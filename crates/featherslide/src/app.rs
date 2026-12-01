@@ -4450,6 +4450,7 @@ impl FeatherSlideApp {
             FaixaMensagem::AnimInicio(i) => self.mudar_animacao(|a| a.inicio = i),
             FaixaMensagem::AnimDirecao(d) => self.mudar_animacao(|a| a.direcao = d),
             FaixaMensagem::AnimSaida => self.mudar_animacao(|a| a.saida = !a.saida),
+            FaixaMensagem::AnimParagrafo => self.mudar_animacao(|a| a.por_paragrafo = !a.por_paragrafo),
             FaixaMensagem::AnimDuracao(delta) => self.mudar_animacao(|a| a.duracao = (((a.duracao + delta) * 10.0).round() / 10.0).clamp(0.1, 20.0)),
             FaixaMensagem::AnimAtraso(delta) => self.mudar_animacao(|a| a.atraso = (((a.atraso + delta) * 10.0).round() / 10.0).clamp(0.0, 30.0)),
             FaixaMensagem::AnimOrdem(delta) => {

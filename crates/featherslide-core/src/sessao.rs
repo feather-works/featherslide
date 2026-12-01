@@ -231,12 +231,17 @@ impl Sessao {
         }
         let rodape = crate::rodape::elementos(&self.ap, indice, &self.dicas.hoje);
         let mestre = self.ap.mestre.as_ref().filter(|_| !slide.ocultar_mestre).map_or(&[][..], |m| &m.elementos[..]);
-        if rodape.is_empty() && mestre.is_empty() {
-            return Ok(Some(quadro::quadro(slide, self.ap.tamanho(), versao, &self.dicas, editor)));
+        let mut q = if rodape.is_empty() && mestre.is_empty() {
+            quadro::quadro(slide, self.ap.tamanho(), versao, &self.dicas, editor)
+        } else {
+            let mut composto = slide.clone();
+            composto.elementos = mestre.iter().cloned().chain(composto.elementos).chain(rodape).collect();
+            quadro::quadro(&composto, self.ap.tamanho(), versao, &self.dicas, editor)
+        };
+        if !editor {
+            crate::efeitos::dividir_por_paragrafo(&mut q, slide);
         }
-        let mut composto = slide.clone();
-        composto.elementos = mestre.iter().cloned().chain(composto.elementos).chain(rodape).collect();
-        Ok(Some(quadro::quadro(&composto, self.ap.tamanho(), versao, &self.dicas, editor)))
+        Ok(Some(q))
     }
 
     /// O estado para a interface.

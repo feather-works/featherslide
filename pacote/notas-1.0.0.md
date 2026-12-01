@@ -14,6 +14,7 @@
 
 **Apresentação**
 - Sete transições novas: Dividir, Persianas, Quadriculado, Dissolver, Flash, Forma e Barras aleatórias; a Cortina agora varre de verdade.
+- Animar por parágrafo: Animações ▸ Por parágrafo faz cada marcador entrar no seu clique.
 - Seis ênfases novas: Giro, Aumentar, Diminuir, Transparência, Oscilar e Piscar.
 - Vídeo e áudio: Inserir ▸ Vídeo / Áudio põe o arquivo dentro da apresentação; ao apresentar, clique nele para tocar no reprodutor do computador.
 

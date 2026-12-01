@@ -35,6 +35,9 @@ pub struct LinhaDeTexto {
     pub y: f32,
     pub largura: f32,
     pub glifos: Vec<crate::texto_formato::Glifo>,
+    /// O parágrafo da linha na caixa (0, 1…), para animar por parágrafo.
+    #[serde(skip)]
+    pub paragrafo: usize,
 }
 
 /// Um elemento pronto para desenhar.
@@ -150,10 +153,14 @@ fn linhas_de(e: &Elemento, texto: &str) -> Vec<LinhaDeTexto> {
         Vertical::Base => e.y + e.altura - m_baixo - altura_texto,
     };
     let mut byte = 0;
+    let mut paragrafo = 0;
     quebradas
         .into_iter()
         .enumerate()
         .map(|(i, (texto, primeira))| {
+            if primeira && i > 0 {
+                paragrafo += 1;
+            }
             let col_idx = if duas_colunas && i >= corte { 1 } else { 0 };
             let offset_x = if col_idx == 1 { larg_col + MARGEM_X } else { 0.0 };
             let recuo = par.recuo + if primeira { par.primeira_linha } else { 0.0 };
@@ -179,7 +186,7 @@ fn linhas_de(e: &Elemento, texto: &str) -> Vec<LinhaDeTexto> {
                     gx+=crate::texto_formato::avancar(e,inicio+i,c);
                 }
             }
-            LinhaDeTexto { texto, x, y, largura, glifos }
+            LinhaDeTexto { texto, x, y, largura, glifos, paragrafo }
         })
         .collect()
 }

@@ -852,11 +852,14 @@ pub struct Animacao {
     /// shortcut: um elemento tem uma animação só (entrada **ou** saída); várias por elemento quando pedirem.
     #[serde(default)]
     pub saida: bool,
+    /// Texto: cada parágrafo entra no seu passo (os marcadores um a um), em vez da caixa inteira.
+    #[serde(default)]
+    pub por_paragrafo: bool,
 }
 
 impl Default for Animacao {
     fn default() -> Self {
-        Self { tipo: TipoAnimacao::Nenhuma, inicio: InicioAnimacao::AoClicar, direcao: Direcao::Esquerda, duracao: 0.5, atraso: 0.0, saida: false }
+        Self { tipo: TipoAnimacao::Nenhuma, inicio: InicioAnimacao::AoClicar, direcao: Direcao::Esquerda, duracao: 0.5, atraso: 0.0, saida: false, por_paragrafo: false }
     }
 }
 
