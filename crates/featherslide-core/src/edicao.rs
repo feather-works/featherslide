@@ -39,6 +39,12 @@ impl Sessao {
         let antes = self.retrato();
         match f(self) {
             Ok((slides, lista)) => {
+                if lista && self.no_mestre {
+                    self.restaurar(antes);
+                    return Err("Feche o slide mestre para mexer na lista de slides.".into());
+                }
+                // O mestre aparece em todos: mudou ele, mudaram todos os slides.
+                let slides = if self.no_mestre { (0..self.ap.slides.len()).collect() } else { slides };
                 if lista {
                     seguir_destinos(&antes.ap.slides, &mut self.ap.slides);
                 }
@@ -101,6 +107,7 @@ impl Sessao {
     fn trocar(&mut self, r: Retrato) -> Mudanca {
         let antigos: HashMap<u64, Slide> = self.ap.slides.iter().map(|s| (s.id, s.clone())).collect();
         let ordem_antiga: Vec<u64> = self.ap.slides.iter().map(|s| s.id).collect();
+        let mestre_antigo = self.ap.mestre.clone();
         // Desfazer altera o conteúdo, mas não volta o relógio nem o contador de revisões.
         let revisoes = self.ap.metadados.revisoes;
         let tempo = self.ap.metadados.tempo_edicao_segundos;
@@ -111,7 +118,8 @@ impl Sessao {
         self.ap.metadados.tempo_edicao_segundos = self.ap.metadados.tempo_edicao_segundos.max(tempo);
         if criado != 0 { self.ap.metadados.criado_em_utc = criado; }
         if !id.is_empty() { self.ap.metadados.identificador = id; }
-        let tocados: Vec<usize> = self.ap.slides.iter().enumerate().filter(|(_, s)| antigos.get(&s.id) != Some(s)).map(|(i, _)| i).collect();
+        let mestre_mudou = self.ap.mestre != mestre_antigo;
+        let tocados: Vec<usize> = self.ap.slides.iter().enumerate().filter(|(_, s)| mestre_mudou || antigos.get(&s.id) != Some(s)).map(|(i, _)| i).collect();
         let lista = ordem_antiga != self.ap.slides.iter().map(|s| s.id).collect::<Vec<_>>();
         self.mudou(tocados, lista)
     }

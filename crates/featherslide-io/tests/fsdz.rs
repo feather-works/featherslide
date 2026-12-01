@@ -524,6 +524,21 @@ fn recuos_e_espaco_do_paragrafo_persistem() {
 }
 
 #[test]
+fn slide_mestre_persiste_e_nao_vira_slide() {
+    let mut s = Sessao::default();
+    s.mestre_abrir();
+    s.elemento_inserir(Tipo::Retangulo, Some([5.0, 5.0, 40.0, 10.0]), None).unwrap();
+    s.mestre_fechar();
+    let lida = fsdz::ler(&fsdz::gravar(s.apresentacao()).unwrap()).unwrap();
+    assert_eq!(lida.slides.len(), 1);
+    assert_eq!(lida.mestre, s.apresentacao().mestre);
+    assert!(lida.proximo_id > lida.mestre.as_ref().unwrap().elementos[0].id, "ids novos não repetem os do mestre");
+    // Mestre vazio não vai ao arquivo.
+    let vazio = Sessao::default();
+    assert!(fsdz::ler(&fsdz::gravar(vazio.apresentacao()).unwrap()).unwrap().mestre.is_none());
+}
+
+#[test]
 fn rodape_persiste() {
     let mut s = Sessao::default();
     s.rodape_definir(featherslide_core::modelo::Rodape { data: true, data_fixa: "a\tb".into(), numero: true, texto: "Empresa\nlinha".into(), sem_no_titulo: true, numero_inicial: 0 }).unwrap();

@@ -107,11 +107,13 @@ pub struct Sessao {
     pub(crate) ultima_edicao: Option<std::time::Instant>,
     /// A caixa e a versão da última tecla de `texto_digitar` (as teclas seguidas viram um passo).
     pub(crate) digitacao: Option<(u64, u64)>,
+    /// Editando o slide mestre: `slide()` e `slide_mut()` são o mestre.
+    pub(crate) no_mestre: bool,
 }
 
 impl Default for Sessao {
     fn default() -> Self {
-        Self::nova(Apresentacao { titulo: String::new(), autor: String::new(), proporcao: Proporcao::Larga, dimensoes: [0.0; 2], slides: Vec::new(), proximo_id: 1, fontes: Vec::new(), tema: String::new(), modelo: String::new(), metadados: crate::metadados::Metadados::novo(), rodape: Default::default() })
+        Self::nova(Apresentacao { titulo: String::new(), autor: String::new(), proporcao: Proporcao::Larga, dimensoes: [0.0; 2], slides: Vec::new(), proximo_id: 1, fontes: Vec::new(), tema: String::new(), modelo: String::new(), metadados: crate::metadados::Metadados::novo(), rodape: Default::default(), mestre: None })
     }
 }
 
@@ -127,7 +129,7 @@ impl Sessao {
             let slide = slide_com_layout(&mut ap, "titulo");
             ap.slides.push(slide);
         }
-        Self { ap, atual: 0, selecao: Vec::new(), desfazer: Vec::new(), previa: None, previa_sujo: false, refazer: Vec::new(), versao: 1, versoes: HashMap::new(), sujo: false, dicas: Dicas::default(), transferencia: Vec::new(), busca: None, ultima_edicao: None, digitacao: None }
+        Self { ap, atual: 0, selecao: Vec::new(), desfazer: Vec::new(), previa: None, previa_sujo: false, refazer: Vec::new(), versao: 1, versoes: HashMap::new(), sujo: false, dicas: Dicas::default(), transferencia: Vec::new(), busca: None, ultima_edicao: None, digitacao: None, no_mestre: false }
     }
 
     /// Uma cópia recuperada ainda precisa de um destino escolhido pelo usuário.
@@ -193,12 +195,18 @@ impl Sessao {
 
     /// O slide atual.
     pub fn slide(&self) -> &Slide {
-        &self.ap.slides[self.atual]
+        match (&self.ap.mestre, self.no_mestre) {
+            (Some(m), true) => m,
+            _ => &self.ap.slides[self.atual],
+        }
     }
 
     /// O slide atual mutável.
     pub fn slide_mut(&mut self) -> &mut Slide {
-        &mut self.ap.slides[self.atual]
+        match (&mut self.ap.mestre, self.no_mestre) {
+            (Some(m), true) => m,
+            _ => &mut self.ap.slides[self.atual],
+        }
     }
 
     /// A versão do slide `id` (0 se nunca mudou).
@@ -216,13 +224,18 @@ impl Sessao {
         if conhecida == Some(versao) {
             return Ok(None);
         }
+        // Editando o mestre, o slide atual mostra só o mestre (é o que se edita no palco).
+        if let (true, true, Some(m)) = (self.no_mestre, indice == self.atual, &self.ap.mestre) {
+            return Ok(Some(quadro::quadro(m, self.ap.tamanho(), versao, &self.dicas, editor)));
+        }
         let rodape = crate::rodape::elementos(&self.ap, indice, &self.dicas.hoje);
-        if rodape.is_empty() {
+        let mestre = self.ap.mestre.as_ref().filter(|_| !slide.ocultar_mestre).map_or(&[][..], |m| &m.elementos[..]);
+        if rodape.is_empty() && mestre.is_empty() {
             return Ok(Some(quadro::quadro(slide, self.ap.tamanho(), versao, &self.dicas, editor)));
         }
-        let mut com_rodape = slide.clone();
-        com_rodape.elementos.extend(rodape);
-        Ok(Some(quadro::quadro(&com_rodape, self.ap.tamanho(), versao, &self.dicas, editor)))
+        let mut composto = slide.clone();
+        composto.elementos = mestre.iter().cloned().chain(composto.elementos).chain(rodape).collect();
+        Ok(Some(quadro::quadro(&composto, self.ap.tamanho(), versao, &self.dicas, editor)))
     }
 
     /// O estado para a interface.

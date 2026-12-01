@@ -536,11 +536,13 @@ pub fn gravar(ap: &Apresentacao, hoje: &str) -> Result<Gravado, String> {
         let k = i + 1;
         // O rodapé (data, número, texto) vai como caixas de texto comuns em cada slide.
         let rodape = featherslide_core::rodape::elementos(ap, i, hoje);
+        // shortcut: o slide mestre vai como formas comuns em cada slide (atrás das dele), não no slideMaster1; gravar lá quando o .pptx tiver mais de um mestre.
+        let mestre = ap.mestre.as_ref().filter(|_| !sl.ocultar_mestre).map_or(&[][..], |m| &m.elementos[..]);
         let com_rodape;
-        let sl = if rodape.is_empty() {
+        let sl = if rodape.is_empty() && mestre.is_empty() {
             sl
         } else {
-            com_rodape = Slide { elementos: sl.elementos.iter().cloned().chain(rodape).collect(), ..sl.clone() };
+            com_rodape = Slide { elementos: mestre.iter().cloned().chain(sl.elementos.iter().cloned()).chain(rodape).collect(), ..sl.clone() };
             &com_rodape
         };
         let (xml, r) = slide(sl, k, ap.slides.len(), &mut midia, &mut graficos, &mut de_fora);

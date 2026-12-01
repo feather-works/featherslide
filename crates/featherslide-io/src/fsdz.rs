@@ -208,12 +208,21 @@ pub fn salvar(ap: &Apresentacao, destino: &std::path::Path) -> Result<usize, Str
 }
 
 /// Serializa a apresentação num contêiner `.fsdz` em memória.
+/// O mestre vai como a última linha de slides.arrow. Sem subir o formato: a versão anterior abre o
+/// arquivo e mostra o mestre como um slide a mais.
+use featherslide_core::mestre::LAYOUT_MESTRE;
+
 pub fn gravar(ap: &Apresentacao) -> Result<Vec<u8>, String> {
     let mut imagens = Vec::new();
+    let mestre = ap.mestre.as_ref().filter(|m| !m.elementos.is_empty()).map(|m| Slide { layout: LAYOUT_MESTRE.into(), ..m.clone() });
+    let slides: Vec<Slide> = match mestre {
+        Some(m) => ap.slides.iter().cloned().chain(std::iter::once(m)).collect(),
+        None => ap.slides.clone(),
+    };
     let mut partes: Vec<(String, Vec<u8>)> = vec![
         ("data/apresentacao.arrow".into(), apresentacao_arrow(ap)?),
-        ("data/slides.arrow".into(), slides_arrow(&ap.slides, &mut imagens)?),
-        ("data/elementos.arrow".into(), elementos_arrow(&ap.slides, &mut imagens)?),
+        ("data/slides.arrow".into(), slides_arrow(&slides, &mut imagens)?),
+        ("data/elementos.arrow".into(), elementos_arrow(&slides, &mut imagens)?),
         ("data/personalizadas.arrow".into(), personalizadas_arrow(&ap.metadados.apresentacoes_personalizadas)?),
     ];
     partes.extend(imagens);
@@ -604,6 +613,7 @@ pub fn ler(bytes: &[u8]) -> Result<Apresentacao, String> {
     let elementos = Lida::de(&parte("data/elementos.arrow")?, "elementos.arrow")?;
     let fontes = ler_fontes_fsdz(&mut parte)?;
     let mut ap = Apresentacao {
+        mestre: None,
         titulo: cabeca.texto("titulo", 0)?,
         autor: cabeca.texto("autor", 0)?,
         proporcao: valor_de(&PROPORCOES, cabeca.u8("proporcao", 0)?),
@@ -649,7 +659,11 @@ pub fn ler(bytes: &[u8]) -> Result<Apresentacao, String> {
         }
     }
     distribuir_elementos(&mut ap, &elementos, &mut parte)?;
-    let maior = ap.slides.iter().flat_map(|s| std::iter::once(s.id).chain(s.elementos.iter().map(|e| e.id))).max().unwrap_or(0);
+    // O mestre vai como a última linha de slides.arrow, com o layout `__mestre__`.
+    if ap.slides.len() > 1 && ap.slides.last().is_some_and(|s| s.layout == LAYOUT_MESTRE) {
+        ap.mestre = ap.slides.pop();
+    }
+    let maior = ap.mestre.iter().chain(&ap.slides).flat_map(|s| std::iter::once(s.id).chain(s.elementos.iter().map(|e| e.id))).max().unwrap_or(0);
     ap.proximo_id = ap.proximo_id.max(maior + 1);
     Ok(ap)
 }

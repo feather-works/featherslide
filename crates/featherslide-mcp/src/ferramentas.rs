@@ -72,6 +72,7 @@ fn slide_novo(ag: &mut Agente, args: &Value) -> Result<Conteudo, String> {
         _ => Proporcao::Larga,
     };
     let ap = Apresentacao {
+        mestre: None,
         titulo: String::new(),
         autor: String::new(),
         proporcao: prop,

@@ -112,7 +112,7 @@ pub fn ler(bytes: &[u8]) -> Result<Apresentacao, String> {
     for p in apresentacao.filhos("draw:page") {
         slides.push(leitor.slide(p, mestres)?);
     }
-    Ok(Apresentacao { titulo, autor, proporcao, dimensoes, slides, proximo_id: leitor.proximo, fontes: Vec::new(), tema: String::new(), modelo: String::new(), metadados, rodape: Default::default() })
+    Ok(Apresentacao { mestre: None, titulo, autor, proporcao, dimensoes, slides, proximo_id: leitor.proximo, fontes: Vec::new(), tema: String::new(), modelo: String::new(), metadados, rodape: Default::default() })
 }
 
 /// O `draw:transform` da forma (`rotate (a) translate (x y)`): o ângulo em radianos (anti-horário) e o

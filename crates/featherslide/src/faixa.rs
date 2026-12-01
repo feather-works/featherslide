@@ -354,6 +354,8 @@ pub enum FaixaMensagem {
     Grade,
     Guias,
     Classificacao,
+    /// Abre ou fecha o slide mestre.
+    SlideMestre,
     ExibirNormal,
     FonteEscolhida(String),
     TamanhoTexto(String),

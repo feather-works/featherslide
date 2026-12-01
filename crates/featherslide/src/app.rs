@@ -1153,6 +1153,10 @@ impl FeatherSlideApp {
                         use crate::faixa::AbaDaFaixa as A;
                         self.aba_faixa = match a.as_str() { "inserir" => A::Inserir, "organizar" => A::Organizar, "design" => A::Design, "transicoes" => A::Transicoes, "animacoes" => A::Animacoes, "apresentacao" => A::Apresentacao, "revisao" => A::Revisao, "exibir" => A::Exibir, _ => self.aba_faixa };
                     }
+                    // `FEATHERSLIDE_CAPTURAR_TELA=mestre`: o slide mestre aberto (a caixa de exemplo vai nele).
+                    if std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() == Ok("mestre") {
+                        let _ = self.tratar_faixa(FaixaMensagem::SlideMestre);
+                    }
                     // `FEATHERSLIDE_CAPTURAR_TELA=slide`: o slide do arquivo aberto, sem a caixa de exemplo.
                     let exemplo = std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() != Ok("slide");
                     if exemplo && self.sessao.elemento_inserir(Tipo::Texto, None, None).is_ok() {
@@ -2882,6 +2886,7 @@ impl FeatherSlideApp {
             ortografia_automatica: self.config.ortografia_automatica,
             gramatica_automatica: self.config.gramatica_automatica,
             classificacao: self.classificacao,
+            no_mestre: self.sessao.no_mestre(),
             zoom: self.zoom,
             canto: self.canto_sel,
             carrossel_temas: self.carrossel_temas,
@@ -4433,6 +4438,17 @@ impl FeatherSlideApp {
             FaixaMensagem::Guias => self.guias = !self.guias,
             FaixaMensagem::Regua => self.regua = !self.regua,
             FaixaMensagem::Classificacao => self.classificacao = true,
+            FaixaMensagem::SlideMestre => {
+                if self.sessao.no_mestre() {
+                    self.sessao.mestre_fechar();
+                } else {
+                    self.editando_id = None;
+                    self.editando_celula = None;
+                    self.classificacao = false;
+                    self.sessao.mestre_abrir();
+                }
+                self.cache_quadros.borrow_mut().clear();
+            }
             FaixaMensagem::ExibirNormal => self.classificacao = false,
             FaixaMensagem::FormatoForma => {
                 self.formato_forma = self.sessao.estado().selecao.first()
@@ -5296,6 +5312,17 @@ impl FeatherSlideApp {
         // As anotações ficam só embaixo do slide, não embaixo do painel de miniaturas.
         let mut area_central = if self.classificacao {
             column![self.view_classificacao()]
+        } else if self.sessao.no_mestre() {
+            // A faixa do mestre: lembra onde se está e fecha.
+            let aviso = container(row![
+                text(tr("Editando o slide mestre: o que estiver aqui aparece atrás de todos os slides.")).size(12).color(COR_TEXTO()),
+                Space::new(Length::FILL, 0.0),
+                button(text(tr("Fechar o mestre")).size(12)).padding([3, 10]).style(estilo_botao_primario).on_press(Mensagem::Faixa(FaixaMensagem::SlideMestre)),
+            ].spacing(10).align(Align::Center))
+            .padding([6, 14])
+            .width(Length::FILL)
+            .style(|_| Style { background: Some(Background::Color(COR_AZUL_ACENTO().alpha(0.18))), ..Style::default() });
+            column![aviso, canvas_palco]
         } else {
             column![canvas_palco]
         };

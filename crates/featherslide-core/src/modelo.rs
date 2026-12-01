@@ -942,6 +942,10 @@ pub struct Apresentacao {
     /// Data, número do slide e rodapé, desenhados sozinhos embaixo de cada slide.
     #[serde(default)]
     pub rodape: Rodape,
+    /// O slide mestre: os elementos dele aparecem atrás dos de todo slide (menos os que ocultam o
+    /// mestre). `None` = sem mestre.
+    #[serde(default)]
+    pub mestre: Option<Slide>,
 }
 
 /// O "Cabeçalho e rodapé" da apresentação inteira: o que aparece embaixo de cada slide.

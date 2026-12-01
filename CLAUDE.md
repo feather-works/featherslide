@@ -77,6 +77,11 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   slides (3 = linhas para anotar ao lado) ou um slide e as anotações embaixo; cada slide é o `Sessao::quadro` dele levado à célula
   por `quadro::escalar` (escala o desenho pronto: as letras fixas de gráfico e tabela encolhem junto). Imprimir → "Layout da
   página" (Slides, Anotações, Folheto 2…9) vale para a impressora e para "Salvar como PDF" (`app.pdf_modo`).
+  Slide mestre (`core/src/mestre.rs`): `Apresentacao::mestre: Option<Slide>`, desenhado atrás dos elementos de cada slide em
+  `Sessao::quadro` (não com `ocultar_mestre`). `mestre_abrir/fechar` liga `Sessao::no_mestre`: `slide()`/`slide_mut()` viram o
+  mestre (todo o editor vale nele), `editar` recusa mudar a lista de slides e marca todos os slides como mudados; desfazer que
+  mexe no mestre também. `.fsdz`: última linha de slides.arrow com layout `__mestre__` (sem subir o formato). `.pptx`: as formas
+  do mestre vão em cada slide (shortcut). Exibir → Slide mestre + faixa "Fechar o mestre"; foto: `FEATHERSLIDE_CAPTURAR_TELA=mestre`.
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
   desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não

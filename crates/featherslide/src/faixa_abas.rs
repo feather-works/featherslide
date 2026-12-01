@@ -35,6 +35,8 @@ pub struct Contexto {
     pub ortografia_automatica: bool,
     pub gramatica_automatica: bool,
     pub classificacao: bool,
+    /// O editor está no slide mestre.
+    pub no_mestre: bool,
     pub zoom: f32,
     /// A ponta escolhida para arredondar (`None` = todas).
     pub canto: Option<usize>,
@@ -1433,6 +1435,7 @@ pub fn exibir<'a>(c: &Contexto) -> Element<'a, Msg> {
             grande(icone_classificacao(22.0, "#1a73e8"), tr("Classificação"), Some(Msg::Classificacao), c.classificacao),
             dica(grande(icone_apresentar(22.0, "#5f6368"), tr("Modo de leitura"), Some(Msg::ModoLeitura), false), tr("Apresenta na própria janela, sem tela cheia: bom para mostrar numa reunião por vídeo. Esc sai.")),
             dica(grande(icone_lista(22.0, "#5f6368"), tr("Tópicos"), Some(Msg::Topicos), false), tr("Estrutura de tópicos: a apresentação como texto, um título por linha e o corpo com Tab.")),
+            dica(grande(feather_ui::icones::icone("layout-sidebar", 22.0), tr("Slide mestre"), Some(Msg::SlideMestre), c.no_mestre), tr("O que estiver no slide mestre (logotipo, faixa, marca d'água) aparece atrás de todos os slides.")),
         ]
         .spacing(4)
         .into(),

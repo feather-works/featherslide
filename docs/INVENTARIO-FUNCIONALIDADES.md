@@ -214,7 +214,7 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 - [x] **FTS-0143** — Modo de leitura. **Feito**.
 - [x] **FTS-0144** — Apresentação em tela cheia. **Feito**.
 - [x] **FTS-0145** — Exibição do apresentador. **Feito**.
-- [/] **FTS-0146** — Slide Mestre. **Parcial**.
+- [x] **FTS-0146** — Slide Mestre. **Feito**.
 - [ ] **FTS-0147** — Folheto Mestre. **Pendente**.
 - [ ] **FTS-0148** — Anotações Mestras. **Pendente**.
 
@@ -1205,8 +1205,8 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 ### 17.1. Slide Mestre
 
-- [ ] **FTS-0915** — Criar mestre. **Pendente**.
-- [ ] **FTS-0916** — Excluir mestre. **Pendente**.
+- [x] **FTS-0915** — Criar mestre. **Feito**.
+- [x] **FTS-0916** — Excluir mestre. **Feito**.
 - [ ] **FTS-0917** — Duplicar mestre. **Pendente**.
 - [ ] **FTS-0918** — Renomear mestre. **Pendente**.
 - [ ] **FTS-0919** — Preservar mestre. **Pendente**.
