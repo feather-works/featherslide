@@ -60,7 +60,7 @@ pub fn forma_do_tipo(tipo: Tipo) -> Option<TipoForma> {
         Tipo::Estrela8 => TipoForma::Estrela8,
         Tipo::Estrela10 => TipoForma::Estrela10,
         Tipo::Estrela12 => TipoForma::Estrela12,
-        Tipo::Imagem | Tipo::Tabela | Tipo::Grafico | Tipo::Icone | Tipo::WordArt | Tipo::Caminho => return None,
+        Tipo::Imagem | Tipo::Tabela | Tipo::Grafico | Tipo::Icone | Tipo::WordArt | Tipo::Caminho | Tipo::Midia => return None,
     })
 }
 

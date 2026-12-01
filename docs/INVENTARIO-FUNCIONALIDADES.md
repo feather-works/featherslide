@@ -824,7 +824,7 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 ### 10.1. Inserção
 
-- [ ] **FTS-0621** — Inserir vídeo local. **Pendente**.
+- [/] **FTS-0621** — Inserir vídeo local. **Parcial**.
 - [ ] **FTS-0622** — Inserir vídeo online. **Pendente**.
 - [ ] **FTS-0623** — Inserir vídeo incorporado. **Pendente**.
 - [ ] **FTS-0624** — Inserir vídeo vinculado. **Pendente**.
@@ -871,7 +871,7 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 ### 11.1. Inserção
 
-- [ ] **FTS-0656** — Inserir arquivo de áudio. **Pendente**.
+- [/] **FTS-0656** — Inserir arquivo de áudio. **Parcial**.
 - [ ] **FTS-0657** — Gravar áudio. **Pendente**.
 - [ ] **FTS-0658** — Importar narração. **Pendente**.
 - [ ] **FTS-0659** — Inserir áudio vinculado. **Pendente**.
@@ -1613,8 +1613,8 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [/] **FTS-1248** — Carregar mestres. **Parcial**.
 - [/] **FTS-1249** — Carregar temas. **Parcial**.
 - [x] **FTS-1250** — Carregar imagens. **Feito**.
-- [ ] **FTS-1251** — Carregar vídeos. **Pendente**.
-- [ ] **FTS-1252** — Carregar áudios. **Pendente**.
+- [/] **FTS-1251** — Carregar vídeos. **Parcial**.
+- [/] **FTS-1252** — Carregar áudios. **Parcial**.
 - [ ] **FTS-1253** — Carregar gráficos. **Pendente**.
 - [x] **FTS-1254** — Carregar tabelas. **Feito**.
 - [ ] **FTS-1255** — Carregar animações. **Pendente**.
@@ -1789,8 +1789,8 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [x] **FTS-1400** — BMP. **Feito**.
 - [ ] **FTS-1401** — EMF. **Pendente**.
 - [ ] **FTS-1402** — WMF. **Pendente**.
-- [ ] **FTS-1403** — Áudio. **Pendente**.
-- [ ] **FTS-1404** — Vídeo. **Pendente**.
+- [/] **FTS-1403** — Áudio. **Parcial**.
+- [/] **FTS-1404** — Vídeo. **Parcial**.
 - [/] **FTS-1405** — Dados tabulares. **Parcial**.
 - [ ] **FTS-1406** — Modelos 3D compatíveis. **Pendente**.
 

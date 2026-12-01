@@ -539,6 +539,22 @@ fn slide_mestre_persiste_e_nao_vira_slide() {
 }
 
 #[test]
+fn video_e_audio_vao_para_assets_e_voltam() {
+    let mut s = Sessao::default();
+    let video = featherslide_io::base64::para_data_url("video/webm", &[1, 2, 3, 4, 5]);
+    s.midia_inserir(video.clone(), "clipe.webm").unwrap();
+    s.midia_inserir(featherslide_io::base64::para_data_url("audio/mpeg", &[9, 8, 7]), "trilha.mp3").unwrap();
+    let bytes = fsdz::gravar(s.apresentacao()).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes.clone())).unwrap();
+    let nomes: Vec<String> = z.file_names().map(String::from).collect();
+    assert!(nomes.iter().any(|n| n.ends_with(".webm")) && nomes.iter().any(|n| n.ends_with(".mp3")), "{nomes:?}");
+    assert!(z.by_name("data/elementos.arrow").is_ok());
+    let lida = fsdz::ler(&bytes).unwrap();
+    assert_eq!(lida, *s.apresentacao());
+    assert_eq!(&*lida.slides[0].elementos.iter().find(|e| e.tipo == Tipo::Midia).unwrap().imagem, video.as_str());
+}
+
+#[test]
 fn rodape_persiste() {
     let mut s = Sessao::default();
     s.rodape_definir(featherslide_core::modelo::Rodape { data: true, data_fixa: "a\tb".into(), numero: true, texto: "Empresa\nlinha".into(), sem_no_titulo: true, numero_inicial: 0 }).unwrap();

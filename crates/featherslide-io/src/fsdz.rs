@@ -36,7 +36,9 @@ use crate::base64;
 // Versão 10: dimensões personalizadas e aparência completa do fundo do slide.
 // Versão 11: galerias vetoriais, traços livres e metadados de conectores vinculados.
 // Versão 12: 12 novos tipos de animação de entrada, códigos 7..18, preservando 0..6.
-const VERSAO: u32 = 12;
+// Versão 13 (01/12/2026): Tipo::Midia (vídeo e áudio em `assets/`), transições 7..13, ênfases 19..24 e o
+// slide mestre (última linha de slides.arrow). Quem lê só até a 12 recusa em vez de trocar o vídeo por texto.
+const VERSAO: u32 = 13;
 const APLICATIVO: &str = "FeatherSlide";
 const PROPORCOES: [Proporcao; 2] = [Proporcao::Larga, Proporcao::Padrao];
 
@@ -550,7 +552,7 @@ fn extensao_da_imagem(tipo: &str) -> &'static str {
         "image/webp" => "webp",
         "image/svg+xml" => "svg",
         "image/bmp" => "bmp",
-        _ => "png",
+        outro => featherslide_core::midia::extensao(outro).unwrap_or("png"),
     }
 }
 
@@ -561,7 +563,7 @@ fn tipo_da_imagem(nome: &str) -> &'static str {
         "webp" => "image/webp",
         "svg" => "image/svg+xml",
         "bmp" => "image/bmp",
-        _ => "image/png",
+        outro => featherslide_core::midia::tipo_pela_extensao(&format!("a.{outro}")).unwrap_or("image/png"),
     }
 }
 

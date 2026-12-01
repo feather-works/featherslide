@@ -109,11 +109,13 @@ pub enum Tipo {
     Estrela8,
     Estrela10,
     Estrela12,
+    /// Vídeo ou áudio (o arquivo em `imagem`, como `data:`).
+    Midia,
 }
 
 impl Tipo {
     /// Todos, na ordem dos códigos gravados no arquivo.
-    pub const TODOS: [Tipo; 51] = [Tipo::Texto, Tipo::Retangulo, Tipo::RetanguloArredondado, Tipo::Elipse, Tipo::Triangulo, Tipo::Seta, Tipo::Linha, Tipo::Imagem, Tipo::Setor, Tipo::Tabela, Tipo::Grafico, Tipo::Icone, Tipo::Losango, Tipo::Pentagono, Tipo::Hexagono, Tipo::Octogono, Tipo::Trapezio, Tipo::Paralelogramo, Tipo::Estrela, Tipo::Cruz, Tipo::SetaEsquerda, Tipo::SetaDupla, Tipo::SetaCima, Tipo::SetaBaixo, Tipo::Chevron, Tipo::Documento, Tipo::WordArt, Tipo::Caminho, Tipo::TrianguloRetangulo, Tipo::Heptagono, Tipo::Decagono, Tipo::Dodecagono, Tipo::Circulo, Tipo::Anel, Tipo::Arco, Tipo::Corda, Tipo::Cubo, Tipo::Cilindro, Tipo::Moldura, Tipo::CantoEmL, Tipo::Placa, Tipo::Sol, Tipo::Lua, Tipo::Coracao, Tipo::Raio, Tipo::Nuvem, Tipo::Estrela4, Tipo::Estrela6, Tipo::Estrela8, Tipo::Estrela10, Tipo::Estrela12];
+    pub const TODOS: [Tipo; 52] = [Tipo::Texto, Tipo::Retangulo, Tipo::RetanguloArredondado, Tipo::Elipse, Tipo::Triangulo, Tipo::Seta, Tipo::Linha, Tipo::Imagem, Tipo::Setor, Tipo::Tabela, Tipo::Grafico, Tipo::Icone, Tipo::Losango, Tipo::Pentagono, Tipo::Hexagono, Tipo::Octogono, Tipo::Trapezio, Tipo::Paralelogramo, Tipo::Estrela, Tipo::Cruz, Tipo::SetaEsquerda, Tipo::SetaDupla, Tipo::SetaCima, Tipo::SetaBaixo, Tipo::Chevron, Tipo::Documento, Tipo::WordArt, Tipo::Caminho, Tipo::TrianguloRetangulo, Tipo::Heptagono, Tipo::Decagono, Tipo::Dodecagono, Tipo::Circulo, Tipo::Anel, Tipo::Arco, Tipo::Corda, Tipo::Cubo, Tipo::Cilindro, Tipo::Moldura, Tipo::CantoEmL, Tipo::Placa, Tipo::Sol, Tipo::Lua, Tipo::Coracao, Tipo::Raio, Tipo::Nuvem, Tipo::Estrela4, Tipo::Estrela6, Tipo::Estrela8, Tipo::Estrela10, Tipo::Estrela12, Tipo::Midia];
 
     /// O tipo pelo nome que a interface manda (`retangulo`, `elipse`…).
     pub fn pelo_nome(nome: &str) -> Option<Tipo> {
@@ -174,13 +176,14 @@ impl Tipo {
             Tipo::Estrela8 => "estrela8",
             Tipo::Estrela10 => "estrela10",
             Tipo::Estrela12 => "estrela12",
+            Tipo::Midia => "midia",
 
         }
     }
 
     /// A forma leva texto dentro? (linha e imagem não)
     pub fn aceita_texto(self) -> bool {
-        !matches!(self, Tipo::Linha | Tipo::Imagem | Tipo::Tabela | Tipo::Grafico | Tipo::Icone | Tipo::Caminho | Tipo::Arco)
+        !matches!(self, Tipo::Linha | Tipo::Imagem | Tipo::Tabela | Tipo::Grafico | Tipo::Icone | Tipo::Caminho | Tipo::Arco | Tipo::Midia)
     }
 }
 

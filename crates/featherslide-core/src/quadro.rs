@@ -323,7 +323,8 @@ fn desenhar(e: &Elemento, dicas: &Dicas, editor: bool) -> ElementoDesenhado {
         gradiente: e.gradiente.clone(),
         contorno: if matches!(e.tipo, Tipo::Icone | Tipo::Caminho) || (crate::novas_formas::suporta(e.tipo) && e.gradiente.is_none() && e.opacidade==1.0 && e.sombra.cor.is_empty()) { String::new() } else { e.contorno.clone() },
         espessura: e.espessura,
-        imagem: e.imagem.clone(),
+        // Os bytes do vídeo não vão ao desenho (nenhum desenhista tenta abri-los como foto).
+        imagem: if e.tipo == Tipo::Midia { Default::default() } else { e.imagem.clone() },
         visual_imagem: e.visual_imagem.clone(),
         texto_alternativo: e.texto_alternativo.clone(),
         ajustes: e.ajustes.clone(),
@@ -356,6 +357,7 @@ fn desenhar(e: &Elemento, dicas: &Dicas, editor: bool) -> ElementoDesenhado {
             Tipo::Grafico => dados::primitivas_grafico(e),
             Tipo::Icone => crate::icones::primitivas(e),
             Tipo::Caminho => crate::booleanas::primitivas(e),
+            Tipo::Midia => crate::midia::primitivas(e),
             tipo if crate::novas_formas::suporta(tipo) => crate::novas_formas::primitivas(e),
             _ => Vec::new(),
         },

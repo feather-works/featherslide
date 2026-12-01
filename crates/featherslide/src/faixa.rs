@@ -178,6 +178,8 @@ pub enum FaixaMensagem {
     InserirConector(&'static str),
     DesenhoLivre,
     InserirImagem,
+    /// Vídeo (`false`) ou áudio (`true`) do computador.
+    InserirMidia(bool),
     InserirSvg,
     ConverterSvg,
     ExportarSvg,

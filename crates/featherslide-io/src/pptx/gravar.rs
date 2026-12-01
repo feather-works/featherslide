@@ -108,7 +108,8 @@ fn geometria(t: Tipo) -> Option<&'static str> {
         Tipo::Coracao => "heart",
         Tipo::Raio => "lightningBolt",
         Tipo::Nuvem => "cloud",
-        Tipo::Imagem | Tipo::Tabela | Tipo::Grafico | Tipo::Icone | Tipo::WordArt | Tipo::Caminho => return None,
+        // shortcut: vídeo e áudio ficam de fora do .pptx (contados em `de_fora`); gravar como p:pic com p:videoFile quando houver pedido.
+        Tipo::Imagem | Tipo::Tabela | Tipo::Grafico | Tipo::Icone | Tipo::WordArt | Tipo::Caminho | Tipo::Midia => return None,
     })
 }
 

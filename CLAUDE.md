@@ -82,6 +82,11 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   mestre (todo o editor vale nele), `editar` recusa mudar a lista de slides e marca todos os slides como mudados; desfazer que
   mexe no mestre também. `.fsdz`: última linha de slides.arrow com layout `__mestre__` (sem subir o formato). `.pptx`: as formas
   do mestre vão em cada slide (shortcut). Exibir → Slide mestre + faixa "Fechar o mestre"; foto: `FEATHERSLIDE_CAPTURAR_TELA=mestre`.
+  Vídeo e áudio (`core/src/midia.rs`, `Tipo::Midia` no fim de `Tipo::TODOS`): o arquivo inteiro como `data:` em
+  `Elemento::imagem` (Arc: o desfazer não copia), até 300 MB; no slide, um cartão com ▶ ou ♪ e o nome (`texto_alternativo`);
+  o `ElementoDesenhado` vai sem os bytes. Na apresentação, clicar toca no reprodutor do sistema (`tocar_midia`: grava em
+  `/tmp/featherslide-midia-<hash>.<ext>` e `abrir_endereco`) — sem reprodutor embutido. `.fsdz` em `assets/` com a extensão
+  (`midia::extensao`); `.fsdz` formato 13 (mídia, transições/ênfases novas, mestre). `.pptx`: fica de fora (`de_fora`).
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
   desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não

@@ -387,6 +387,8 @@ pub enum Mensagem {
     /// A imagem escolhida: o `data:` URL e o tamanho natural em pixels.
     /// `None` = diálogo cancelado; `Some(Err)` = a imagem não abriu.
     ImagemLida(Option<Result<(String, f32, f32), String>>),
+    /// O vídeo ou áudio lido: o `data:` e o nome do arquivo.
+    MidiaLida(Option<Result<(String, String), String>>),
     SvgLido(Option<Result<featherslide_io::svg::Desenho, String>>),
     SvgExportado(Result<String, String>),
     ImagemArquivoSubstituida(u64, Option<Result<String, String>>),
@@ -818,6 +820,12 @@ impl FeatherSlideApp {
                     outra => if let Some(e) = &mut self.configuracao_slide { e.tratar(outra); },
                 }
             }
+            Mensagem::MidiaLida(Some(Ok((url, nome)))) => match self.sessao.midia_inserir(url, &nome) {
+                Ok(_) => self.status = crate::localidade::trf("Inserido: {}", &[&nome]),
+                Err(e) => self.status = e,
+            },
+            Mensagem::MidiaLida(Some(Err(e))) => self.status = e,
+            Mensagem::MidiaLida(None) => {}
             Mensagem::FundoImagemLida(url) => match url {
                 Some(Ok(url)) => if let Some(e) = &mut self.configuracao_slide { e.fundo.imagem = url.into(); e.fundo.tipo = "imagem".into(); },
                 Some(Err(erro)) => self.status = erro,
@@ -1646,6 +1654,13 @@ impl FeatherSlideApp {
                 if let Some(t) = self.repro.tinta.get_mut(&self.sessao.atual()).and_then(|t| t.last_mut()) { t.push(p); }
             }
             Mensagem::ApresentacaoAcao(Acao::Link(id)) => {
+                // Vídeo e áudio tocam no reprodutor do sistema (o mesmo clique que abre um link).
+                if let Some(e) = self.sessao.slide().elementos.iter().find(|e| e.id == id && e.tipo == Tipo::Midia) {
+                    if let Err(erro) = tocar_midia(e) {
+                        self.status = crate::localidade::trf("Não consegui tocar: {}", &[&erro]);
+                    }
+                    return Task::none();
+                }
                 // Só por clique explícito do usuário; o app não abre nada sozinho.
                 if let Some(url) = self.sessao.link_do_elemento(self.sessao.atual(), id) {
                     if let Err(e) = abrir_endereco(&url) {
@@ -4575,6 +4590,16 @@ impl FeatherSlideApp {
                 self.zoom = 1.0;
                 self.pan = (0.0, 0.0);
             }
+            FaixaMensagem::InserirMidia(audio) => {
+                return Task::perform(
+                    async move {
+                        let (nome, ext): (&str, &[&str]) = if audio { (tr("Áudio"), &["mp3", "wav", "ogg", "oga", "m4a", "flac", "opus"]) } else { (tr("Vídeos"), &["mp4", "m4v", "webm", "mkv", "mov", "avi", "ogv"]) };
+                        let caminho = rfd::AsyncFileDialog::new().add_filter(nome, ext).pick_file().await.map(|f| f.path().to_path_buf())?;
+                        tokio::task::spawn_blocking(move || ler_midia(&caminho)).await.ok()
+                    },
+                    Mensagem::MidiaLida,
+                );
+            }
             FaixaMensagem::InserirImagem => {
                 return Task::perform(
                     async {
@@ -5612,7 +5637,7 @@ impl FeatherSlideApp {
             .slide()
             .elementos
             .iter()
-            .filter(|e| !e.link.is_empty() && !e.oculto)
+            .filter(|e| (!e.link.is_empty() || e.tipo == Tipo::Midia) && !e.oculto)
             .map(|e| ([e.x, e.y, e.largura, e.altura], e.id))
             .collect();
         let slide: Element<'_, Mensagem> = Element::from(
@@ -6603,6 +6628,32 @@ fn nome_do_usuario() -> String {
     std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_default()
 }
 
+/// Lê o vídeo ou áudio do disco (até `midia::TAMANHO_MAXIMO`) como `data:` e o nome do arquivo.
+fn ler_midia(caminho: &std::path::Path) -> Result<(String, String), String> {
+    let nome = caminho.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let tipo = featherslide_core::midia::tipo_pela_extensao(&nome).ok_or_else(|| crate::localidade::trf("Formato não suportado: {}", &[&nome]))?;
+    let meta = std::fs::metadata(caminho).map_err(|e| e.to_string())?;
+    if !meta.is_file() || meta.len() as usize > featherslide_core::midia::TAMANHO_MAXIMO {
+        return Err(crate::localidade::trf("O arquivo passa de {} MB.", &[&(featherslide_core::midia::TAMANHO_MAXIMO / 1024 / 1024)]));
+    }
+    let bytes = std::fs::read(caminho).map_err(|e| e.to_string())?;
+    Ok((base64::para_data_url(tipo, &bytes), nome))
+}
+
+/// Grava o vídeo ou áudio numa pasta temporária (uma vez por conteúdo) e abre no reprodutor do sistema.
+fn tocar_midia(e: &featherslide_core::modelo::Elemento) -> Result<(), String> {
+    let (tipo, bytes) = base64::de_data_url(&e.imagem).ok_or("o arquivo embutido está estragado")?;
+    let ext = featherslide_core::midia::extensao(&tipo).ok_or("formato desconhecido")?;
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    let arquivo = std::env::temp_dir().join(format!("featherslide-midia-{:016x}.{ext}", h.finish()));
+    if !arquivo.exists() {
+        std::fs::write(&arquivo, &bytes).map_err(|e| e.to_string())?;
+    }
+    abrir_endereco(&arquivo.to_string_lossy()).map(|_| ()).map_err(|e| e.to_string())
+}
+
 /// Abre o endereço no navegador ou no cliente de e-mail do sistema.
 fn abrir_endereco(url: &str) -> std::io::Result<std::process::Child> {
     #[cfg(target_os = "windows")]
@@ -7078,3 +7129,18 @@ fn em_ingles_e_espanhol_as_telas_principais_nao_pedem_texto_sem_traducao() {
     }
 }
 
+
+#[cfg(test)]
+#[test]
+fn ler_midia_aceita_video_e_audio_e_recusa_o_resto() {
+    let pasta = std::env::temp_dir().join(format!("fs-midia-{}", std::process::id()));
+    std::fs::create_dir_all(&pasta).unwrap();
+    let video = pasta.join("aula.MP4");
+    std::fs::write(&video, [0u8, 1, 2]).unwrap();
+    let (url, nome) = ler_midia(&video).unwrap();
+    assert!(url.starts_with("data:video/mp4;base64,") && nome == "aula.MP4");
+    let texto = pasta.join("notas.txt");
+    std::fs::write(&texto, b"oi").unwrap();
+    assert!(ler_midia(&texto).is_err());
+    let _ = std::fs::remove_dir_all(pasta);
+}

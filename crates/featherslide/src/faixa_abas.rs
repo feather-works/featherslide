@@ -312,10 +312,12 @@ pub fn inserir<'a>(c: &Contexto) -> Element<'a, Msg> {
         linha = linha.push(column![
             pequeno(icone_sorriso(13.0, "#5f6368"), tr("Ícones"), Some(Msg::AbrirFiguras(crate::galeria_figuras::Figuras::Icones)), false),
             pequeno(icone_formas(13.0, "#5f6368"), tr("SVG…"), Some(Msg::InserirSvg), false),
+            dica(pequeno(icone_video(13.0, "#5f6368"), tr("Vídeo"), Some(Msg::InserirMidia(false)), false), tr("Um vídeo do computador dentro da apresentação; na apresentação, clique nele para tocar.")),
+        ].spacing(2));
+        linha = linha.push(column![
             pequeno(icone_duplicar(13.0, "#5f6368"), tr("Converter SVG"), (c.tipo_sel == "caminho").then_some(Msg::ConverterSvg), false),
             pequeno(icone_salvar(13.0, "#5f6368"), tr("Exportar SVG…"), (c.tipo_sel == "caminho" || c.tipo_sel == "icone").then_some(Msg::ExportarSvg), false),
-            em_breve_pequeno(icone_video(13.0, "#5f6368"), tr("Vídeo"), tr("vídeos do computador dentro do slide")),
-            em_breve_pequeno(icone_audio(13.0, "#5f6368"), tr("Áudio"), tr("som e narração no slide")),
+            dica(pequeno(icone_audio(13.0, "#5f6368"), tr("Áudio"), Some(Msg::InserirMidia(true)), false), tr("Um som ou narração dentro da apresentação; na apresentação, clique nele para tocar.")),
         ].spacing(2));
         grupo(
             linha.spacing(6).align(Align::Center).into(),

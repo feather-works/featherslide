@@ -37,6 +37,7 @@ pub mod quadro;
 pub mod rodape;
 pub mod folhetos;
 pub mod mestre;
+pub mod midia;
 pub mod svgpath;
 pub mod vetores;
 pub mod sessao;
