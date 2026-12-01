@@ -78,6 +78,8 @@ pub struct FeatherSlideApp {
     pub tamanho_editando: bool,
     /// A célula de tabela em edição: (elemento, linha, coluna).
     pub editando_celula: Option<(u64, usize, usize)>,
+    /// A outra ponta do bloco de células marcado (Shift+clique ou Shift+setas), para mesclar.
+    pub celula_ate: Option<(usize, usize)>,
     /// O gráfico cujos dados a janela "Dados do gráfico" mostra.
     pub dados_id: Option<u64>,
     /// As apresentações recentes da página inicial (carregadas em segundo plano).
@@ -462,6 +464,7 @@ impl Default for FeatherSlideApp {
             tamanho_txt: String::new(),
             tamanho_editando: false,
             editando_celula: None,
+            celula_ate: None,
             dados_id: None,
             recentes: Vec::new(),
             menu: None,
@@ -1342,6 +1345,13 @@ impl FeatherSlideApp {
                     }
                     PalcoMensagem::CancelarDesenho => {self.desenho_livre=false;}
                     PalcoMensagem::Clicou { x, y, somar, duplo } => {
+                        // Shift+clique noutra célula da tabela em edição marca o bloco até ela.
+                        if let (Some((id, _, _)), true) = (self.editando_celula, somar) {
+                            if let Some(ate) = self.sessao.tabela_celula_no_ponto(id, x, y) {
+                                self.celula_ate = Some(ate);
+                                return Task::none();
+                            }
+                        }
                         if self.pincel.is_some() {
                             if let Some(id) = self.sessao.elemento_no_ponto(x, y) {
                                 let p = self.pincel.take().unwrap();
@@ -1422,6 +1432,7 @@ impl FeatherSlideApp {
                                         if let Some((r, c)) = self.sessao.tabela_celula_no_ponto(id, x, y) {
                                             self.editando_id = None;
                                             self.editando_celula = Some((id, r, c));
+                                            self.celula_ate = None;
                                             self.texto_edicao = self.sessao.tabela_celula_texto(id, r, c).unwrap_or_default();
                                             self.cursor_edicao = self.texto_edicao.len();
                                         }
@@ -1973,6 +1984,17 @@ impl FeatherSlideApp {
                     let mut movimento: Option<Navegacao> = None;
                     match key {
                         Key::Named(Named::Escape) => self.editando_celula = None,
+                        Key::Named(Named::ArrowRight | Named::ArrowLeft | Named::ArrowUp | Named::ArrowDown) if modifiers.shift_key() => {
+                            let (n, m) = self.sessao.tabela_tamanho(id).unwrap_or((1, 1));
+                            let (ar, ac) = self.celula_ate.unwrap_or((r, c));
+                            self.celula_ate = Some(match key {
+                                Key::Named(Named::ArrowRight) => (ar, (ac + 1).min(m - 1)),
+                                Key::Named(Named::ArrowLeft) => (ar, ac.saturating_sub(1)),
+                                Key::Named(Named::ArrowUp) => (ar.saturating_sub(1), ac),
+                                _ => ((ar + 1).min(n - 1), ac),
+                            });
+                            return Task::none();
+                        }
                         Key::Named(Named::Backspace) => {
                             if cursor::apagar_antes(&mut self.texto_edicao, &mut self.cursor_edicao) {
                                 if let Err(erro) = featherslide_tabelas::slide_editar_celula(&mut self.sessao, id, r, c, &self.texto_edicao) { self.status = erro; }
@@ -2015,10 +2037,16 @@ impl FeatherSlideApp {
                         }
                     }
                     if let Some(movimento) = movimento {
-                        match featherslide_tabelas::slide_navegar_celula(
-                            &self.sessao, id, r, c, movimento,
-                        ) {
-                            Ok(posicao) => destino = Some(posicao),
+                        self.celula_ate = None;
+                        // Numa célula mesclada, sai pela borda dela; e a célula de chegada é a dona.
+                        let (_, _, rs, cs) = self.sessao.tabela_mesclagem(id, r, c).unwrap_or((r, c, 1, 1));
+                        let (sr, sc) = match movimento {
+                            Navegacao::Baixo => (r + rs - 1, c),
+                            Navegacao::Direita | Navegacao::Tab => (r, c + cs - 1),
+                            _ => (r, c),
+                        };
+                        match featherslide_tabelas::slide_navegar_celula(&self.sessao, id, sr, sc, movimento) {
+                            Ok((nr, nc)) => destino = self.sessao.tabela_mesclagem(id, nr, nc).map(|(dr, dc, _, _)| (dr, dc)),
                             Err(erro) => self.status = erro,
                         }
                     }
@@ -4103,8 +4131,28 @@ impl FeatherSlideApp {
             }
             FaixaMensagem::TabelaEstrutura(acao) => {
                 if let Some(&id) = self.sessao.estado().selecao.first() {
-                    let feito = if acao == "distribuir" { self.sessao.tabela_distribuir(id) } else { featherslide_tabelas::slide_editar_estrutura(&mut self.sessao, id, acao) };
-                    if let Err(erro) = feito { self.status = erro; }
+                    let celula = self.editando_celula.filter(|(t, _, _)| *t == id).map(|(_, r, c)| (r, c));
+                    let feito = match (acao, celula) {
+                        ("distribuir", _) => self.sessao.tabela_distribuir(id),
+                        ("mesclar", Some(a)) => self.sessao.tabela_mesclar(id, a, self.celula_ate.unwrap_or(a)),
+                        ("dividir", Some((r, c))) => self.sessao.tabela_dividir(id, r, c),
+                        ("mesclar" | "dividir", None) => Err(tr("Dê dois cliques numa célula da tabela primeiro.").into()),
+                        _ => featherslide_tabelas::slide_editar_estrutura(&mut self.sessao, id, acao),
+                    };
+                    match feito {
+                        Err(erro) => self.status = erro,
+                        Ok(_) if acao == "mesclar" || acao == "dividir" => {
+                            // A célula em edição passa a ser a dona do bloco (ou continua a mesma).
+                            if let Some((r, c)) = celula {
+                                let (r, c, _, _) = self.sessao.tabela_mesclagem(id, r, c).unwrap_or((r, c, 1, 1));
+                                self.editando_celula = Some((id, r, c));
+                                self.texto_edicao = self.sessao.tabela_celula_texto(id, r, c).unwrap_or_default();
+                                self.cursor_edicao = self.texto_edicao.len();
+                            }
+                            self.celula_ate = None;
+                        }
+                        Ok(_) => {}
+                    }
                 }
             }
             FaixaMensagem::EditarDadosGrafico => {
@@ -5169,7 +5217,12 @@ impl FeatherSlideApp {
             guias: self.guias,
             regua: self.regua,
             ondulados: self.ondulados_atuais().iter().map(|o| [o.x, o.y, o.largura, o.tamanho, if o.tipo == featherslide_ortografia::TipoOndulado::Gramatica { 1.0 } else { 0.0 }]).collect(),
-            celula: self.editando_celula.and_then(|(id, r, c)| self.sessao.tabela_celula_retangulo(id, r, c)),
+            celula: self.editando_celula.and_then(|(id, r, c)| {
+                let a = self.sessao.tabela_celula_retangulo(id, r, c)?;
+                let Some(b) = self.celula_ate.and_then(|(r2, c2)| self.sessao.tabela_celula_retangulo(id, r2, c2)) else { return Some(a) };
+                let (x, y) = (a[0].min(b[0]), a[1].min(b[1]));
+                Some([x, y, (a[0] + a[2]).max(b[0] + b[2]) - x, (a[1] + a[3]).max(b[1] + b[3]) - y])
+            }),
             caixas: self.sessao.slide().elementos.iter().filter(|e| e.papel != featherslide_core::modelo::Papel::Fundo && !e.oculto).map(|e| [e.x.min(e.x + e.largura), e.y.min(e.y + e.altura), e.largura.abs(), e.altura.abs()]).collect(),
             zoom: self.zoom,
             arrastando_slide: self.arrastando_slide,

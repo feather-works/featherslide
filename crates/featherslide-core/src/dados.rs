@@ -125,10 +125,17 @@ pub fn grafico_exemplo(tipo: &str) -> Grafico {
         "rosca" => "Gráfico de rosca",
         "area" => "Gráfico de área",
         "linhas" => "Gráfico de linhas",
+        "dispersao" => "Gráfico de dispersão",
+        "radar" => "Gráfico de radar",
+        t if t.ends_with("_100") => "Gráfico 100% empilhado",
+        t if t.contains("empilhad") => "Gráfico empilhado",
         _ => "Gráfico de colunas",
     };
     let grade = if tipo == "pizza" || tipo == "rosca" {
         vec![s(&["", "Vendas"]), s(&["Produto A", "45"]), s(&["Produto B", "30"]), s(&["Produto C", "25"])]
+    } else if tipo == "dispersao" {
+        // Na dispersão a 1ª coluna é o valor de x.
+        vec![s(&["x", "Série 1", "Série 2"]), s(&["1", "12", "20"]), s(&["2.5", "30", "26"]), s(&["4", "22", "41"]), s(&["6", "48", "35"]), s(&["8", "40", "58"])]
     } else {
         vec![s(&["", "Série 1", "Série 2"]), s(&["Categoria 1", "40", "28"]), s(&["Categoria 2", "55", "42"]), s(&["Categoria 3", "35", "60"]), s(&["Categoria 4", "70", "50"])]
     };
@@ -251,15 +258,99 @@ pub fn seguir_medidas(e: &mut Elemento, antes: (usize, usize), depois: (usize, u
     gravar_fracoes(e, refazer(col, depois.1), refazer(lin, depois.0));
 }
 
-/// O retângulo (x, y, largura, altura) da célula (`linha`, `coluna`).
+// ------------------------------------------------------------------ células mescladas
+
+/// Célula coberta por uma mesclagem, com a dona à esquerda (o `hMerge` do .pptx) ou acima
+/// (`vMerge`). Como no .pptx, a marca fica na própria célula: o texto compacto e o `.fsdz` não mudam.
+pub const COBERTA_ESQ: &str = "\u{1}";
+pub const COBERTA_CIMA: &str = "\u{2}";
+
+pub fn coberta(texto: &str) -> bool {
+    texto == COBERTA_ESQ || texto == COBERTA_CIMA
+}
+
+/// A célula dona da mesclagem que cobre (`r`, `c`); ela mesma, se não está coberta.
+pub fn dona(g: &Grade, mut r: usize, mut c: usize) -> (usize, usize) {
+    loop {
+        match g[r][c].as_str() {
+            COBERTA_ESQ if c > 0 => c -= 1,
+            COBERTA_CIMA if r > 0 => r -= 1,
+            _ => return (r, c),
+        }
+    }
+}
+
+/// Quantas linhas e colunas a célula dona (`r`, `c`) ocupa.
+pub fn extensao(g: &Grade, r: usize, c: usize) -> (usize, usize) {
+    let colunas = 1 + (c + 1..g[r].len()).take_while(|&k| coberta(&g[r][k]) && dona(g, r, k) == (r, c)).count();
+    let linhas = 1 + (r + 1..g.len()).take_while(|&k| coberta(&g[k][c]) && dona(g, k, c) == (r, c)).count();
+    (linhas, colunas)
+}
+
+/// Junta numa célula o retângulo entre `a` e `b` (linha, coluna), crescendo até não cortar outra
+/// mesclagem. Os textos das células juntadas ficam na dona, um por linha. `false` se não juntou nada.
+pub fn mesclar(g: &mut Grade, a: (usize, usize), b: (usize, usize)) -> bool {
+    let (n, m) = (g.len(), g.first().map_or(0, Vec::len));
+    let (mut r0, mut c0, mut r1, mut c1) = (a.0.min(b.0), a.1.min(b.1), a.0.max(b.0), a.1.max(b.1));
+    if r1 >= n || c1 >= m {
+        return false;
+    }
+    loop {
+        let (mut nr0, mut nc0, mut nr1, mut nc1) = (r0, c0, r1, c1);
+        for r in r0..=r1 {
+            for c in c0..=c1 {
+                let (dr, dc) = dona(g, r, c);
+                let (rs, cs) = extensao(g, dr, dc);
+                (nr0, nc0, nr1, nc1) = (nr0.min(dr), nc0.min(dc), nr1.max(dr + rs - 1), nc1.max(dc + cs - 1));
+            }
+        }
+        if (nr0, nc0, nr1, nc1) == (r0, c0, r1, c1) {
+            break;
+        }
+        (r0, c0, r1, c1) = (nr0, nc0, nr1, nc1);
+    }
+    if (r0, c0) == (r1, c1) || extensao(g, r0, c0) == (r1 - r0 + 1, c1 - c0 + 1) {
+        return false;
+    }
+    let mut textos = Vec::new();
+    for r in r0..=r1 {
+        for c in c0..=c1 {
+            let t = std::mem::take(&mut g[r][c]);
+            if !t.is_empty() && !coberta(&t) {
+                textos.push(t);
+            }
+            g[r][c] = if r == r0 { COBERTA_ESQ } else if c == c0 { COBERTA_CIMA } else { COBERTA_ESQ }.to_string();
+        }
+    }
+    g[r0][c0] = textos.join("\n");
+    true
+}
+
+/// Desfaz a mesclagem que cobre (`r`, `c`): as células cobertas voltam vazias. `false` se não havia.
+pub fn dividir(g: &mut Grade, r: usize, c: usize) -> bool {
+    let (dr, dc) = dona(g, r, c);
+    let (rs, cs) = extensao(g, dr, dc);
+    for linha in g.iter_mut().skip(dr).take(rs) {
+        for celula in linha.iter_mut().skip(dc).take(cs) {
+            if coberta(celula) {
+                celula.clear();
+            }
+        }
+    }
+    rs * cs > 1
+}
+
+/// O retângulo (x, y, largura, altura) da célula (`linha`, `coluna`); numa mesclagem, o da mesclagem toda.
 pub fn celula_retangulo(e: &Elemento, linha: usize, coluna: usize) -> Option<[f32; 4]> {
     let g = ler_tabela(e);
     let (n, m) = (g.len(), g[0].len());
     if linha >= n || coluna >= m {
         return None;
     }
+    let (linha, coluna) = dona(&g, linha, coluna);
+    let (rs, cs) = extensao(&g, linha, coluna);
     let (bx, by) = grade_bordas(e);
-    Some([bx[coluna], by[linha], bx[coluna + 1] - bx[coluna], by[linha + 1] - by[linha]])
+    Some([bx[coluna], by[linha], bx[coluna + cs] - bx[coluna], by[linha + rs] - by[linha]])
 }
 
 /// A célula sob o ponto (x, y) do slide.
@@ -273,7 +364,7 @@ pub fn celula_no_ponto(e: &Elemento, px: f32, py: f32) -> Option<(usize, usize)>
     let (bx, by) = grade_bordas(e);
     let c = bx[1..].iter().position(|&b| px <= b).unwrap_or(m - 1);
     let r = by[1..].iter().position(|&b| py <= b).unwrap_or(n - 1);
-    Some((r, c))
+    Some(dona(&g, r, c))
 }
 
 /// As opções de estilo de uma tabela, guardadas em `Elemento::ajustes` (como os ajustes das formas):
@@ -313,7 +404,12 @@ pub fn primitivas_tabela(e: &Elemento) -> Vec<Primitiva> {
     let mut p = Vec::new();
     for (r, linha) in g.iter().enumerate() {
         for (c, celula) in linha.iter().enumerate() {
-            let (cx, cy, cw, rh) = (bordas[c], bordas_y[r], bordas[c + 1] - bordas[c], bordas_y[r + 1] - bordas_y[r]);
+            if dona(&g, r, c) != (r, c) {
+                continue;
+            }
+            let celula = if coberta(celula) { "" } else { celula.as_str() };
+            let (rs, cs) = extensao(&g, r, c);
+            let (cx, cy, cw, rh) = (bordas[c], bordas_y[r], bordas[c + cs] - bordas[c], bordas_y[r + rs] - bordas_y[r]);
             let destaque = r == 0 || (totais && r + 1 == n && n > 1);
             let faixa = if e.preenchimento.is_empty() { "#f8f9fa".to_string() } else { mistura_branco(cabecalho, 0.85) };
             let fundo = if destaque { cabecalho } else if faixas && r % 2 == 0 { faixa.as_str() } else { "#ffffff" };
@@ -394,6 +490,21 @@ fn caber(t: &str, tamanho: f32, max: f32) -> String {
     format!("{s}…")
 }
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Empilhar {
+    Nao,
+    Sim,
+    Cem,
+}
+
+/// O desenho de base (`colunas`, `barras`, `area`…) e o empilhamento do tipo:
+/// `colunas_empilhadas`, `barras_100`, `area_empilhada`…
+pub fn modo_do_tipo(tipo: &str) -> (&str, Empilhar) {
+    let base = tipo.split('_').next().unwrap_or(tipo);
+    let modo = if tipo.ends_with("_100") { Empilhar::Cem } else if tipo.contains("_empilhad") { Empilhar::Sim } else { Empilhar::Nao };
+    (base, modo)
+}
+
 pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
     let g = ler_grafico(e);
     let (x, y, w, h) = caixa(e);
@@ -408,13 +519,31 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
         p.push(texto(x + w / 2.0, y + h / 2.0, 13.0, CINZA, false, "c", "Sem dados"));
         return p;
     }
+    // Empilhado: cada série começa onde a anterior terminou; 100%: a pilha da categoria vira 100.
+    let (base, modo) = modo_do_tipo(&g.tipo);
+    let soma = |c: usize, ate: usize| -> f32 { (0..ate).map(|k| valor(c, k)).sum() };
+    let faixa = |c: usize, s: usize| -> (f32, f32) {
+        match modo {
+            Empilhar::Nao => (0.0, valor(c, s)),
+            Empilhar::Sim => (soma(c, s), soma(c, s + 1)),
+            Empilhar::Cem => {
+                let total = soma(c, series.len());
+                if total <= 0.0 { (0.0, 0.0) } else { (100.0 * soma(c, s) / total, 100.0 * soma(c, s + 1) / total) }
+            }
+        }
+    };
+    let maximo = match modo {
+        Empilhar::Cem => 100.0,
+        _ => (0..cats.len()).flat_map(|c| (0..series.len()).map(move |s| (c, s))).map(|(c, s)| faixa(c, s).1).fold(0.0, f32::max),
+    };
+    let rotulo_eixo = |v: f32| if modo == Empilhar::Cem { format!("{}%", formatar(v)) } else { formatar(v) };
 
     let topo_titulo = if g.titulo.is_empty() { 0.0 } else { 34.0 };
     if !g.titulo.is_empty() {
         p.push(texto(x + w / 2.0, y + 20.0, 15.0, "#202124", true, "c", &caber(&g.titulo, 15.0, w - 20.0)));
     }
     let pizza = g.tipo == "pizza" || g.tipo == "rosca";
-    let com_legenda = !pizza && series.len() > 1;
+    let com_legenda = !pizza && (series.len() > 1 || g.tipo == "dispersao");
     let rodape = if com_legenda { 24.0 } else { 0.0 };
 
     let desenhar_legenda = |p: &mut Vec<Primitiva>, nomes: &[&str], x0: f32, y0: f32, vertical: bool, largura: f32| {
@@ -433,7 +562,72 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
         }
     };
 
-    match g.tipo.as_str() {
+    match base {
+        "dispersao" => {
+            let (px, py) = (x + 44.0, y + topo_titulo + 12.0);
+            let (pw, ph) = (w - 44.0 - 16.0, h - topo_titulo - 12.0 - 30.0 - rodape);
+            let xs: Vec<f32> = (0..cats.len()).map(|c| numero(cats[c])).collect();
+            let (passo_x, topo_x) = escala_bonita(xs.iter().copied().fold(0.0, f32::max));
+            let (passo, topo) = escala_bonita(maximo);
+            let mut v = 0.0;
+            while v <= topo + passo * 0.01 {
+                let gy = py + ph - ph * v / topo;
+                p.push(Primitiva::Linha { x1: px, y1: gy, x2: px + pw, y2: gy, cor: GRADE.into(), espessura: 1.0 });
+                p.push(texto(px - 6.0, gy, 10.0, CINZA, false, "d", &formatar(v)));
+                v += passo;
+            }
+            let mut v = 0.0;
+            while v <= topo_x + passo_x * 0.01 {
+                p.push(texto(px + pw * v / topo_x, py + ph + 14.0, 10.0, CINZA, false, "c", &formatar(v)));
+                v += passo_x;
+            }
+            for s in 0..series.len() {
+                let cor = CORES[s % CORES.len()];
+                for (c, vx) in xs.iter().enumerate() {
+                    let (qx, qy) = (px + pw * vx / topo_x, py + ph - ph * valor(c, s) / topo);
+                    p.push(Primitiva::Setor { cx: qx, cy: qy, r: 4.5, de: 0.0, ate: 359.99, preenchimento: cor.into(), contorno: "#ffffff".into(), espessura: 1.0 });
+                }
+            }
+            p.push(Primitiva::Linha { x1: px, y1: py + ph, x2: px + pw, y2: py + ph, cor: CINZA.into(), espessura: 1.0 });
+            p.push(Primitiva::Linha { x1: px, y1: py, x2: px, y2: py + ph, cor: CINZA.into(), espessura: 1.0 });
+            desenhar_legenda(&mut p, &series, x + 16.0, y + h - 14.0, false, 110.0);
+        }
+        "radar" => {
+            let area_y = y + topo_titulo + 18.0;
+            let area_h = h - topo_titulo - 36.0 - rodape;
+            let r = (area_h.min(w - 120.0) / 2.0).max(10.0);
+            let (cx, cy) = (x + w / 2.0, area_y + area_h / 2.0);
+            let (passo, topo) = escala_bonita(maximo);
+            let k = cats.len().max(3);
+            let ponto = |i: usize, f: f32| {
+                let a = (-90.0 + 360.0 * i as f32 / k as f32).to_radians();
+                [cx + a.cos() * r * f, cy + a.sin() * r * f]
+            };
+            let mut v = passo;
+            while v <= topo + passo * 0.01 {
+                let mut anel: Vec<[f32; 2]> = (0..k).map(|i| ponto(i, v / topo)).collect();
+                anel.push(anel[0]);
+                p.push(Primitiva::Poli { pontos: anel, cor: GRADE.into(), espessura: 1.0 });
+                v += passo;
+            }
+            for (i, cat) in cats.iter().enumerate() {
+                let [ex, ey] = ponto(i, 1.0);
+                p.push(Primitiva::Linha { x1: cx, y1: cy, x2: ex, y2: ey, cor: GRADE.into(), espessura: 1.0 });
+                let [lx, ly] = ponto(i, 1.12);
+                let alinh = if (lx - cx).abs() < 2.0 { "c" } else if lx > cx { "e" } else { "d" };
+                p.push(texto(lx, ly, 11.0, CINZA, false, alinh, &caber(cat, 11.0, 90.0)));
+            }
+            for s in 0..series.len() {
+                let cor = CORES[s % CORES.len()];
+                let mut pontos: Vec<[f32; 2]> = (0..cats.len()).map(|c| ponto(c, valor(c, s) / topo)).collect();
+                p.push(Primitiva::Poligono { pontos: pontos.clone(), preenchimento: mistura_branco(cor, 0.7) });
+                pontos.push(pontos[0]);
+                p.push(Primitiva::Poli { pontos, cor: cor.into(), espessura: 2.0 });
+            }
+            if com_legenda {
+                desenhar_legenda(&mut p, &series, x + 16.0, y + h - 14.0, false, 110.0);
+            }
+        }
         "pizza" | "rosca" => {
             let rosca = g.tipo == "rosca";
             let legenda_w = 130.0_f32.min(w * 0.35);
@@ -479,23 +673,24 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
             let esq = 92.0_f32.min(w * 0.3);
             let (px, py) = (x + esq, y + topo_titulo + 12.0);
             let (pw, ph) = (w - esq - 20.0, h - topo_titulo - 12.0 - 26.0 - rodape);
-            let maximo = (0..cats.len()).flat_map(|c| (0..series.len()).map(move |s| (c, s))).map(|(c, s)| valor(c, s)).fold(0.0, f32::max);
             let (passo, topo) = escala_bonita(maximo);
             let mut v = 0.0;
             while v <= topo + passo * 0.01 {
                 let gx = px + pw * v / topo;
                 p.push(Primitiva::Linha { x1: gx, y1: py, x2: gx, y2: py + ph, cor: GRADE.into(), espessura: 1.0 });
-                p.push(texto(gx, py + ph + 12.0, 10.0, CINZA, false, "c", &formatar(v)));
+                p.push(texto(gx, py + ph + 12.0, 10.0, CINZA, false, "c", &rotulo_eixo(v)));
                 v += passo;
             }
             let gh = ph / cats.len() as f32;
-            let bh = gh * 0.7 / series.len() as f32;
+            let lado_a_lado = if modo == Empilhar::Nao { series.len() } else { 1 };
+            let bh = gh * 0.7 / lado_a_lado as f32;
             for (c, cat) in cats.iter().enumerate() {
                 let gy = py + c as f32 * gh;
                 p.push(texto(px - 6.0, gy + gh / 2.0, 11.0, CINZA, false, "d", &caber(cat, 11.0, esq - 10.0)));
                 for s in 0..series.len() {
-                    let largura = pw * valor(c, s) / topo;
-                    p.push(ret(px, gy + gh * 0.15 + s as f32 * bh, largura, bh, CORES[s % CORES.len()], "", 0.0));
+                    let (de, ate) = faixa(c, s);
+                    let fila = if modo == Empilhar::Nao { s } else { 0 };
+                    p.push(ret(px + pw * de / topo, gy + gh * 0.15 + fila as f32 * bh, pw * (ate - de) / topo, bh, CORES[s % CORES.len()], "", 0.0));
                 }
             }
             p.push(Primitiva::Linha { x1: px, y1: py, x2: px, y2: py + ph, cor: CINZA.into(), espessura: 1.0 });
@@ -507,13 +702,12 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
             // colunas e linhas: eixo vertical com escala, categorias embaixo
             let (px, py) = (x + 44.0, y + topo_titulo + 12.0);
             let (pw, ph) = (w - 44.0 - 16.0, h - topo_titulo - 12.0 - 30.0 - rodape);
-            let maximo = (0..cats.len()).flat_map(|c| (0..series.len()).map(move |s| (c, s))).map(|(c, s)| valor(c, s)).fold(0.0, f32::max);
             let (passo, topo) = escala_bonita(maximo);
             let mut v = 0.0;
             while v <= topo + passo * 0.01 {
                 let gy = py + ph - ph * v / topo;
                 p.push(Primitiva::Linha { x1: px, y1: gy, x2: px + pw, y2: gy, cor: GRADE.into(), espessura: 1.0 });
-                p.push(texto(px - 6.0, gy, 10.0, CINZA, false, "d", &formatar(v)));
+                p.push(texto(px - 6.0, gy, 10.0, CINZA, false, "d", &rotulo_eixo(v)));
                 v += passo;
             }
             let gw = pw / cats.len() as f32;
@@ -523,15 +717,15 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
             if tipo == "area" {
                 // Área: cada série preenchida até o eixo, clara, com a linha forte por cima; a última
                 // série fica na frente (as de trás aparecem acima dela).
+                // Empilhada: cada faixa vai da linha de cima da anterior até a sua, sem transparência.
                 for s in 0..series.len() {
                     let cor = CORES[s % CORES.len()];
-                    let pontos: Vec<[f32; 2]> = (0..cats.len()).map(|c| [px + c as f32 * gw + gw / 2.0, py + ph - ph * valor(c, s) / topo]).collect();
+                    let em = |c: usize, v: f32| [px + c as f32 * gw + gw / 2.0, py + ph - ph * v / topo];
+                    let pontos: Vec<[f32; 2]> = (0..cats.len()).map(|c| em(c, faixa(c, s).1)).collect();
                     let mut poligono = pontos.clone();
-                    if let (Some(primeiro), Some(ultimo)) = (pontos.first(), pontos.last()) {
-                        poligono.push([ultimo[0], py + ph]);
-                        poligono.push([primeiro[0], py + ph]);
-                    }
-                    p.push(Primitiva::Poligono { pontos: poligono, preenchimento: mistura_branco(cor, 0.45) });
+                    poligono.extend((0..cats.len()).rev().map(|c| em(c, faixa(c, s).0)));
+                    let clara = if modo == Empilhar::Nao { 0.45 } else { 0.25 };
+                    p.push(Primitiva::Poligono { pontos: poligono, preenchimento: mistura_branco(cor, clara) });
                     p.push(Primitiva::Poli { pontos, cor: cor.into(), espessura: 2.0 });
                 }
             } else if tipo == "linhas" {
@@ -544,12 +738,15 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
                     }
                 }
             } else {
-                let bw = gw * 0.7 / series.len() as f32;
+                let lado_a_lado = if modo == Empilhar::Nao { series.len() } else { 1 };
+                let bw = gw * 0.7 / lado_a_lado as f32;
                 for c in 0..cats.len() {
                     for s in 0..series.len() {
-                        let altura = ph * valor(c, s) / topo;
-                        let bx = px + c as f32 * gw + gw * 0.15 + s as f32 * bw;
-                        p.push(ret(bx, py + ph - altura, bw, altura, CORES[s % CORES.len()], "", 0.0));
+                        let (de, ate) = faixa(c, s);
+                        let altura = ph * (ate - de) / topo;
+                        let fila = if modo == Empilhar::Nao { s } else { 0 };
+                        let bx = px + c as f32 * gw + gw * 0.15 + fila as f32 * bw;
+                        p.push(ret(bx, py + ph - ph * ate / topo, bw, altura, CORES[s % CORES.len()], "", 0.0));
                         if series.len() == 1 && cats.len() <= 8 {
                             p.push(texto(bx + bw / 2.0, py + ph - altura - 8.0, 10.0, CINZA, false, "c", &formatar(valor(c, s))));
                         }
@@ -583,6 +780,36 @@ mod testes_rosca_area {
         let a = primitivas_grafico(&grafico("area"));
         assert_eq!(a.iter().filter(|q| matches!(q, Primitiva::Poligono { .. })).count(), 2, "uma área por série");
         assert_eq!(grafico_exemplo("rosca").titulo, "Gráfico de rosca");
+    }
+
+    fn barras(p: &[Primitiva]) -> Vec<[f32; 4]> {
+        // Pula o fundo (1º) e os quadradinhos da legenda (10 × 10).
+        p.iter().skip(1).filter_map(|q| if let Primitiva::Ret { x, y, w, h, .. } = q { Some([*x, *y, *w, *h]) } else { None }).filter(|r| r[2] != 10.0).collect()
+    }
+
+    #[test]
+    fn empilhadas_ficam_uma_sobre_a_outra_e_100_chegam_ao_topo() {
+        let normal = barras(&primitivas_grafico(&grafico("colunas")));
+        let pilha = barras(&primitivas_grafico(&grafico("colunas_empilhadas")));
+        assert_eq!((normal.len(), pilha.len()), (8, 8));
+        // A 2ª série da 1ª categoria começa onde a 1ª termina, na mesma coluna.
+        assert_eq!(pilha[0][0], pilha[1][0]);
+        assert!((pilha[1][1] + pilha[1][3] - pilha[0][1]).abs() < 0.01);
+        let cem = barras(&primitivas_grafico(&grafico("colunas_100")));
+        let topo = cem.iter().map(|r| r[1]).fold(f32::MAX, f32::min);
+        assert!(cem.chunks(2).all(|par| (par[1][1] - topo).abs() < 0.01), "toda pilha 100% vai ao topo");
+        let b = barras(&primitivas_grafico(&grafico("barras_empilhadas")));
+        assert_eq!(b[0][1], b[1][1], "barras empilhadas ficam na mesma fila");
+        assert_eq!(modo_do_tipo("area_100"), ("area", Empilhar::Cem));
+        assert_eq!(primitivas_grafico(&grafico("area_empilhada")).iter().filter(|q| matches!(q, Primitiva::Poligono { .. })).count(), 2);
+    }
+
+    #[test]
+    fn dispersao_e_radar_desenham_pontos_e_poligonos() {
+        let d = primitivas_grafico(&grafico("dispersao"));
+        assert_eq!(d.iter().filter(|q| matches!(q, Primitiva::Setor { r, .. } if *r == 4.5)).count(), 10);
+        let r = primitivas_grafico(&grafico("radar"));
+        assert_eq!(r.iter().filter(|q| matches!(q, Primitiva::Poligono { .. })).count(), 2);
     }
 
     #[test]
@@ -666,5 +893,46 @@ mod testes_tabela_estilo {
         assert!(!fundos.contains(&"#f8f9fa"), "sem linhas alternadas");
         let brancos = p.iter().filter(|q| matches!(q, Primitiva::Texto { cor, .. } if cor == "#ffffff")).count();
         assert_eq!(brancos, 2, "o texto do cabeçalho azul fica branco");
+    }
+}
+
+#[cfg(test)]
+mod testes_mesclar {
+    use super::*;
+    use crate::sessao::Sessao;
+
+    fn grade(n: usize, m: usize) -> Grade {
+        (0..n).map(|r| (0..m).map(|c| format!("{r}{c}")).collect()).collect()
+    }
+
+    #[test]
+    fn mesclar_junta_textos_cresce_ate_nao_cortar_e_dividir_desfaz() {
+        let mut g = grade(3, 3);
+        assert!(mesclar(&mut g, (1, 1), (0, 0)));
+        assert_eq!(g[0][0], "00\n01\n10\n11");
+        assert_eq!((dona(&g, 1, 1), extensao(&g, 0, 0)), ((0, 0), (2, 2)));
+        assert!(!mesclar(&mut g, (0, 0), (1, 1)), "já é uma mesclagem só");
+        // Pegar só a célula (1,2) e a coberta (1,1) cresce até cobrir a mesclagem inteira.
+        assert!(mesclar(&mut g, (1, 1), (1, 2)));
+        assert_eq!(extensao(&g, 0, 0), (2, 3));
+        assert!(dividir(&mut g, 1, 2));
+        assert!(g.iter().flatten().all(|c| !coberta(c)));
+        assert!(!dividir(&mut g, 2, 2));
+    }
+
+    #[test]
+    fn mesclada_desenha_uma_celula_e_o_clique_cai_na_dona() {
+        let mut s = Sessao::default();
+        s.tabela_inserir(2, 2).unwrap();
+        let id = s.slide().elementos.last().unwrap().id;
+        s.tabela_mesclar(id, (0, 0), (0, 1)).unwrap();
+        let e = s.slide().elementos.last().unwrap().clone();
+        let fundos = primitivas_tabela(&e).iter().filter(|p| matches!(p, Primitiva::Ret { .. })).count();
+        assert_eq!(fundos, 3);
+        let [x, y, w, _] = celula_retangulo(&e, 0, 1).unwrap();
+        assert_eq!((x, w), (e.x, e.largura));
+        assert_eq!(celula_no_ponto(&e, e.x + e.largura - 1.0, y + 1.0), Some((0, 0)));
+        s.desfazer().unwrap();
+        assert!(!s.slide().elementos.last().unwrap().dados.contains(COBERTA_ESQ));
     }
 }

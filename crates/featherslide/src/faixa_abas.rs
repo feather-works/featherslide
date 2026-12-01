@@ -440,10 +440,21 @@ pub fn inserir<'a>(c: &Contexto) -> Element<'a, Msg> {
                         pequeno(icone_coluna_menos(13.0, "#5f6368"), tr("Coluna"), Some(Msg::TabelaEstrutura("coluna-")), false),
                     ]
                     .spacing(2),
-                    dica(
-                        pequeno(feather_ui::icones::icone("distribuir_horizontal", 13.0), tr("Distribuir"), Some(Msg::TabelaEstrutura("distribuir")), false),
-                        tr("Todas as colunas com a mesma largura e todas as linhas com a mesma altura"),
-                    ),
+                    column![
+                        dica(
+                            pequeno(feather_ui::icones::icone("distribuir_horizontal", 13.0), tr("Distribuir"), Some(Msg::TabelaEstrutura("distribuir")), false),
+                            tr("Todas as colunas com a mesma largura e todas as linhas com a mesma altura"),
+                        ),
+                        dica(
+                            pequeno(feather_ui::icones::icone("mesclar_celulas", 13.0), tr("Mesclar"), Some(Msg::TabelaEstrutura("mesclar")), false),
+                            tr("Junta numa só as células marcadas: dois cliques numa célula e Shift+clique (ou Shift+setas) até a outra ponta"),
+                        ),
+                        dica(
+                            pequeno(feather_ui::icones::icone("dividir_janela", 13.0), tr("Dividir"), Some(Msg::TabelaEstrutura("dividir")), false),
+                            tr("Separa de novo as células da mesclagem em edição"),
+                        ),
+                    ]
+                    .spacing(2),
                 ]
                 .spacing(8)
                 .into(),

@@ -8,7 +8,9 @@ use pelicano::column;
 
 use crate::tema::*;
 
-const TIPOS: [&str; 6] = ["Colunas", "Barras", "Linhas", "Área", "Pizza", "Rosca"];
+/// Rótulo e código de cada tipo, na ordem da lista.
+const TIPOS: [&str; 14] = ["Colunas", "Colunas empilhadas", "Colunas 100%", "Barras", "Barras empilhadas", "Barras 100%", "Linhas", "Área", "Área empilhada", "Área 100%", "Dispersão", "Radar", "Pizza", "Rosca"];
+const CODIGOS: [&str; 14] = ["colunas", "colunas_empilhadas", "colunas_100", "barras", "barras_empilhadas", "barras_100", "linhas", "area", "area_empilhada", "area_100", "dispersao", "radar", "pizza", "rosca"];
 
 #[derive(Clone, Debug)]
 pub enum Msg {
@@ -22,14 +24,7 @@ pub enum Msg {
 }
 
 fn rotulo_do_tipo(tipo: &str) -> &'static str {
-    match tipo {
-        "barras" => tr("Barras"),
-        "linhas" => tr("Linhas"),
-        "area" => tr("Área"),
-        "pizza" => tr("Pizza"),
-        "rosca" => tr("Rosca"),
-        _ => tr("Colunas"),
-    }
+    tr(CODIGOS.iter().position(|c| *c == tipo).map_or(TIPOS[0], |i| TIPOS[i]))
 }
 
 pub fn atualizar(sessao: &mut Sessao, id: u64, msg: Msg) {
@@ -37,7 +32,7 @@ pub fn atualizar(sessao: &mut Sessao, id: u64, msg: Msg) {
         return;
     };
     match msg {
-        Msg::Tipo(t) => g.tipo = if t == "Área" { "area".into() } else { t.to_lowercase() },
+        Msg::Tipo(t) => g.tipo = CODIGOS[TIPOS.iter().position(|r| *r == t).unwrap_or(0)].into(),
         Msg::Titulo(t) => g.titulo = t,
         Msg::Celula(r, c, valor) => {
             if let Some(cel) = g.grade.get_mut(r).and_then(|l| l.get_mut(c)) {

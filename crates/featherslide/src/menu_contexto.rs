@@ -82,6 +82,8 @@ fn itens(tipo: &TipoMenu) -> Vec<Item> {
                     Acao(tr("Inserir coluna"), "", F::TabelaEstrutura("coluna+")),
                     Acao(tr("Excluir última coluna"), "", F::TabelaEstrutura("coluna-")),
                     Acao(tr("Distribuir linhas e colunas"), "", F::TabelaEstrutura("distribuir")),
+                    Acao(tr("Mesclar células"), "", F::TabelaEstrutura("mesclar")),
+                    Acao(tr("Dividir células"), "", F::TabelaEstrutura("dividir")),
                     Sep,
                     Item::DesligadoComDica(tr("Abrir no FeatherSheet"), tr("Ainda vai ser construído: abrirá esta tabela no FeatherSheet, com fórmulas e dados de verdade.")),
                 ]),

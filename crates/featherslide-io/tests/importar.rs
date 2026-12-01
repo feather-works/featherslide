@@ -409,6 +409,24 @@ fn pptx_gravado_leva_tabela_e_grafico_nativos() {
 }
 
 #[test]
+fn pptx_grava_empilhado_dispersao_e_radar() {
+    use featherslide_core::sessao::Sessao;
+    let mut s = Sessao::default();
+    for t in ["colunas_100", "area_empilhada", "dispersao", "radar"] {
+        s.grafico_inserir(t).unwrap();
+    }
+    let g = pptx::gravar::gravar(s.apresentacao(), "").unwrap();
+    let mut z = zip::ZipArchive::new(Cursor::new(g.bytes)).unwrap();
+    let mut ler = |nome: &str| { let mut c = String::new(); std::io::Read::read_to_string(&mut z.by_name(nome).unwrap(), &mut c).unwrap(); c };
+    let c1 = ler("ppt/charts/chart1.xml");
+    assert!(c1.contains(r#"<c:grouping val="percentStacked"/>"#) && c1.contains(r#"<c:overlap val="100"/>"#), "{c1}");
+    assert!(ler("ppt/charts/chart2.xml").contains(r#"<c:areaChart><c:grouping val="stacked"/>"#));
+    let c3 = ler("ppt/charts/chart3.xml");
+    assert!(c3.contains("<c:scatterChart>") && c3.contains("<c:xVal>") && c3.contains("<c:yVal>") && !c3.contains("<c:catAx>"), "{c3}");
+    assert!(ler("ppt/charts/chart4.xml").contains(r#"<c:radarStyle val="filled"/>"#));
+}
+
+#[test]
 fn pptx_tabela_volta_ao_abrir() {
     use featherslide_core::modelo::Tipo;
     use featherslide_core::sessao::Sessao;
@@ -433,6 +451,15 @@ fn pptx_tabela_volta_ao_abrir() {
     assert!((f[0] - 0.7).abs() < 0.001, "a largura das colunas volta: {f:?}");
     let l = featherslide_core::dados::fracoes_linhas(t);
     assert!((l[0] - 0.5).abs() < 0.001, "a altura das linhas volta: {l:?}");
+    // Mesclagem 2×2 no canto: gridSpan/rowSpan na dona, hMerge/vMerge nas cobertas, e volta igual.
+    let mut mesclada = grade.clone();
+    assert!(featherslide_core::dados::mesclar(&mut mesclada, (1, 0), (2, 1)));
+    let mut ap2 = ap.clone();
+    ap2.slides[0].elementos.iter_mut().find(|e| e.tipo == Tipo::Tabela).unwrap().dados = featherslide_core::dados::gravar_tabela(&mesclada);
+    let bytes = pptx::gravar::gravar(&ap2, "").unwrap().bytes;
+    let lida = pptx::ler(&bytes).unwrap();
+    let t = lida.slides[0].elementos.iter().find(|e| e.tipo == Tipo::Tabela).unwrap();
+    assert_eq!(featherslide_core::dados::ler_tabela(t), mesclada);
 }
 
 #[test]
@@ -464,7 +491,7 @@ fn odp_hiperlink_e_ir_ao_slide_viram_link_e_destino() {
     let conteudo = format!(
         r#"<office:document-content {ns}><office:body><office:presentation>
 <draw:page draw:name="Capa"><draw:custom-shape svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><draw:enhanced-geometry draw:type="rectangle"/>{}</draw:custom-shape>
-<draw:custom-shape svg:x="6cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><draw:enhanced-geometry draw:type="ellipse"/>{}</draw:custom-shape><draw:custom-shape svg:x="12cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><draw:enhanced-geometry draw:type="ooxml-roundRect"/></draw:custom-shape><draw:frame svg:x="1cm" svg:y="5cm" svg:width="8cm" svg:height="2cm"><table:table><table:table-column/><table:table-column/><table:table-row><table:table-cell><text:p>Mês</text:p></table:table-cell><table:table-cell table:number-columns-spanned="1"><text:p>Total</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell table:number-columns-repeated="2"><text:p>0</text:p></table:table-cell></table:table-row></table:table><draw:image xlink:href="Pictures/TablePreview1.svm"/></draw:frame></draw:page>
+<draw:custom-shape svg:x="6cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><draw:enhanced-geometry draw:type="ellipse"/>{}</draw:custom-shape><draw:custom-shape svg:x="12cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><draw:enhanced-geometry draw:type="ooxml-roundRect"/></draw:custom-shape><draw:frame svg:x="1cm" svg:y="5cm" svg:width="8cm" svg:height="2cm"><table:table><table:table-column/><table:table-column/><table:table-row><table:table-cell><text:p>Mês</text:p></table:table-cell><table:table-cell table:number-columns-spanned="1"><text:p>Total</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell table:number-columns-repeated="2"><text:p>0</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell table:number-columns-spanned="2"><text:p>Soma</text:p></table:table-cell><table:covered-table-cell/></table:table-row></table:table><draw:image xlink:href="Pictures/TablePreview1.svm"/></draw:frame></draw:page>
 <draw:page draw:name="Fim do tema"><draw:custom-shape svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><draw:enhanced-geometry draw:type="rectangle"/></draw:custom-shape></draw:page>
 </office:presentation></office:body></office:document-content>"#,
         clique("https://example.com/"),
@@ -476,7 +503,7 @@ fn odp_hiperlink_e_ir_ao_slide_viram_link_e_destino() {
     assert_eq!((e[1].link.as_str(), e[1].destino), ("", 2));
     assert_eq!(e[2].tipo, featherslide_core::modelo::Tipo::RetanguloArredondado, "ooxml-roundRect, do .pptx convertido pelo LibreOffice");
     let t = e.iter().find(|e| e.tipo == featherslide_core::modelo::Tipo::Tabela).expect("a tabela do .odp sumiu");
-    assert_eq!(featherslide_core::dados::ler_tabela(t), vec![vec!["Mês".to_string(), "Total".into()], vec!["0".into(), "0".into()]]);
+    assert_eq!(featherslide_core::dados::ler_tabela(t), vec![vec!["Mês".to_string(), "Total".into()], vec!["0".into(), "0".into()], vec!["Soma".into(), featherslide_core::dados::COBERTA_ESQ.into()]]);
     assert_eq!((ap.slides[1].elementos[0].link.as_str(), ap.slides[1].elementos[0].destino), ("", 0));
 }
 

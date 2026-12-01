@@ -416,6 +416,41 @@ impl Sessao {
         })
     }
 
+    /// Junta as células do retângulo entre `a` e `b` (linha, coluna) da tabela `id` numa só.
+    pub fn tabela_mesclar(&mut self, id: u64, a: (usize, usize), b: (usize, usize)) -> Result<Mudanca, String> {
+        self.tabela_grade_mudar(id, |g| crate::dados::mesclar(g, a, b), "Marque duas ou mais células (Shift+clique ou Shift+setas) para mesclar.")
+    }
+
+    /// Separa de novo as células da mesclagem que cobre (`linha`, `coluna`).
+    pub fn tabela_dividir(&mut self, id: u64, linha: usize, coluna: usize) -> Result<Mudanca, String> {
+        self.tabela_grade_mudar(id, |g| linha < g.len() && coluna < g[0].len() && crate::dados::dividir(g, linha, coluna), "Essa célula não está mesclada.")
+    }
+
+    /// A mesclagem que cobre (`linha`, `coluna`): a dona (linha, coluna) e quantas linhas e colunas ocupa.
+    pub fn tabela_mesclagem(&self, id: u64, linha: usize, coluna: usize) -> Option<(usize, usize, usize, usize)> {
+        let e = self.slide().elementos.iter().find(|e| e.id == id && e.tipo == Tipo::Tabela)?;
+        let g = crate::dados::ler_tabela(e);
+        if linha >= g.len() || coluna >= g[0].len() {
+            return None;
+        }
+        let (r, c) = crate::dados::dona(&g, linha, coluna);
+        let (rs, cs) = crate::dados::extensao(&g, r, c);
+        Some((r, c, rs, cs))
+    }
+
+    fn tabela_grade_mudar(&mut self, id: u64, mudar: impl FnOnce(&mut crate::dados::Grade) -> bool, erro: &str) -> Result<Mudanca, String> {
+        let atual = self.slide().elementos.iter().find(|e| e.id == id && e.tipo == Tipo::Tabela).ok_or("Essa tabela não está no slide.")?;
+        let mut grade = crate::dados::ler_tabela(atual);
+        if !mudar(&mut grade) {
+            return Err(erro.into());
+        }
+        let dados = crate::dados::gravar_tabela(&grade);
+        self.editar(|s| {
+            s.elemento_do_tipo(id, Tipo::Tabela)?.dados = dados;
+            Ok((vec![s.atual], false))
+        })
+    }
+
     /// O texto da célula, para a interface começar a editar.
     pub fn tabela_celula_texto(&self, id: u64, linha: usize, coluna: usize) -> Option<String> {
         let e = self.slide().elementos.iter().find(|e| e.id == id && e.tipo == Tipo::Tabela)?;

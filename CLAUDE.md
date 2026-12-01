@@ -52,6 +52,13 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   `arquivos::salvar_em_ordem`); a caixa ou célula em edição segue o texto que o agente mudou (`acompanhar_texto_em_edicao`;
   antes a próxima tecla voltava o texto velho); imagem que não abre dá mensagem (`imagem_arquivo::ler`); a rosca exporta SVG
   (`EstiloPizza::espessura_anel` 0,45 no `cena()`); os modelos do usuário carregam em fundo ao iniciar. Ficou: cinco leitores de cor.
+- **Intensivão v1.0 (01/12/2026 → 14/12, no `main`):** inventário conferido contra o código (613 feitos, 285 parciais, 164 "Fora da v1.0":
+  3D, colaboração, OLE, macros, IA, Morph, gráficos exóticos, linhas de tendência). Mesclar/dividir células: a célula coberta guarda
+  `dados::COBERTA_ESQ` (`\u{1}`, dona à esquerda = `hMerge`) ou `COBERTA_CIMA` (`\u{2}`, `vMerge`); `dona`/`extensao`/`mesclar`/`dividir`
+  em `dados.rs`, `Sessao::tabela_mesclar/dividir/mesclagem`; o `.fsdz` não muda; `.pptx` lê e grava `gridSpan`/`rowSpan`/`hMerge`/`vMerge`,
+  `.odp` lê `number-*-spanned`. Na interface: dois cliques numa célula, Shift+clique ou Shift+setas marcam o bloco (`app.celula_ate`),
+  Inserir → Tabela selecionada → Mesclar/Dividir (e menu do botão direito). Gráficos: `tipo` com sufixo `_empilhadas`/`_empilhada`/`_100`
+  (`dados::modo_do_tipo` → `Empilhar`), `dispersao` (1ª coluna = x) e `radar`; `.pptx` com `grouping`/`overlap`, `c:scatterChart`, `c:radarChart`.
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
   desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não

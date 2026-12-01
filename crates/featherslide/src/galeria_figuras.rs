@@ -33,6 +33,10 @@ enum Desenho {
     Forma(&'static str, &'static [f32]),
     Modelo(&'static str),
     Colunas,
+    /// Colunas (ou barras, se `true`) em pilha; `cem` = todas até o topo.
+    Pilha { barras: bool, cem: bool },
+    Dispersao,
+    Radar,
     Barras,
     Linhas,
     Area,
@@ -90,9 +94,16 @@ fn diagramas() -> Vec<Opcao> {
 fn graficos() -> Vec<Opcao> {
     vec![
         Opcao { rotulo: tr("Colunas"), msg: FaixaMensagem::InserirGrafico("colunas".into()), desenho: Desenho::Colunas },
+        Opcao { rotulo: tr("Colunas empilhadas"), msg: FaixaMensagem::InserirGrafico("colunas_empilhadas".into()), desenho: Desenho::Pilha { barras: false, cem: false } },
+        Opcao { rotulo: tr("Colunas 100%"), msg: FaixaMensagem::InserirGrafico("colunas_100".into()), desenho: Desenho::Pilha { barras: false, cem: true } },
         Opcao { rotulo: tr("Barras"), msg: FaixaMensagem::InserirGrafico("barras".into()), desenho: Desenho::Barras },
+        Opcao { rotulo: tr("Barras empilhadas"), msg: FaixaMensagem::InserirGrafico("barras_empilhadas".into()), desenho: Desenho::Pilha { barras: true, cem: false } },
+        Opcao { rotulo: tr("Barras 100%"), msg: FaixaMensagem::InserirGrafico("barras_100".into()), desenho: Desenho::Pilha { barras: true, cem: true } },
         Opcao { rotulo: tr("Linhas"), msg: FaixaMensagem::InserirGrafico("linhas".into()), desenho: Desenho::Linhas },
         Opcao { rotulo: tr("Área"), msg: FaixaMensagem::InserirGrafico("area".into()), desenho: Desenho::Area },
+        Opcao { rotulo: tr("Área empilhada"), msg: FaixaMensagem::InserirGrafico("area_empilhada".into()), desenho: Desenho::Area },
+        Opcao { rotulo: tr("Dispersão"), msg: FaixaMensagem::InserirGrafico("dispersao".into()), desenho: Desenho::Dispersao },
+        Opcao { rotulo: tr("Radar"), msg: FaixaMensagem::InserirGrafico("radar".into()), desenho: Desenho::Radar },
         Opcao { rotulo: tr("Pizza"), msg: FaixaMensagem::InserirGrafico("pizza".into()), desenho: Desenho::Pizza },
         Opcao { rotulo: tr("Rosca"), msg: FaixaMensagem::InserirGrafico("rosca".into()), desenho: Desenho::Rosca },
     ]
@@ -205,6 +216,55 @@ impl Program<FaixaMensagem> for Figura {
                     }
                 }
                 tracar(f, &Path::line(Point::new(10.0, h - 12.0), Point::new(w - 8.0, h - 12.0)), eixo, 1.0);
+            }
+            Desenho::Pilha { barras, cem } => {
+                for (i, (a, b)) in [(0.3, 0.25), (0.45, 0.35), (0.35, 0.2), (0.5, 0.4)].into_iter().enumerate() {
+                    let (a, b) = if cem { (a / (a + b), b / (a + b)) } else { (a, b) };
+                    let partes = [(0.0, a, acento), (a, a + b, suave)];
+                    for (de, ate, cor) in partes {
+                        let r = if barras {
+                            Rect::new(Point::new(12.0 + (w - 24.0) * de, 10.0 + i as f32 * 17.0), Size::new((w - 24.0) * (ate - de), 11.0))
+                        } else {
+                            Rect::new(Point::new(14.0 + i as f32 * 20.0, h - 12.0 - (h - 28.0) * ate), Size::new(14.0, (h - 28.0) * (ate - de)))
+                        };
+                        if let Some(p) = Path::rect(r) {
+                            encher(f, &p, cor);
+                        }
+                    }
+                }
+                let eixo_linha = if barras { Path::line(Point::new(12.0, 8.0), Point::new(12.0, h - 8.0)) } else { Path::line(Point::new(10.0, h - 12.0), Point::new(w - 8.0, h - 12.0)) };
+                tracar(f, &eixo_linha, eixo, 1.0);
+            }
+            Desenho::Dispersao => {
+                for (i, (u, v)) in [(0.1, 0.75), (0.25, 0.55), (0.4, 0.6), (0.55, 0.35), (0.7, 0.4), (0.85, 0.15), (0.3, 0.8), (0.65, 0.65)].into_iter().enumerate() {
+                    let c = Point::new(12.0 + (w - 24.0) * u, 10.0 + (h - 26.0) * v);
+                    if let Some(p) = Path::circle(c, 3.0) {
+                        encher(f, &p, if i < 6 { acento } else { suave });
+                    }
+                }
+                tracar(f, &Path::line(Point::new(10.0, h - 12.0), Point::new(w - 8.0, h - 12.0)), eixo, 1.0);
+                tracar(f, &Path::line(Point::new(10.0, 8.0), Point::new(10.0, h - 12.0)), eixo, 1.0);
+            }
+            Desenho::Radar => {
+                let (c, r) = (Point::new(w / 2.0, h / 2.0), (w.min(h) / 2.0 - 8.0).max(8.0));
+                let em = |i: usize, f: f32| {
+                    let a = (-90.0 + 72.0 * i as f32).to_radians();
+                    Point::new(c.x + a.cos() * r * f, c.y + a.sin() * r * f)
+                };
+                let anel = |fs: [f32; 5]| Path::new(|b| {
+                    b.move_to(em(0, fs[0]));
+                    for (i, f) in fs.iter().enumerate().skip(1) {
+                        b.line_to(em(i, *f));
+                    }
+                    b.close();
+                });
+                if let Some(fora) = anel([1.0; 5]) {
+                    tracar(f, &fora, eixo, 1.0);
+                }
+                if let Some(serie) = anel([0.9, 0.6, 0.8, 0.45, 0.7]) {
+                    encher(f, &serie, suave);
+                    tracar(f, &serie, acento, 1.5);
+                }
             }
             Desenho::Barras => {
                 for (i, v) in [0.5, 0.85, 0.65, 0.95].into_iter().enumerate() {

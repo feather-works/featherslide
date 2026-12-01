@@ -612,8 +612,14 @@ impl Leitor<'_> {
             }).collect::<Vec<_>>().join("\n")
         };
         let grade: Vec<Vec<String>> = tbl.filhos("a:tr").map(|tr| tr.filhos("a:tc").map(|tc| {
-            let mesclada = ["hMerge", "vMerge"].iter().any(|a| matches!(tc.attr(a), Some("1" | "true")));
-            if mesclada { String::new() } else { texto_da_celula(tc) }
+            let liga = |a: &str| matches!(tc.attr(a), Some("1" | "true"));
+            if liga("hMerge") {
+                featherslide_core::dados::COBERTA_ESQ.to_string()
+            } else if liga("vMerge") {
+                featherslide_core::dados::COBERTA_CIMA.to_string()
+            } else {
+                texto_da_celula(tc)
+            }
         }).collect()).collect();
         if grade.is_empty() {
             return None;

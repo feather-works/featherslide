@@ -147,14 +147,19 @@ fn sem_porcento(s: &str) -> String {
 const COLUNAS_MAX: usize = 64;
 const LINHAS_MAX: usize = 1000;
 
-fn grade_da_tabela(t: &No) -> Vec<Vec<String>> {
-    let mut grade = Vec::new();
+/// A grade e as mesclagens (linha, coluna, linhas, colunas) do `table:table`.
+fn grade_da_tabela(t: &No, grade: &mut Vec<Vec<String>>, mescladas: &mut Vec<[usize; 4]>) {
     for f in &t.filhos {
         match f.nome.as_str() {
-            "table:table-header-rows" | "table:table-rows" => grade.extend(grade_da_tabela(f)),
+            "table:table-header-rows" | "table:table-rows" => grade_da_tabela(f, grade, mescladas),
             "table:table-row" => {
                 let mut linha = Vec::new();
                 for c in f.filhos.iter().filter(|c| c.nome == "table:table-cell" || c.nome == "table:covered-table-cell") {
+                    let vao = |a: &str| c.attr(a).and_then(|n| n.parse::<usize>().ok()).unwrap_or(1).clamp(1, LINHAS_MAX);
+                    let (rs, cs) = (vao("table:number-rows-spanned"), vao("table:number-columns-spanned"));
+                    if rs * cs > 1 && linha.len() < COLUNAS_MAX {
+                        mescladas.push([grade.len(), linha.len(), rs, cs]);
+                    }
                     let texto = if c.nome == "table:table-cell" { c.filhos("text:p").map(texto_do_paragrafo).collect::<Vec<_>>().join("\n") } else { String::new() };
                     let vezes = c.attr("table:number-columns-repeated").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1).clamp(1, 64);
                     linha.extend(std::iter::repeat_n(texto, vezes.min(COLUNAS_MAX - linha.len())));
@@ -173,7 +178,6 @@ fn grade_da_tabela(t: &No) -> Vec<Vec<String>> {
             break;
         }
     }
-    grade
 }
 
 /// O texto de um parágrafo (`text:p`, `text:h`): trechos, espaços (`text:s`), tabulações e quebras.
@@ -455,7 +459,18 @@ impl Leitor<'_> {
         let estilos = [f.attr("presentation:style-name"), f.attr("draw:style-name"), f.attr("draw:text-style-name")];
         // Tabela: a grade do `table:table`. A imagem ao lado é só a prévia (`.svm`), que não abre.
         if let Some(tabela) = f.filho("table:table") {
-            let grade = grade_da_tabela(tabela);
+            let (mut grade, mut mescladas) = (Vec::new(), Vec::new());
+            grade_da_tabela(tabela, &mut grade, &mut mescladas);
+            let colunas = grade.iter().map(Vec::len).max().unwrap_or(0);
+            for l in &mut grade {
+                l.resize(colunas, String::new());
+            }
+            for [r, c, rs, cs] in mescladas {
+                let fim = ((r + rs - 1).min(grade.len().saturating_sub(1)), (c + cs - 1).min(colunas.saturating_sub(1)));
+                if r < grade.len() && c < colunas {
+                    featherslide_core::dados::mesclar(&mut grade, (r, c), fim);
+                }
+            }
             if grade.is_empty() {
                 return Ok(None);
             }

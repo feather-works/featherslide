@@ -269,7 +269,19 @@ fn tabela(e: &Elemento, id: usize) -> String {
             let cor = cor_de(destaque);
             let negrito = if est.negrito || destaque || (primeira_coluna && c == 0) { r#" b="1""# } else { "" };
             let rpr = format!(r#" lang="pt-BR" sz="{}"{negrito}"#, (est.tamanho * 100.0).round().clamp(100.0, 400_000.0) as i64);
-            t.push_str("<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>");
+            // Mesclagem como o PowerPoint: a dona leva gridSpan/rowSpan, as cobertas hMerge/vMerge.
+            let (dr, dc) = featherslide_core::dados::dona(&g, r, c);
+            let (rs, cs) = featherslide_core::dados::extensao(&g, r, c);
+            let mut vao = String::new();
+            if (dr, dc) == (r, c) {
+                if cs > 1 { let _ = write!(vao, r#" gridSpan="{cs}""#); }
+                if rs > 1 { let _ = write!(vao, r#" rowSpan="{rs}""#); }
+            } else {
+                if c > dc { vao.push_str(r#" hMerge="1""#); }
+                if r > dr { vao.push_str(r#" vMerge="1""#); }
+            }
+            let celula = if featherslide_core::dados::coberta(celula) { "" } else { celula.as_str() };
+            let _ = write!(t, "<a:tc{vao}><a:txBody><a:bodyPr/><a:lstStyle/>");
             for p in celula.split('\n') {
                 let _ = write!(t, r#"<a:p><a:pPr algn="{algn}"/>"#);
                 if !p.is_empty() {
@@ -303,6 +315,13 @@ fn grafico_xml(e: &Elemento) -> String {
     let nomes: Vec<&str> = g.grade.first().map_or(Vec::new(), |l| l.iter().skip(1).map(String::as_str).collect());
     let valor = |c: usize, s: usize| g.grade.get(c + 1).and_then(|l| l.get(s + 1)).map_or(0.0, |v| f64::from(featherslide_core::dados::numero(v)));
     let pizza = g.tipo == "pizza" || g.tipo == "rosca";
+    let (base, modo) = featherslide_core::dados::modo_do_tipo(&g.tipo);
+    let agrupar = match modo {
+        featherslide_core::dados::Empilhar::Nao => "standard",
+        featherslide_core::dados::Empilhar::Sim => "stacked",
+        featherslide_core::dados::Empilhar::Cem => "percentStacked",
+    };
+    let dispersao = base == "dispersao";
     let mut series = String::new();
     for (s, nome) in nomes.iter().enumerate() {
         let cor = CORES_SERIES[s % CORES_SERIES.len()];
@@ -312,23 +331,38 @@ fn grafico_xml(e: &Elemento) -> String {
                 let cor = CORES_SERIES[c % CORES_SERIES.len()];
                 let _ = write!(series, r#"<c:dPt><c:idx val="{c}"/><c:bubble3D val="0"/><c:spPr><a:solidFill><a:srgbClr val="{cor}"/></a:solidFill></c:spPr></c:dPt>"#);
             }
-        } else if g.tipo == "area" {
+        } else if dispersao {
+            let _ = write!(series, r#"<c:spPr><a:ln w="19050"><a:noFill/></a:ln></c:spPr><c:marker><c:symbol val="circle"/><c:size val="7"/><c:spPr><a:solidFill><a:srgbClr val="{cor}"/></a:solidFill></c:spPr></c:marker>"#);
+        } else if base == "radar" {
+            let _ = write!(series, r#"<c:spPr><a:solidFill><a:srgbClr val="{cor}"><a:alpha val="35000"/></a:srgbClr></a:solidFill><a:ln w="19050"><a:solidFill><a:srgbClr val="{cor}"/></a:solidFill></a:ln></c:spPr>"#);
+        } else if base == "area" {
             let _ = write!(series, r#"<c:spPr><a:solidFill><a:srgbClr val="{cor}"><a:alpha val="60000"/></a:srgbClr></a:solidFill><a:ln w="19050"><a:solidFill><a:srgbClr val="{cor}"/></a:solidFill></a:ln></c:spPr>"#);
         } else if g.tipo == "linhas" {
             let _ = write!(series, r#"<c:spPr><a:ln w="28575"><a:solidFill><a:srgbClr val="{cor}"/></a:solidFill></a:ln></c:spPr><c:marker><c:symbol val="circle"/></c:marker>"#);
         } else {
             let _ = write!(series, r#"<c:spPr><a:solidFill><a:srgbClr val="{cor}"/></a:solidFill></c:spPr><c:invertIfNegative val="0"/>"#);
         }
-        let _ = write!(series, r#"<c:cat><c:strLit><c:ptCount val="{}"/>"#, cats.len());
-        for (c, nome) in cats.iter().enumerate() {
-            let _ = write!(series, r#"<c:pt idx="{c}"><c:v>{}</c:v></c:pt>"#, esc(nome));
+        // Na dispersão a 1ª coluna é o x (números); nos outros, o nome da categoria.
+        let (tag_cat, tag_val) = if dispersao { ("c:xVal", "c:yVal") } else { ("c:cat", "c:val") };
+        if dispersao {
+            let _ = write!(series, r#"<c:xVal><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val="{}"/>"#, cats.len());
+            for (c, nome) in cats.iter().enumerate() {
+                let _ = write!(series, r#"<c:pt idx="{c}"><c:v>{}</c:v></c:pt>"#, featherslide_core::dados::numero(nome));
+            }
+            series.push_str("</c:numLit></c:xVal>");
+        } else {
+            let _ = write!(series, r#"<{tag_cat}><c:strLit><c:ptCount val="{}"/>"#, cats.len());
+            for (c, nome) in cats.iter().enumerate() {
+                let _ = write!(series, r#"<c:pt idx="{c}"><c:v>{}</c:v></c:pt>"#, esc(nome));
+            }
+            let _ = write!(series, "</c:strLit></{tag_cat}>");
         }
-        let _ = write!(series, r#"</c:strLit></c:cat><c:val><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val="{}"/>"#, cats.len());
+        let _ = write!(series, r#"<{tag_val}><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val="{}"/>"#, cats.len());
         for c in 0..cats.len() {
             let _ = write!(series, r#"<c:pt idx="{c}"><c:v>{}</c:v></c:pt>"#, valor(c, s));
         }
-        series.push_str("</c:numLit></c:val>");
-        if g.tipo == "linhas" {
+        let _ = write!(series, "</c:numLit></{tag_val}>");
+        if g.tipo == "linhas" || dispersao {
             series.push_str(r#"<c:smooth val="0"/>"#);
         }
         series.push_str("</c:ser>");
@@ -340,14 +374,22 @@ fn grafico_xml(e: &Elemento) -> String {
     let corpo = match g.tipo.as_str() {
         "pizza" => format!(r#"<c:pieChart><c:varyColors val="1"/>{series}<c:firstSliceAng val="0"/></c:pieChart>"#),
         "rosca" => format!(r#"<c:doughnutChart><c:varyColors val="1"/>{series}<c:firstSliceAng val="0"/><c:holeSize val="55"/></c:doughnutChart>"#),
-        "area" => format!(r#"<c:areaChart><c:grouping val="standard"/><c:varyColors val="0"/>{series}{eixos}</c:areaChart>"#),
+        _ if base == "area" => format!(r#"<c:areaChart><c:grouping val="{agrupar}"/><c:varyColors val="0"/>{series}{eixos}</c:areaChart>"#),
         "linhas" => format!(r#"<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>{series}<c:marker val="1"/>{eixos}</c:lineChart>"#),
-        tipo => format!(r#"<c:barChart><c:barDir val="{}"/><c:grouping val="clustered"/><c:varyColors val="0"/>{series}<c:gapWidth val="80"/>{eixos}</c:barChart>"#, if tipo == "barras" { "bar" } else { "col" }),
+        "dispersao" => format!(r#"<c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>{series}{eixos}</c:scatterChart>"#),
+        "radar" => format!(r#"<c:radarChart><c:radarStyle val="filled"/><c:varyColors val="0"/>{series}{eixos}</c:radarChart>"#),
+        _ => {
+            let (agrupar, sobrepor) = if agrupar == "standard" { ("clustered", "") } else { (agrupar, r#"<c:overlap val="100"/>"#) };
+            format!(r#"<c:barChart><c:barDir val="{}"/><c:grouping val="{agrupar}"/><c:varyColors val="0"/>{series}<c:gapWidth val="80"/>{sobrepor}{eixos}</c:barChart>"#, if base == "barras" { "bar" } else { "col" })
+        }
     };
     let eixos_xml = if pizza {
         String::new()
+    } else if dispersao {
+        let eixo = |id: u32, cruza: u32, pos: &str| format!(r#"<c:valAx><c:axId val="{id}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="{pos}"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="E0E3E7"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="General" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="{cruza}"/><c:crosses val="autoZero"/><c:crossBetween val="midCat"/></c:valAx>"#);
+        format!("{}{}", eixo(1, 2, "b"), eixo(2, 1, "l"))
     } else {
-        let (pos_cat, pos_val) = if g.tipo == "barras" { ("l", "b") } else { ("b", "l") };
+        let (pos_cat, pos_val) = if base == "barras" { ("l", "b") } else { ("b", "l") };
         format!(r#"<c:catAx><c:axId val="1"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="{pos_cat}"/><c:numFmt formatCode="General" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="2"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="{pos_val}"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="E0E3E7"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="General" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="1"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>"#)
     };
     let titulo = if g.titulo.trim().is_empty() {

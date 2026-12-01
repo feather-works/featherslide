@@ -69,34 +69,34 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 ### 1.2. Formatos de arquivo — Microsoft
 
 - [/] **FTS-0027** — PPTX — apresentação Open XML. **Parcial**.
-- [ ] **FTS-0028** — PPTM — apresentação com macros. **A verificar**.
-- [ ] **FTS-0029** — PPT — formato binário legado. **A verificar**.
-- [ ] **FTS-0030** — POTX — modelo Open XML. **A verificar**.
-- [ ] **FTS-0031** — POTM — modelo com macros. **A verificar**.
-- [ ] **FTS-0032** — POT — modelo legado. **A verificar**.
-- [ ] **FTS-0033** — PPSX — apresentação de slides. **A verificar**.
-- [ ] **FTS-0034** — PPSM — apresentação de slides com macros. **A verificar**.
-- [ ] **FTS-0035** — PPS — apresentação de slides legada. **A verificar**.
-- [ ] **FTS-0036** — PPAM — suplemento com macros. **A verificar**.
-- [ ] **FTS-0037** — THMX — tema. **A verificar**.
+- [ ] **FTS-0028** — PPTM — apresentação com macros. **Pendente**.
+- [ ] **FTS-0029** — PPT — formato binário legado. **Pendente**.
+- [ ] **FTS-0030** — POTX — modelo Open XML. **Pendente**.
+- [ ] **FTS-0031** — POTM — modelo com macros. **Pendente**.
+- [ ] **FTS-0032** — POT — modelo legado. **Pendente**.
+- [ ] **FTS-0033** — PPSX — apresentação de slides. **Pendente**.
+- [ ] **FTS-0034** — PPSM — apresentação de slides com macros. **Pendente**.
+- [ ] **FTS-0035** — PPS — apresentação de slides legada. **Pendente**.
+- [ ] **FTS-0036** — PPAM — suplemento com macros. **Pendente**.
+- [ ] **FTS-0037** — THMX — tema. **Pendente**.
 
 ### 1.2. Formatos de arquivo — outros
 
 - [/] **FTS-0038** — ODP — OpenDocument Presentation. **Parcial**.
 - [/] **FTS-0039** — PDF — exportação. **Parcial**.
-- [ ] **FTS-0040** — SVG — exportação de elementos vetoriais. **A verificar**.
-- [ ] **FTS-0041** — PNG. **A verificar**.
-- [ ] **FTS-0042** — JPEG. **A verificar**.
-- [ ] **FTS-0043** — GIF. **A verificar**.
-- [ ] **FTS-0044** — TIFF. **A verificar**.
-- [ ] **FTS-0045** — BMP. **A verificar**.
-- [ ] **FTS-0046** — EMF. **A verificar**.
-- [ ] **FTS-0047** — WMF. **A verificar**.
-- [ ] **FTS-0048** — MP4. **A verificar**.
-- [ ] **FTS-0049** — WMV — compatibilidade de exportação legada. **A verificar**.
-- [ ] **FTS-0050** — RTF — importação de estruturas de texto. **A verificar**.
-- [ ] **FTS-0051** — TXT — estruturas de tópicos. **A verificar**.
-- [ ] **FTS-0052** — HTML — exportação alternativa. **A verificar**.
+- [/] **FTS-0040** — SVG — exportação de elementos vetoriais. **Parcial**.
+- [/] **FTS-0041** — PNG. **Parcial**.
+- [/] **FTS-0042** — JPEG. **Parcial**.
+- [/] **FTS-0043** — GIF. **Parcial**.
+- [ ] **FTS-0044** — TIFF. **Pendente**.
+- [/] **FTS-0045** — BMP. **Parcial**.
+- [ ] **FTS-0046** — EMF. **Pendente**.
+- [ ] **FTS-0047** — WMF. **Pendente**.
+- [ ] **FTS-0048** — MP4. **Pendente**.
+- [ ] **FTS-0049** — WMV — compatibilidade de exportação legada. **Pendente**.
+- [ ] **FTS-0050** — RTF — importação de estruturas de texto. **Pendente**.
+- [/] **FTS-0051** — TXT — estruturas de tópicos. **Parcial**.
+- [ ] **FTS-0052** — HTML — exportação alternativa. **Pendente**.
 
 ### 1.3. Propriedades do documento
 
@@ -121,24 +121,24 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 
 ### 1.4. Segurança
 
-- [ ] **FTS-0071** — Proteger com senha. **A verificar**.
-- [ ] **FTS-0072** — Criptografar apresentação. **A verificar**.
-- [ ] **FTS-0073** — Abrir em modo somente leitura. **A verificar**.
-- [ ] **FTS-0074** — Restringir edição. **A verificar**.
-- [ ] **FTS-0075** — Marcar como final. **A verificar**.
-- [ ] **FTS-0076** — Verificar assinatura digital. **A verificar**.
-- [ ] **FTS-0077** — Assinar digitalmente. **A verificar**.
-- [ ] **FTS-0078** — Verificar integridade de arquivos. **A verificar**.
-- [ ] **FTS-0079** — Inspecionar metadados. **A verificar**.
-- [ ] **FTS-0080** — Remover informações pessoais. **A verificar**.
-- [ ] **FTS-0081** — Detectar conteúdo externo. **A verificar**.
-- [ ] **FTS-0082** — Controlar vínculos externos. **A verificar**.
-- [ ] **FTS-0083** — Bloquear macros não confiáveis. **A verificar**.
-- [ ] **FTS-0084** — Isolar objetos incorporados potencialmente perigosos. **A verificar**.
-- [/] **FTS-0085** — Tratar arquivos malformados. **Parcial**.
-- [/] **FTS-0086** — Impedir extração fora do diretório ao abrir pacotes ZIP. **Parcial**.
-- [ ] **FTS-0087** — Limitar tamanho de recursos incorporados. **Pendente**.
-- [ ] **FTS-0088** — Detectar referências externas não confiáveis. **A verificar**.
+- [ ] **FTS-0071** — Proteger com senha. **Pendente**.
+- [ ] **FTS-0072** — Criptografar apresentação. **Pendente**.
+- [x] **FTS-0073** — Abrir em modo somente leitura. **Feito**.
+- [/] **FTS-0074** — Restringir edição. **Parcial**.
+- [ ] **FTS-0075** — Marcar como final. **Pendente**.
+- [ ] **FTS-0076** — Verificar assinatura digital. **Pendente**.
+- [ ] **FTS-0077** — Assinar digitalmente. **Pendente**.
+- [/] **FTS-0078** — Verificar integridade de arquivos. **Parcial**.
+- [/] **FTS-0079** — Inspecionar metadados. **Parcial**.
+- [/] **FTS-0080** — Remover informações pessoais. **Parcial**.
+- [/] **FTS-0081** — Detectar conteúdo externo. **Parcial**.
+- [/] **FTS-0082** — Controlar vínculos externos. **Parcial**.
+- [/] **FTS-0083** — Bloquear macros não confiáveis. **Parcial**.
+- [/] **FTS-0084** — Isolar objetos incorporados potencialmente perigosos. **Parcial**.
+- [x] **FTS-0085** — Tratar arquivos malformados. **Feito**.
+- [x] **FTS-0086** — Impedir extração fora do diretório ao abrir pacotes ZIP. **Feito**.
+- [x] **FTS-0087** — Limitar tamanho de recursos incorporados. **Feito**.
+- [/] **FTS-0088** — Detectar referências externas não confiáveis. **Parcial**.
 
 ## 2. Gerenciamento de slides
 
@@ -210,18 +210,18 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 - [x] **FTS-0139** — Exibição normal. **Feito**.
 - [x] **FTS-0140** — Classificador de slides. **Feito**.
 - [x] **FTS-0141** — Estrutura de tópicos. **Feito**.
-- [ ] **FTS-0142** — Página de anotações. **A verificar**.
+- [ ] **FTS-0142** — Página de anotações. **Pendente**.
 - [x] **FTS-0143** — Modo de leitura. **Feito**.
 - [x] **FTS-0144** — Apresentação em tela cheia. **Feito**.
-- [/] **FTS-0145** — Exibição do apresentador. **Parcial**.
-- [ ] **FTS-0146** — Slide Mestre. **A verificar**.
-- [ ] **FTS-0147** — Folheto Mestre. **A verificar**.
-- [ ] **FTS-0148** — Anotações Mestras. **A verificar**.
+- [x] **FTS-0145** — Exibição do apresentador. **Feito**.
+- [/] **FTS-0146** — Slide Mestre. **Parcial**.
+- [ ] **FTS-0147** — Folheto Mestre. **Pendente**.
+- [ ] **FTS-0148** — Anotações Mestras. **Pendente**.
 
 ### 3.2. Interface
 
 - [x] **FTS-0149** — Faixa de opções. **Feito**.
-- [ ] **FTS-0150** — Barra de ferramentas de acesso rápido. **A verificar**.
+- [/] **FTS-0150** — Barra de ferramentas de acesso rápido. **Parcial**.
 - [x] **FTS-0151** — Barra de título. **Feito**.
 - [x] **FTS-0152** — Barra de status. **Feito**.
 - [x] **FTS-0153** — Painel de miniaturas. **Feito**.
@@ -229,44 +229,44 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 - [x] **FTS-0155** — Painel de seleção. **Feito**.
 - [x] **FTS-0156** — Painel de animações. **Feito**.
 - [/] **FTS-0157** — Painel de formatação. **Parcial**.
-- [ ] **FTS-0158** — Painel de comentários. **A verificar**.
-- [ ] **FTS-0159** — Painel de acessibilidade. **A verificar**.
+- [/] **FTS-0158** — Painel de comentários. **Parcial**.
+- [/] **FTS-0159** — Painel de acessibilidade. **Parcial**.
 - [x] **FTS-0160** — Menu contextual. **Feito**.
 - [x] **FTS-0161** — Menus de ferramentas contextuais. **Feito**.
 - [ ] **FTS-0162** — Pesquisa de comandos. **Pendente**.
-- [ ] **FTS-0163** — Personalização da barra de ferramentas. **A verificar**.
+- [ ] **FTS-0163** — Personalização da barra de ferramentas. **Pendente**.
 - [x] **FTS-0164** — Personalização de atalhos. **Feito**.
-- [ ] **FTS-0165** — Interface compacta. **A verificar**.
+- [/] **FTS-0165** — Interface compacta. **Parcial**.
 - [x] **FTS-0166** — Modo claro. **Feito**.
 - [x] **FTS-0167** — Modo escuro. **Feito**.
-- [ ] **FTS-0168** — Redimensionamento de painéis. **A verificar**.
+- [ ] **FTS-0168** — Redimensionamento de painéis. **Pendente**.
 - [x] **FTS-0169** — Zoom da área de edição. **Feito**.
 - [x] **FTS-0170** — Ajustar slide à janela. **Feito**.
 - [x] **FTS-0171** — Rolagem horizontal e vertical. **Feito**.
-- [/] **FTS-0172** — Exibição em múltiplos monitores. **Parcial**.
-- [ ] **FTS-0173** — Múltiplas janelas para o mesmo arquivo. **A verificar**.
+- [x] **FTS-0172** — Exibição em múltiplos monitores. **Feito**.
+- [ ] **FTS-0173** — Múltiplas janelas para o mesmo arquivo. **Pendente**.
 
 ### 3.3. Auxiliares de edição
 
 - [x] **FTS-0174** — Régua horizontal. **Feito**.
 - [x] **FTS-0175** — Régua vertical. **Feito**.
 - [x] **FTS-0176** — Guias. **Feito**.
-- [ ] **FTS-0177** — Guias inteligentes. **A verificar**.
+- [x] **FTS-0177** — Guias inteligentes. **Feito**.
 - [x] **FTS-0178** — Grade. **Feito**.
-- [ ] **FTS-0179** — Ajustar à grade. **A verificar**.
-- [ ] **FTS-0180** — Ajustar às guias. **A verificar**.
-- [ ] **FTS-0181** — Ajustar aos objetos. **A verificar**.
+- [ ] **FTS-0179** — Ajustar à grade. **Pendente**.
+- [/] **FTS-0180** — Ajustar às guias. **Parcial**.
+- [x] **FTS-0181** — Ajustar aos objetos. **Feito**.
 - [x] **FTS-0182** — Exibir limites dos objetos. **Feito**.
-- [ ] **FTS-0183** — Exibir marcadores de posição. **A verificar**.
+- [/] **FTS-0183** — Exibir marcadores de posição. **Parcial**.
 - [x] **FTS-0184** — Alinhar objetos. **Feito**.
 - [x] **FTS-0185** — Distribuir objetos. **Feito**.
-- [ ] **FTS-0186** — Mostrar distância entre objetos. **A verificar**.
-- [ ] **FTS-0187** — Mostrar dimensões. **A verificar**.
-- [ ] **FTS-0188** — Coordenadas de posição. **A verificar**.
+- [ ] **FTS-0186** — Mostrar distância entre objetos. **Pendente**.
+- [ ] **FTS-0187** — Mostrar dimensões. **Pendente**.
+- [ ] **FTS-0188** — Coordenadas de posição. **Pendente**.
 - [x] **FTS-0189** — Seleção por área. **Feito**.
 - [x] **FTS-0190** — Seleção múltipla. **Feito**.
-- [ ] **FTS-0191** — Seleção de objetos sobrepostos. **A verificar**.
-- [ ] **FTS-0192** — Bloqueio de objetos. **A verificar**.
+- [x] **FTS-0191** — Seleção de objetos sobrepostos. **Feito**.
+- [ ] **FTS-0192** — Bloqueio de objetos. **Pendente**.
 - [x] **FTS-0193** — Agrupamento. **Feito**.
 - [x] **FTS-0194** — Desagrupamento. **Feito**.
 
@@ -279,13 +279,13 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 - [x] **FTS-0196** — Texto em formas. **Feito**.
 - [x] **FTS-0197** — Texto em marcadores de posição. **Feito**.
 - [/] **FTS-0198** — WordArt. **Parcial**.
-- [ ] **FTS-0199** — Texto vertical. **A verificar**.
+- [ ] **FTS-0199** — Texto vertical. **Pendente**.
 - [x] **FTS-0200** — Texto horizontal. **Feito**.
 - [x] **FTS-0201** — Texto rotacionado. **Feito**.
-- [ ] **FTS-0202** — Texto empilhado. **A verificar**.
+- [ ] **FTS-0202** — Texto empilhado. **Pendente**.
 - [x] **FTS-0203** — Texto em tabelas. **Feito**.
-- [ ] **FTS-0204** — Texto em SmartArt. **A verificar**.
-- [ ] **FTS-0205** — Texto em gráficos. **A verificar**.
+- [/] **FTS-0204** — Texto em SmartArt. **Parcial**.
+- [x] **FTS-0205** — Texto em gráficos. **Feito**.
 - [x] **FTS-0206** — Inserção de símbolos. **Feito**.
 - [x] **FTS-0207** — Inserção de caracteres Unicode. **Feito**.
 - [/] **FTS-0208** — Inserção de equações. **Parcial**.
@@ -309,14 +309,14 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 - [/] **FTS-0223** — Espaçamento entre caracteres. **Parcial** (cinco níveis (-2 a 4 pt) por caixa; sem kerning; aceite visual pendente).
 - [ ] **FTS-0224** — Kerning. **Pendente**.
 - [x] **FTS-0225** — Cor. **Feito**.
-- [ ] **FTS-0226** — Transparência. **A verificar**.
+- [x] **FTS-0226** — Transparência. **Feito**.
 - [x] **FTS-0227** — Realce. **Feito**.
-- [ ] **FTS-0228** — Sombra. **A verificar**.
-- [ ] **FTS-0229** — Contorno. **A verificar**.
+- [/] **FTS-0228** — Sombra. **Parcial**.
+- [/] **FTS-0229** — Contorno. **Parcial**.
 - [ ] **FTS-0230** — Preenchimento gradiente. **Pendente**.
-- [ ] **FTS-0231** — Efeitos de texto. **A verificar**.
+- [/] **FTS-0231** — Efeitos de texto. **Parcial**.
 - [x] **FTS-0232** — Limpar formatação. **Feito**.
-- [ ] **FTS-0233** — Substituir fontes. **A verificar**.
+- [/] **FTS-0233** — Substituir fontes. **Parcial**.
 - [/] **FTS-0234** — Incorporar fontes ao documento. **Parcial**.
 
 ### 4.3. Formatação de parágrafos
@@ -325,37 +325,37 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 - [x] **FTS-0236** — Centralizar. **Feito**.
 - [x] **FTS-0237** — Alinhamento à direita. **Feito**.
 - [x] **FTS-0238** — Justificar. **Feito**.
-- [ ] **FTS-0239** — Recuo esquerdo. **A verificar**.
-- [ ] **FTS-0240** — Recuo direito. **A verificar**.
-- [ ] **FTS-0241** — Recuo da primeira linha. **A verificar**.
-- [ ] **FTS-0242** — Recuo suspenso. **A verificar**.
-- [ ] **FTS-0243** — Espaçamento antes do parágrafo. **A verificar**.
-- [ ] **FTS-0244** — Espaçamento depois do parágrafo. **A verificar**.
+- [/] **FTS-0239** — Recuo esquerdo. **Parcial**.
+- [ ] **FTS-0240** — Recuo direito. **Pendente**.
+- [ ] **FTS-0241** — Recuo da primeira linha. **Pendente**.
+- [ ] **FTS-0242** — Recuo suspenso. **Pendente**.
+- [ ] **FTS-0243** — Espaçamento antes do parágrafo. **Pendente**.
+- [ ] **FTS-0244** — Espaçamento depois do parágrafo. **Pendente**.
 - [x] **FTS-0245** — Espaçamento entre linhas. **Feito**.
-- [ ] **FTS-0246** — Tabulações. **A verificar**.
+- [ ] **FTS-0246** — Tabulações. **Pendente**.
 - [x] **FTS-0247** — Marcadores. **Feito**.
 - [x] **FTS-0248** — Numeração. **Feito**.
-- [ ] **FTS-0249** — Marcadores personalizados. **A verificar**.
-- [ ] **FTS-0250** — Imagens como marcadores. **A verificar**.
+- [ ] **FTS-0249** — Marcadores personalizados. **Pendente**.
+- [ ] **FTS-0250** — Imagens como marcadores. **Pendente**.
 - [/] **FTS-0251** — Alterar nível de lista. **Parcial** (Aumentar/Diminuir recuo na faixa: linhas do trecho em edição ou caixa inteira, quatro espaços por nível; aceite visual pendente).
 - [x] **FTS-0252** — Dividir em colunas. **Feito**.
 - [x] **FTS-0253** — Direção do texto. **Feito**.
-- [ ] **FTS-0254** — Espaçamento entre colunas. **A verificar**.
+- [ ] **FTS-0254** — Espaçamento entre colunas. **Pendente**.
 - [x] **FTS-0255** — Alinhamento vertical. **Feito**.
 
 ### 4.4. Comportamento da caixa de texto
 
-- [ ] **FTS-0256** — Ajustar texto automaticamente. **A verificar**.
+- [/] **FTS-0256** — Ajustar texto automaticamente. **Parcial**.
 - [/] **FTS-0257** — Reduzir texto quando ultrapassa os limites. **Parcial**: caixas do layout (título, subtítulo, corpo) encolhem a letra até 40 % (`quadro::escala_do_texto`), o `.pptx` leva `normAutofit fontScale`; caixa livre não encolhe e não há opção para desligar.
 - [/] **FTS-0258** — Redimensionar forma para ajustar ao texto. **Parcial**: a caixa de texto livre cresce para baixo quando o texto passa (`quadro::altura_para_caber`, em `texto_definir`); não encolhe e formas com texto não crescem.
-- [ ] **FTS-0259** — Não ajustar automaticamente. **A verificar**.
-- [ ] **FTS-0260** — Definir margens internas. **A verificar**.
+- [ ] **FTS-0259** — Não ajustar automaticamente. **Pendente**.
+- [/] **FTS-0260** — Definir margens internas. **Parcial**.
 - [x] **FTS-0261** — Quebra automática de linha. **Feito**.
 - [x] **FTS-0262** — Rotação do texto. **Feito**.
 - [x] **FTS-0263** — Alinhamento interno. **Feito**.
-- [ ] **FTS-0264** — Controle de transbordamento. **A verificar**.
+- [/] **FTS-0264** — Controle de transbordamento. **Parcial**.
 - [x] **FTS-0265** — Controle de espaçamento entre linhas. **Feito**.
-- [ ] **FTS-0266** — Controle de layout para escrita bidirecional. **A verificar**.
+- [ ] **FTS-0266** — Controle de layout para escrita bidirecional. **Pendente**.
 
 ### 4.5. Ferramentas
 
@@ -454,22 +454,22 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 - [x] **FTS-0344** — Mover. **Feito**.
 - [x] **FTS-0345** — Redimensionar. **Feito**.
 - [x] **FTS-0346** — Rotacionar. **Feito**.
-- [ ] **FTS-0347** — Inverter horizontalmente. **A verificar**.
-- [ ] **FTS-0348** — Inverter verticalmente. **A verificar**.
+- [/] **FTS-0347** — Inverter horizontalmente. **Parcial**.
+- [/] **FTS-0348** — Inverter verticalmente. **Parcial**.
 - [ ] **FTS-0349** — Editar pontos. **Pendente**.
 - [ ] **FTS-0350** — Adicionar ponto. **Pendente**.
 - [ ] **FTS-0351** — Remover ponto. **Pendente**.
 - [ ] **FTS-0352** — Converter segmento em curva. **Pendente**.
 - [ ] **FTS-0353** — Converter segmento em linha reta. **Pendente**.
 - [ ] **FTS-0354** — Ajustar alças Bézier. **Pendente**.
-- [ ] **FTS-0355** — Alterar tipo de forma. **A verificar**.
+- [ ] **FTS-0355** — Alterar tipo de forma. **Pendente**.
 - [x] **FTS-0356** — Modificar proporção. **Feito**.
 - [x] **FTS-0357** — Ajustar cantos arredondados. **Feito**.
 - [x] **FTS-0358** — Agrupar formas. **Feito**.
 - [x] **FTS-0359** — Desagrupar formas. **Feito**.
-- [ ] **FTS-0360** — Reagrupar formas. **A verificar**.
+- [ ] **FTS-0360** — Reagrupar formas. **Pendente**.
 - [x] **FTS-0361** — Ordenar camadas. **Feito**.
-- [ ] **FTS-0362** — Definir forma padrão. **A verificar**.
+- [ ] **FTS-0362** — Definir forma padrão. **Pendente**.
 
 ### 5.5. Operações booleanas
 
@@ -484,15 +484,15 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 - [x] **FTS-0368** — Sem preenchimento. **Feito**.
 - [x] **FTS-0369** — Cor sólida. **Feito**.
 - [x] **FTS-0370** — Transparência. **Feito**.
-- [ ] **FTS-0371** — Gradiente linear. **Pendente**.
-- [ ] **FTS-0372** — Gradiente radial. **Pendente**.
+- [x] **FTS-0371** — Gradiente linear. **Feito**.
+- [x] **FTS-0372** — Gradiente radial. **Feito**.
 - [ ] **FTS-0373** — Gradiente retangular. **Pendente**.
 - [ ] **FTS-0374** — Gradiente de caminho. **Pendente**.
-- [ ] **FTS-0375** — Múltiplas paradas de gradiente. **Pendente**.
-- [ ] **FTS-0376** — Imagem como preenchimento. **A verificar**.
-- [ ] **FTS-0377** — Textura. **Pendente**.
-- [ ] **FTS-0378** — Padrões. **Pendente**.
-- [ ] **FTS-0379** — Cor do tema. **A verificar**.
+- [x] **FTS-0375** — Múltiplas paradas de gradiente. **Feito**.
+- [/] **FTS-0376** — Imagem como preenchimento. **Parcial**.
+- [/] **FTS-0377** — Textura. **Parcial**.
+- [/] **FTS-0378** — Padrões. **Parcial**.
+- [/] **FTS-0379** — Cor do tema. **Parcial**.
 - [x] **FTS-0380** — Cor personalizada. **Feito**.
 - [x] **FTS-0381** — Conta-gotas. **Feito**.
 
@@ -500,31 +500,31 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 
 - [x] **FTS-0382** — Cor. **Feito**.
 - [x] **FTS-0383** — Espessura. **Feito**.
-- [ ] **FTS-0384** — Transparência. **A verificar**.
+- [x] **FTS-0384** — Transparência. **Feito**.
 - [x] **FTS-0385** — Linha contínua. **Feito**.
-- [ ] **FTS-0386** — Linha tracejada. **A verificar**.
-- [ ] **FTS-0387** — Linha pontilhada. **A verificar**.
-- [ ] **FTS-0388** — Estilos compostos. **A verificar**.
-- [ ] **FTS-0389** — Extremidades arredondadas. **A verificar**.
-- [ ] **FTS-0390** — Extremidades quadradas. **A verificar**.
-- [ ] **FTS-0391** — Junções de linha. **A verificar**.
-- [ ] **FTS-0392** — Setas nas extremidades. **A verificar**.
-- [ ] **FTS-0393** — Estilos de conectores. **A verificar**.
+- [ ] **FTS-0386** — Linha tracejada. **Pendente**.
+- [ ] **FTS-0387** — Linha pontilhada. **Pendente**.
+- [ ] **FTS-0388** — Estilos compostos. **Pendente**.
+- [ ] **FTS-0389** — Extremidades arredondadas. **Pendente**.
+- [ ] **FTS-0390** — Extremidades quadradas. **Pendente**.
+- [ ] **FTS-0391** — Junções de linha. **Pendente**.
+- [ ] **FTS-0392** — Setas nas extremidades. **Pendente**.
+- [x] **FTS-0393** — Estilos de conectores. **Feito**.
 
 ### 5.8. Efeitos
 
-- [/] **FTS-0394** — Sombra externa. **Parcial**.
-- [ ] **FTS-0395** — Sombra interna. **A verificar**.
-- [ ] **FTS-0396** — Reflexo. **A verificar**.
-- [ ] **FTS-0397** — Brilho. **A verificar**.
-- [ ] **FTS-0398** — Bordas suaves. **A verificar**.
-- [ ] **FTS-0399** — Chanfro. **A verificar**.
-- [ ] **FTS-0400** — Extrusão 3D. **A verificar**.
-- [ ] **FTS-0401** — Rotação 3D. **A verificar**.
-- [ ] **FTS-0402** — Materiais. **A verificar**.
-- [ ] **FTS-0403** — Iluminação. **A verificar**.
-- [ ] **FTS-0404** — Profundidade. **A verificar**.
-- [ ] **FTS-0405** — Perspectiva. **A verificar**.
+- [x] **FTS-0394** — Sombra externa. **Feito**.
+- [ ] **FTS-0395** — Sombra interna. **Pendente**.
+- [/] **FTS-0396** — Reflexo. **Parcial**.
+- [/] **FTS-0397** — Brilho. **Parcial**.
+- [ ] **FTS-0398** — Bordas suaves. **Pendente**.
+- [ ] **FTS-0399** — Chanfro. **Pendente**.
+- [ ] **FTS-0400** — Extrusão 3D. **Pendente**.
+- [ ] **FTS-0401** — Rotação 3D. **Pendente**.
+- [ ] **FTS-0402** — Materiais. **Pendente**.
+- [ ] **FTS-0403** — Iluminação. **Pendente**.
+- [ ] **FTS-0404** — Profundidade. **Pendente**.
+- [/] **FTS-0405** — Perspectiva. **Parcial**.
 
 ## 6. Imagens e gráficos vetoriais
 
@@ -534,7 +534,7 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 - [x] **FTS-0406** — Imagem local. **Feito**.
 - [ ] **FTS-0407** — Imagem online. **Cancelado**.
 - [ ] **FTS-0408** — Imagem de biblioteca. **Cancelado**.
-- [ ] **FTS-0409** — Imagem da área de transferência. **A verificar**.
+- [x] **FTS-0409** — Imagem da área de transferência. **Feito**.
 - [ ] **FTS-0410** — Captura de tela. **A verificar**.
 - [ ] **FTS-0411** — Recorte de tela. **A verificar**.
 - [ ] **FTS-0412** — Álbum de fotografias. **Cancelado**.
@@ -603,8 +603,8 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [x] **FTS-0457** — Inserir coluna. **Feito**.
 - [x] **FTS-0458** — Excluir linha. **Feito**.
 - [x] **FTS-0459** — Excluir coluna. **Feito**.
-- [ ] **FTS-0460** — Mesclar células. **Pendente**.
-- [ ] **FTS-0461** — Dividir células. **Pendente**.
+- [x] **FTS-0460** — Mesclar células. **Feito**.
+- [x] **FTS-0461** — Dividir células. **Feito**.
 - [/] **FTS-0462** — Redimensionar linhas. **Parcial**: arrastar a divisa entre duas linhas da tabela selecionada (mínimo 12 pt, um Ctrl+Z); alturas em `Elemento::ajustes` depois das larguras (`dados::fracoes_linhas`), `.fsdz` e `.pptx` (`a:tr h`). A linha não cresce sozinha com o texto da célula.
 - [/] **FTS-0463** — Redimensionar colunas. **Parcial**: com a tabela selecionada, arrastar a divisa entre duas colunas muda as duas (mínimo 12 pt, um Ctrl+Z); larguras em `Elemento::ajustes[3..]` (`dados::fracoes_colunas`), no `.fsdz` e no `.pptx` (`a:gridCol`, ida e volta). Coluna ou linha inserida/apagada mantém as medidas das outras (`dados::seguir_medidas`); tabela girada não arrasta. O cursor vira seta de coluna sobre a divisa.
 - [x] **FTS-0464** — Distribuir linhas. **Feito**: Inserir → Tabela selecionada → Distribuir (e o menu do botão direito) iguala linhas e colunas num Ctrl+Z (`Sessao::tabela_distribuir`).
@@ -612,12 +612,12 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [x] **FTS-0466** — Ajustar dimensões da tabela. **Feito**.
 - [x] **FTS-0467** — Alterar largura das bordas. **Feito** (Inserir → Bordas da tabela: passos de 0,5 pt entre 0 e 50 pt; zero oculta as bordas. Desfazer/refazer e persistência .fsdz.).
 - [x] **FTS-0468** — Selecionar célula. **Feito**.
-- [ ] **FTS-0469** — Selecionar linha. **A verificar**.
+- [x] **FTS-0469** — Selecionar linha. **Feito**.
 - [ ] **FTS-0470** — Selecionar coluna. **A verificar**.
 - [x] **FTS-0471** — Selecionar tabela inteira. **Feito**.
 - [x] **FTS-0472** — Mover tabela. **Feito**.
 - [x] **FTS-0473** — Duplicar tabela. **Feito**.
-- [ ] **FTS-0474** — Copiar tabela de outro documento. **A verificar**.
+- [/] **FTS-0474** — Copiar tabela de outro documento. **Parcial**.
 
 ### 7.2. Formatação
 
@@ -629,12 +629,12 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [ ] **FTS-0480** — Última coluna destacada. **A verificar**.
 - [x] **FTS-0481** — Linhas alternadas. **Feito**.
 - [ ] **FTS-0482** — Colunas alternadas. **A verificar**.
-- [ ] **FTS-0483** — Preenchimento de células. **A verificar**.
+- [/] **FTS-0483** — Preenchimento de células. **Parcial**.
 - [ ] **FTS-0484** — Bordas individuais. **A verificar**.
 - [ ] **FTS-0485** — Bordas externas. **A verificar**.
 - [ ] **FTS-0486** — Bordas internas. **A verificar**.
-- [ ] **FTS-0487** — Remover bordas. **A verificar**.
-- [ ] **FTS-0488** — Alinhamento horizontal. **A verificar**.
+- [x] **FTS-0487** — Remover bordas. **Feito**.
+- [/] **FTS-0488** — Alinhamento horizontal. **Parcial**.
 - [ ] **FTS-0489** — Alinhamento vertical. **A verificar**.
 - [ ] **FTS-0490** — Margens internas. **A verificar**.
 - [ ] **FTS-0491** — Direção do texto. **A verificar**.
@@ -656,89 +656,89 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 ### 8.1. Tipos — colunas
 
 - [x] **FTS-0500** — Colunas agrupadas. **Feito**.
-- [ ] **FTS-0501** — Colunas empilhadas. **Pendente**.
-- [ ] **FTS-0502** — Colunas 100% empilhadas. **Pendente**.
-- [ ] **FTS-0503** — Colunas 3D. **Pendente**.
+- [x] **FTS-0501** — Colunas empilhadas. **Feito**.
+- [x] **FTS-0502** — Colunas 100% empilhadas. **Feito**.
+- [ ] **FTS-0503** — Colunas 3D. **Fora da v1.0**.
 
 ### 8.1. Tipos — barras
 
 - [x] **FTS-0504** — Barras agrupadas. **Feito**.
-- [ ] **FTS-0505** — Barras empilhadas. **Pendente**.
-- [ ] **FTS-0506** — Barras 100% empilhadas. **Pendente**.
-- [ ] **FTS-0507** — Barras 3D. **Pendente**.
+- [x] **FTS-0505** — Barras empilhadas. **Feito**.
+- [x] **FTS-0506** — Barras 100% empilhadas. **Feito**.
+- [ ] **FTS-0507** — Barras 3D. **Fora da v1.0**.
 
 ### 8.1. Tipos — linhas
 
 - [x] **FTS-0508** — Linhas simples. **Feito**.
-- [ ] **FTS-0509** — Linhas com marcadores. **Pendente**.
+- [x] **FTS-0509** — Linhas com marcadores. **Feito**.
 - [ ] **FTS-0510** — Linhas empilhadas. **Pendente**.
 - [ ] **FTS-0511** — Linhas 100% empilhadas. **Pendente**.
-- [ ] **FTS-0512** — Linhas 3D. **Pendente**.
+- [ ] **FTS-0512** — Linhas 3D. **Fora da v1.0**.
 
 ### 8.1. Tipos — áreas
 
-- [ ] **FTS-0513** — Área simples. **Pendente**.
-- [ ] **FTS-0514** — Área empilhada. **Pendente**.
-- [ ] **FTS-0515** — Área 100% empilhada. **Pendente**.
-- [ ] **FTS-0516** — Área 3D. **Pendente**.
+- [x] **FTS-0513** — Área simples. **Feito**.
+- [x] **FTS-0514** — Área empilhada. **Feito**.
+- [x] **FTS-0515** — Área 100% empilhada. **Feito**.
+- [ ] **FTS-0516** — Área 3D. **Fora da v1.0**.
 
 ### 8.1. Tipos — pizza e rosca
 
 - [x] **FTS-0517** — Pizza. **Feito**.
-- [ ] **FTS-0518** — Pizza 3D. **Pendente**.
+- [ ] **FTS-0518** — Pizza 3D. **Fora da v1.0**.
 - [ ] **FTS-0519** — Pizza destacada. **Pendente**.
-- [ ] **FTS-0520** — Pizza de pizza. **Pendente**.
-- [ ] **FTS-0521** — Barra de pizza. **Pendente**.
-- [ ] **FTS-0522** — Rosca. **Pendente**.
+- [ ] **FTS-0520** — Pizza de pizza. **Fora da v1.0**.
+- [ ] **FTS-0521** — Barra de pizza. **Fora da v1.0**.
+- [x] **FTS-0522** — Rosca. **Feito**.
 
 ### 8.1. Tipos — dispersão
 
-- [ ] **FTS-0523** — Dispersão XY. **Pendente**.
+- [x] **FTS-0523** — Dispersão XY. **Feito**.
 - [ ] **FTS-0524** — Dispersão com linhas. **Pendente**.
-- [ ] **FTS-0525** — Dispersão com marcadores. **Pendente**.
+- [x] **FTS-0525** — Dispersão com marcadores. **Feito**.
 - [ ] **FTS-0526** — Dispersão com linhas suaves. **Pendente**.
 
 ### 8.1. Tipos — estatísticos
 
-- [ ] **FTS-0527** — Histograma. **Pendente**.
-- [ ] **FTS-0528** — Pareto. **Pendente**.
-- [ ] **FTS-0529** — Caixa e bigodes. **Pendente**.
-- [ ] **FTS-0530** — Cascata. **Pendente**.
+- [ ] **FTS-0527** — Histograma. **Fora da v1.0**.
+- [ ] **FTS-0528** — Pareto. **Fora da v1.0**.
+- [ ] **FTS-0529** — Caixa e bigodes. **Fora da v1.0**.
+- [ ] **FTS-0530** — Cascata. **Fora da v1.0**.
 
 ### 8.1. Tipos — hierárquicos
 
-- [ ] **FTS-0531** — Mapa de árvore. **Pendente**.
-- [ ] **FTS-0532** — Explosão solar. **Pendente**.
+- [ ] **FTS-0531** — Mapa de árvore. **Fora da v1.0**.
+- [ ] **FTS-0532** — Explosão solar. **Fora da v1.0**.
 
 ### 8.1. Tipos — financeiros
 
-- [ ] **FTS-0533** — Máxima, mínima e fechamento. **Pendente**.
-- [ ] **FTS-0534** — Abertura, máxima, mínima e fechamento. **Pendente**.
-- [ ] **FTS-0535** — Variações com volume. **Pendente**.
+- [ ] **FTS-0533** — Máxima, mínima e fechamento. **Fora da v1.0**.
+- [ ] **FTS-0534** — Abertura, máxima, mínima e fechamento. **Fora da v1.0**.
+- [ ] **FTS-0535** — Variações com volume. **Fora da v1.0**.
 
 ### 8.1. Tipos — outros
 
-- [ ] **FTS-0536** — Bolhas. **Pendente**.
-- [ ] **FTS-0537** — Bolhas 3D. **Pendente**.
-- [ ] **FTS-0538** — Radar. **Pendente**.
-- [ ] **FTS-0539** — Radar preenchido. **Pendente**.
-- [ ] **FTS-0540** — Superfície. **Pendente**.
-- [ ] **FTS-0541** — Contorno. **Pendente**.
-- [ ] **FTS-0542** — Funil. **Pendente**.
-- [ ] **FTS-0543** — Combinação. **Pendente**.
-- [ ] **FTS-0544** — Mapa geográfico. **Pendente**.
+- [ ] **FTS-0536** — Bolhas. **Fora da v1.0**.
+- [ ] **FTS-0537** — Bolhas 3D. **Fora da v1.0**.
+- [x] **FTS-0538** — Radar. **Feito**.
+- [x] **FTS-0539** — Radar preenchido. **Feito**.
+- [ ] **FTS-0540** — Superfície. **Fora da v1.0**.
+- [ ] **FTS-0541** — Contorno. **Fora da v1.0**.
+- [ ] **FTS-0542** — Funil. **Fora da v1.0**.
+- [ ] **FTS-0543** — Combinação. **Fora da v1.0**.
+- [ ] **FTS-0544** — Mapa geográfico. **Fora da v1.0**.
 
 ### 8.2. Configurações dos gráficos
 
-- [/] **FTS-0545** — Adicionar séries. **Parcial**.
-- [/] **FTS-0546** — Remover séries. **Parcial**.
-- [/] **FTS-0547** — Renomear séries. **Parcial**.
-- [/] **FTS-0548** — Alterar dados. **Parcial**.
+- [x] **FTS-0545** — Adicionar séries. **Feito**.
+- [x] **FTS-0546** — Remover séries. **Feito**.
+- [x] **FTS-0547** — Renomear séries. **Feito**.
+- [x] **FTS-0548** — Alterar dados. **Feito**.
 - [/] **FTS-0549** — Editar dados em planilha. **Parcial**.
 - [ ] **FTS-0550** — Vincular dados externos. **A verificar**.
 - [ ] **FTS-0551** — Atualizar vínculos. **A verificar**.
 - [ ] **FTS-0552** — Alternar linhas e colunas. **A verificar**.
-- [/] **FTS-0553** — Alterar tipo de gráfico. **Parcial**.
+- [x] **FTS-0553** — Alterar tipo de gráfico. **Feito**.
 - [ ] **FTS-0554** — Criar gráfico combinado. **A verificar**.
 - [ ] **FTS-0555** — Configurar eixo primário. **A verificar**.
 - [ ] **FTS-0556** — Configurar eixo secundário. **A verificar**.
@@ -746,10 +746,10 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [ ] **FTS-0558** — Configurar limites dos eixos. **A verificar**.
 - [ ] **FTS-0559** — Configurar unidades. **A verificar**.
 - [ ] **FTS-0560** — Configurar eixo logarítmico. **A verificar**.
-- [/] **FTS-0561** — Configurar categorias. **Parcial**.
+- [x] **FTS-0561** — Configurar categorias. **Feito**.
 - [ ] **FTS-0562** — Configurar rótulos. **A verificar**.
 - [ ] **FTS-0563** — Configurar legenda. **A verificar**.
-- [/] **FTS-0564** — Configurar título. **Parcial**.
+- [x] **FTS-0564** — Configurar título. **Feito**.
 - [ ] **FTS-0565** — Configurar títulos dos eixos. **A verificar**.
 - [ ] **FTS-0566** — Configurar linhas de grade. **A verificar**.
 - [ ] **FTS-0567** — Configurar barras de erro. **A verificar**.
@@ -760,7 +760,7 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [ ] **FTS-0572** — Configurar preenchimentos. **A verificar**.
 - [ ] **FTS-0573** — Configurar bordas. **A verificar**.
 - [ ] **FTS-0574** — Configurar área de plotagem. **A verificar**.
-- [ ] **FTS-0575** — Configurar área do gráfico. **A verificar**.
+- [/] **FTS-0575** — Configurar área do gráfico. **Parcial**.
 - [ ] **FTS-0576** — Configurar profundidade 3D. **A verificar**.
 - [ ] **FTS-0577** — Configurar rotação 3D. **A verificar**.
 - [ ] **FTS-0578** — Configurar perspectiva. **A verificar**.
@@ -769,12 +769,12 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 ### 8.3. Linhas de tendência
 
-- [ ] **FTS-0581** — Linear. **Pendente**.
-- [ ] **FTS-0582** — Exponencial. **Pendente**.
-- [ ] **FTS-0583** — Logarítmica. **Pendente**.
-- [ ] **FTS-0584** — Polinomial. **Pendente**.
-- [ ] **FTS-0585** — Potência. **Pendente**.
-- [ ] **FTS-0586** — Média móvel. **Pendente**.
+- [ ] **FTS-0581** — Linear. **Fora da v1.0**.
+- [ ] **FTS-0582** — Exponencial. **Fora da v1.0**.
+- [ ] **FTS-0583** — Logarítmica. **Fora da v1.0**.
+- [ ] **FTS-0584** — Polinomial. **Fora da v1.0**.
+- [ ] **FTS-0585** — Potência. **Fora da v1.0**.
+- [ ] **FTS-0586** — Média móvel. **Fora da v1.0**.
 
 ## 9. SmartArt e diagramas
 
@@ -798,7 +798,7 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 ### 9.2. Operações
 
-- [ ] **FTS-0601** — Inserir SmartArt. **Pendente**.
+- [/] **FTS-0601** — Inserir SmartArt. **Parcial**.
 - [/] **FTS-0602** — Alterar layout. **Parcial** (Layouts personalizados de lista, processo, ciclo e hierarquia; não converte para todos os layouts SmartArt).
 - [ ] **FTS-0603** — Alterar estilo. **Pendente**.
 - [ ] **FTS-0604** — Alterar cores. **Pendente**.
@@ -812,10 +812,10 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [x] **FTS-0612** — Abrir painel de texto. **Feito** (Painel de diagrama personalizado com níveis reais; rascunho, adicionar/excluir, promover/rebaixar, ordenar e aplicar em uma transação).
 - [ ] **FTS-0613** — Converter texto em SmartArt. **Pendente**.
 - [ ] **FTS-0614** — Converter SmartArt em texto. **Pendente**.
-- [ ] **FTS-0615** — Converter SmartArt em formas. **Pendente**.
+- [x] **FTS-0615** — Converter SmartArt em formas. **Feito**.
 - [ ] **FTS-0616** — Aplicar efeitos 3D. **Pendente**.
 - [ ] **FTS-0617** — Inserir imagens em nós. **Pendente**.
-- [ ] **FTS-0618** — Alterar tamanho dos nós. **Pendente**.
+- [/] **FTS-0618** — Alterar tamanho dos nós. **Parcial**.
 - [ ] **FTS-0619** — Alterar distribuição. **Pendente**.
 - [ ] **FTS-0620** — Alterar direção do diagrama. **Pendente**.
 
@@ -906,23 +906,23 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 ## 12. Modelos e objetos 3D
 
-- [ ] **FTS-0682** — Importar modelo 3D. **Pendente**.
-- [ ] **FTS-0683** — Inserir modelo 3D de biblioteca. **Pendente**.
-- [ ] **FTS-0684** — Manipular rotação nos eixos X, Y e Z. **Pendente**.
-- [ ] **FTS-0685** — Ajustar escala. **Pendente**.
-- [ ] **FTS-0686** — Ajustar enquadramento. **Pendente**.
-- [ ] **FTS-0687** — Alterar ângulo de visualização. **Pendente**.
-- [ ] **FTS-0688** — Aplicar visualização predefinida. **Pendente**.
-- [ ] **FTS-0689** — Alterar perspectiva. **Pendente**.
-- [ ] **FTS-0690** — Aplicar animação de rotação. **Pendente**.
-- [ ] **FTS-0691** — Aplicar animação de entrada. **Pendente**.
-- [ ] **FTS-0692** — Aplicar animação de saída. **Pendente**.
-- [ ] **FTS-0693** — Aplicar animação de oscilação. **Pendente**.
-- [ ] **FTS-0694** — Aplicar animação de salto. **Pendente**.
-- [ ] **FTS-0695** — Preservar dados tridimensionais. **Pendente**.
-- [ ] **FTS-0696** — Gerar visualização estática para exportações. **Pendente**.
-- [ ] **FTS-0697** — Gerenciar texturas. **Pendente**.
-- [ ] **FTS-0698** — Gerenciar materiais. **Pendente**.
+- [ ] **FTS-0682** — Importar modelo 3D. **Fora da v1.0**.
+- [ ] **FTS-0683** — Inserir modelo 3D de biblioteca. **Fora da v1.0**.
+- [ ] **FTS-0684** — Manipular rotação nos eixos X, Y e Z. **Fora da v1.0**.
+- [ ] **FTS-0685** — Ajustar escala. **Fora da v1.0**.
+- [ ] **FTS-0686** — Ajustar enquadramento. **Fora da v1.0**.
+- [ ] **FTS-0687** — Alterar ângulo de visualização. **Fora da v1.0**.
+- [ ] **FTS-0688** — Aplicar visualização predefinida. **Fora da v1.0**.
+- [ ] **FTS-0689** — Alterar perspectiva. **Fora da v1.0**.
+- [ ] **FTS-0690** — Aplicar animação de rotação. **Fora da v1.0**.
+- [ ] **FTS-0691** — Aplicar animação de entrada. **Fora da v1.0**.
+- [ ] **FTS-0692** — Aplicar animação de saída. **Fora da v1.0**.
+- [ ] **FTS-0693** — Aplicar animação de oscilação. **Fora da v1.0**.
+- [ ] **FTS-0694** — Aplicar animação de salto. **Fora da v1.0**.
+- [ ] **FTS-0695** — Preservar dados tridimensionais. **Fora da v1.0**.
+- [ ] **FTS-0696** — Gerar visualização estática para exportações. **Fora da v1.0**.
+- [ ] **FTS-0697** — Gerenciar texturas. **Fora da v1.0**.
+- [ ] **FTS-0698** — Gerenciar materiais. **Fora da v1.0**.
 
 # PARTE II — ANIMAÇÕES E APRESENTAÇÕES
 
@@ -935,11 +935,11 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [/] **FTS-0699** — Cortar. **Parcial**.
 - [x] **FTS-0700** — Esmaecer. **Feito**.
 - [x] **FTS-0701** — Empurrar. **Feito**.
-- [ ] **FTS-0702** — Apagar. **Pendente**.
+- [/] **FTS-0702** — Apagar. **Parcial**.
 - [ ] **FTS-0703** — Dividir. **Pendente**.
 - [x] **FTS-0704** — Revelar. **Feito**.
-- [ ] **FTS-0705** — Cobrir. **Pendente**.
-- [ ] **FTS-0706** — Descobrir. **Pendente**.
+- [x] **FTS-0705** — Cobrir. **Feito**.
+- [x] **FTS-0706** — Descobrir. **Feito**.
 - [ ] **FTS-0707** — Barras aleatórias. **Pendente**.
 - [ ] **FTS-0708** — Forma. **Pendente**.
 - [ ] **FTS-0709** — Flash. **Pendente**.
@@ -972,20 +972,20 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 ### 13.3. Morph / Transformar
 
-- [ ] **FTS-0733** — Interpolação de posição. **Pendente**.
-- [ ] **FTS-0734** — Interpolação de tamanho. **Pendente**.
-- [ ] **FTS-0735** — Interpolação de rotação. **Pendente**.
-- [ ] **FTS-0736** — Interpolação de formas. **Pendente**.
-- [ ] **FTS-0737** — Interpolação de cores. **Pendente**.
-- [ ] **FTS-0738** — Interpolação de transparência. **Pendente**.
-- [ ] **FTS-0739** — Interpolação de propriedades compatíveis. **Pendente**.
-- [ ] **FTS-0740** — Correspondência automática de objetos. **Pendente**.
-- [ ] **FTS-0741** — Correspondência por identificadores. **Pendente**.
-- [ ] **FTS-0742** — Correspondência de texto. **Pendente**.
-- [ ] **FTS-0743** — Interpolação por palavras. **Pendente**.
-- [ ] **FTS-0744** — Interpolação por caracteres. **Pendente**.
-- [ ] **FTS-0745** — Transformação de imagens. **Pendente**.
-- [ ] **FTS-0746** — Transformação de modelos 3D compatíveis. **Pendente**.
+- [ ] **FTS-0733** — Interpolação de posição. **Fora da v1.0**.
+- [ ] **FTS-0734** — Interpolação de tamanho. **Fora da v1.0**.
+- [ ] **FTS-0735** — Interpolação de rotação. **Fora da v1.0**.
+- [ ] **FTS-0736** — Interpolação de formas. **Fora da v1.0**.
+- [ ] **FTS-0737** — Interpolação de cores. **Fora da v1.0**.
+- [ ] **FTS-0738** — Interpolação de transparência. **Fora da v1.0**.
+- [ ] **FTS-0739** — Interpolação de propriedades compatíveis. **Fora da v1.0**.
+- [ ] **FTS-0740** — Correspondência automática de objetos. **Fora da v1.0**.
+- [ ] **FTS-0741** — Correspondência por identificadores. **Fora da v1.0**.
+- [ ] **FTS-0742** — Correspondência de texto. **Fora da v1.0**.
+- [ ] **FTS-0743** — Interpolação por palavras. **Fora da v1.0**.
+- [ ] **FTS-0744** — Interpolação por caracteres. **Fora da v1.0**.
+- [ ] **FTS-0745** — Transformação de imagens. **Fora da v1.0**.
+- [ ] **FTS-0746** — Transformação de modelos 3D compatíveis. **Fora da v1.0**.
 
 ### 13.4. Configurações
 
@@ -1041,15 +1041,15 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 ### 14.3. Saída
 
-- [ ] **FTS-0787** — Desaparecer. **Pendente**.
-- [ ] **FTS-0788** — Esmaecer. **Pendente**.
-- [ ] **FTS-0789** — Flutuar para fora. **Pendente**.
-- [ ] **FTS-0790** — Dividir. **Pendente**.
-- [ ] **FTS-0791** — Apagar. **Pendente**.
-- [ ] **FTS-0792** — Zoom. **Pendente**.
-- [ ] **FTS-0793** — Roda. **Pendente**.
-- [ ] **FTS-0794** — Encolher. **Pendente**.
-- [ ] **FTS-0795** — Deslizar para fora. **Pendente**.
+- [x] **FTS-0787** — Desaparecer. **Feito**.
+- [x] **FTS-0788** — Esmaecer. **Feito**.
+- [x] **FTS-0789** — Flutuar para fora. **Feito**.
+- [x] **FTS-0790** — Dividir. **Feito**.
+- [x] **FTS-0791** — Apagar. **Feito**.
+- [x] **FTS-0792** — Zoom. **Feito**.
+- [x] **FTS-0793** — Roda. **Feito**.
+- [/] **FTS-0794** — Encolher. **Parcial**.
+- [x] **FTS-0795** — Deslizar para fora. **Feito**.
 
 ### 14.4. Trajetórias
 
@@ -1075,35 +1075,35 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [x] **FTS-0812** — Definir duração. **Feito**.
 - [ ] **FTS-0813** — Repetir animação. **Pendente**.
 - [ ] **FTS-0814** — Reverter automaticamente. **Pendente**.
-- [ ] **FTS-0815** — Configurar aceleração. **A verificar**.
-- [ ] **FTS-0816** — Configurar desaceleração. **A verificar**.
+- [ ] **FTS-0815** — Configurar aceleração. **Pendente**.
+- [ ] **FTS-0816** — Configurar desaceleração. **Pendente**.
 - [x] **FTS-0817** — Definir sequência. **Feito**.
 - [x] **FTS-0818** — Reordenar animações. **Feito**.
-- [ ] **FTS-0819** — Copiar animação. **A verificar**.
+- [ ] **FTS-0819** — Copiar animação. **Pendente**.
 - [x] **FTS-0820** — Remover animação. **Feito**.
 - [ ] **FTS-0821** — Animar texto por parágrafo. **Pendente**.
 - [ ] **FTS-0822** — Animar texto por palavra. **Pendente**.
 - [ ] **FTS-0823** — Animar texto por caractere. **Pendente**.
-- [ ] **FTS-0824** — Animar elementos de gráficos. **A verificar**.
-- [ ] **FTS-0825** — Animar SmartArt por nível. **A verificar**.
+- [ ] **FTS-0824** — Animar elementos de gráficos. **Pendente**.
+- [ ] **FTS-0825** — Animar SmartArt por nível. **Pendente**.
 - [ ] **FTS-0826** — Animar grupos. **A verificar**.
-- [ ] **FTS-0827** — Definir gatilho de animação. **A verificar**.
-- [ ] **FTS-0828** — Disparar ao clicar em objeto específico. **A verificar**.
+- [ ] **FTS-0827** — Definir gatilho de animação. **Pendente**.
+- [ ] **FTS-0828** — Disparar ao clicar em objeto específico. **Pendente**.
 - [ ] **FTS-0829** — Disparar em marcador de vídeo. **Pendente**.
 - [ ] **FTS-0830** — Reproduzir som durante animação. **Pendente**.
-- [ ] **FTS-0831** — Ocultar objeto após animação. **A verificar**.
-- [ ] **FTS-0832** — Retornar à aparência original. **A verificar**.
-- [ ] **FTS-0833** — Definir comportamento ao concluir. **A verificar**.
+- [/] **FTS-0831** — Ocultar objeto após animação. **Parcial**.
+- [ ] **FTS-0832** — Retornar à aparência original. **Pendente**.
+- [ ] **FTS-0833** — Definir comportamento ao concluir. **Pendente**.
 
 ### 14.6. Linha do tempo
 
 - [x] **FTS-0834** — Visualizar todas as animações. **Feito**.
 - [x] **FTS-0835** — Selecionar animação. **Feito**.
-- [ ] **FTS-0836** — Alterar duração graficamente. **A verificar**.
+- [ ] **FTS-0836** — Alterar duração graficamente. **Pendente**.
 - [x] **FTS-0837** — Reordenar efeitos. **Feito**.
-- [ ] **FTS-0838** — Visualizar dependências. **A verificar**.
-- [ ] **FTS-0839** — Inspecionar gatilhos. **A verificar**.
-- [ ] **FTS-0840** — Visualizar animações simultâneas. **A verificar**.
+- [ ] **FTS-0838** — Visualizar dependências. **Pendente**.
+- [ ] **FTS-0839** — Inspecionar gatilhos. **Pendente**.
+- [/] **FTS-0840** — Visualizar animações simultâneas. **Parcial**.
 - [/] **FTS-0841** — Pré-visualizar sequência completa. **Parcial**.
 
 ## 15. Apresentação de slides
@@ -1113,17 +1113,17 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 - [x] **FTS-0842** — Iniciar do começo. **Feito**.
 - [x] **FTS-0843** — Iniciar do slide atual. **Feito**.
-- [ ] **FTS-0844** — Executar apresentação personalizada. **A verificar**.
-- [ ] **FTS-0845** — Executar em janela. **A verificar**.
+- [x] **FTS-0844** — Executar apresentação personalizada. **Feito**.
+- [x] **FTS-0845** — Executar em janela. **Feito**.
 - [x] **FTS-0846** — Executar em tela cheia. **Feito**.
-- [ ] **FTS-0847** — Executar em modo quiosque. **A verificar**.
-- [ ] **FTS-0848** — Repetir continuamente. **A verificar**.
-- [ ] **FTS-0849** — Usar tempos gravados. **A verificar**.
-- [ ] **FTS-0850** — Ignorar tempos gravados. **A verificar**.
-- [ ] **FTS-0851** — Usar narrações. **A verificar**.
-- [ ] **FTS-0852** — Desativar narrações. **A verificar**.
+- [ ] **FTS-0847** — Executar em modo quiosque. **Pendente**.
+- [x] **FTS-0848** — Repetir continuamente. **Feito**.
+- [x] **FTS-0849** — Usar tempos gravados. **Feito**.
+- [ ] **FTS-0850** — Ignorar tempos gravados. **Pendente**.
+- [ ] **FTS-0851** — Usar narrações. **Pendente**.
+- [ ] **FTS-0852** — Desativar narrações. **Pendente**.
 - [x] **FTS-0853** — Usar animações. **Feito**.
-- [ ] **FTS-0854** — Desativar animações. **A verificar**.
+- [ ] **FTS-0854** — Desativar animações. **Pendente**.
 
 ### 15.2. Navegação
 
@@ -1132,7 +1132,7 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [x] **FTS-0857** — Ir ao primeiro slide. **Feito** (Home).
 - [x] **FTS-0858** — Ir ao último slide. **Feito** (End; pula ocultos).
 - [x] **FTS-0859** — Ir ao slide por número. **Feito** (número + Enter).
-- [ ] **FTS-0860** — Abrir grade de slides. **A verificar**.
+- [x] **FTS-0860** — Abrir grade de slides. **Feito**.
 - [x] **FTS-0861** — Navegar por hiperlinks. **Feito**.
 - [x] **FTS-0862** — Navegar por botões de ação. **Feito**.
 - [x] **FTS-0863** — Voltar ao slide anterior. **Feito**.
@@ -1140,21 +1140,21 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 ### 15.3. Ferramentas do apresentador
 
-- [ ] **FTS-0865** — Ponteiro laser. **A verificar**.
-- [ ] **FTS-0866** — Caneta. **A verificar**.
-- [ ] **FTS-0867** — Marcador. **A verificar**.
-- [ ] **FTS-0868** — Borracha. **A verificar**.
-- [ ] **FTS-0869** — Apagar anotações. **A verificar**.
+- [x] **FTS-0865** — Ponteiro laser. **Feito**.
+- [/] **FTS-0866** — Caneta. **Parcial**.
+- [ ] **FTS-0867** — Marcador. **Pendente**.
+- [/] **FTS-0868** — Borracha. **Parcial**.
+- [x] **FTS-0869** — Apagar anotações. **Feito**.
 - [x] **FTS-0870** — Tela preta. **Feito**.
 - [x] **FTS-0871** — Tela branca. **Feito**.
-- [ ] **FTS-0872** — Ampliar região. **A verificar**.
-- [/] **FTS-0873** — Visualizar anotações. **Parcial**.
-- [/] **FTS-0874** — Visualizar próximo slide. **Parcial**.
-- [/] **FTS-0875** — Visualizar tempo decorrido. **Parcial**.
+- [ ] **FTS-0872** — Ampliar região. **Pendente**.
+- [x] **FTS-0873** — Visualizar anotações. **Feito**.
+- [x] **FTS-0874** — Visualizar próximo slide. **Feito**.
+- [x] **FTS-0875** — Visualizar tempo decorrido. **Feito**.
 - [x] **FTS-0876** — Pausar cronômetro. **Feito**.
 - [x] **FTS-0877** — Reiniciar cronômetro. **Feito**.
-- [/] **FTS-0878** — Configurar monitor. **Parcial**.
-- [ ] **FTS-0879** — Alternar monitores. **A verificar**.
+- [x] **FTS-0878** — Configurar monitor. **Feito**.
+- [/] **FTS-0879** — Alternar monitores. **Parcial**.
 - [ ] **FTS-0880** — Ocultar interface do apresentador. **A verificar**.
 
 ### 15.4. Apresentações interativas
@@ -1162,19 +1162,19 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [x] **FTS-0881** — Hiperlinks. **Feito**.
 - [x] **FTS-0882** — Botões de ação. **Feito**.
 - [x] **FTS-0883** — Navegação para slide específico. **Feito**.
-- [ ] **FTS-0884** — Navegação para seção. **A verificar**.
-- [ ] **FTS-0885** — Zoom de resumo. **A verificar**.
-- [ ] **FTS-0886** — Zoom de seção. **A verificar**.
-- [ ] **FTS-0887** — Zoom de slide. **A verificar**.
-- [ ] **FTS-0888** — Retorno automático ao slide de origem. **A verificar**.
-- [ ] **FTS-0889** — Execução de mídia por ação. **A verificar**.
+- [ ] **FTS-0884** — Navegação para seção. **Pendente**.
+- [ ] **FTS-0885** — Zoom de resumo. **Pendente**.
+- [ ] **FTS-0886** — Zoom de seção. **Pendente**.
+- [x] **FTS-0887** — Zoom de slide. **Feito**.
+- [ ] **FTS-0888** — Retorno automático ao slide de origem. **Pendente**.
+- [ ] **FTS-0889** — Execução de mídia por ação. **Pendente**.
 - [ ] **FTS-0890** — Gatilhos de animação. **Pendente**.
 - [x] **FTS-0891** — Navegação não linear. **Feito**.
 
 ## 16. Gravação, ensaio e exportação de apresentações
 
 - [x] **FTS-0892** — Testar intervalos. **Feito**.
-- [ ] **FTS-0893** — Registrar tempo por slide. **Pendente**.
+- [x] **FTS-0893** — Registrar tempo por slide. **Feito**.
 - [ ] **FTS-0894** — Gravar apresentação. **Pendente**.
 - [ ] **FTS-0895** — Gravar áudio. **Pendente**.
 - [ ] **FTS-0896** — Gravar câmera. **Pendente**.
@@ -1192,7 +1192,7 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [ ] **FTS-0908** — Exportar para GIF animado. **Pendente**.
 - [ ] **FTS-0909** — Configurar resolução. **Pendente**.
 - [ ] **FTS-0910** — Configurar quadros por segundo. **Pendente**.
-- [ ] **FTS-0911** — Configurar tempos de slides. **Pendente**.
+- [/] **FTS-0911** — Configurar tempos de slides. **Parcial**.
 - [ ] **FTS-0912** — Incorporar áudio no vídeo. **Pendente**.
 - [ ] **FTS-0913** — Incorporar animações no vídeo. **Pendente**.
 - [ ] **FTS-0914** — Incorporar transições no vídeo. **Pendente**.
@@ -1213,64 +1213,64 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [/] **FTS-0920** — Importar mestre de outra apresentação. **Parcial**.
 - [ ] **FTS-0921** — Associar layouts ao mestre. **Pendente**.
 - [ ] **FTS-0922** — Definir estilos globais de texto. **Pendente**.
-- [ ] **FTS-0923** — Definir estilos de títulos. **Pendente**.
-- [ ] **FTS-0924** — Definir estilos de corpo. **Pendente**.
-- [ ] **FTS-0925** — Definir cores globais. **Pendente**.
-- [ ] **FTS-0926** — Definir fontes globais. **Pendente**.
-- [ ] **FTS-0927** — Definir fundo global. **Pendente**.
+- [/] **FTS-0923** — Definir estilos de títulos. **Parcial**.
+- [/] **FTS-0924** — Definir estilos de corpo. **Parcial**.
+- [/] **FTS-0925** — Definir cores globais. **Parcial**.
+- [/] **FTS-0926** — Definir fontes globais. **Parcial**.
+- [/] **FTS-0927** — Definir fundo global. **Parcial**.
 - [/] **FTS-0928** — Definir objetos persistentes. **Parcial**.
-- [ ] **FTS-0929** — Configurar número do slide. **Pendente**.
-- [ ] **FTS-0930** — Configurar rodapé. **Pendente**.
-- [ ] **FTS-0931** — Configurar data e hora. **Pendente**.
+- [x] **FTS-0929** — Configurar número do slide. **Feito**.
+- [x] **FTS-0930** — Configurar rodapé. **Feito**.
+- [x] **FTS-0931** — Configurar data e hora. **Feito**.
 - [ ] **FTS-0932** — Configurar marcadores de posição. **Pendente**.
 
 ### 17.2. Layouts
 
-- [ ] **FTS-0933** — Criar layout. **A verificar**.
-- [ ] **FTS-0934** — Excluir layout. **A verificar**.
-- [ ] **FTS-0935** — Duplicar layout. **A verificar**.
-- [ ] **FTS-0936** — Renomear layout. **A verificar**.
-- [/] **FTS-0937** — Aplicar layout. **Parcial**.
-- [/] **FTS-0938** — Redefinir layout. **Parcial**.
-- [ ] **FTS-0939** — Preservar layout. **A verificar**.
+- [ ] **FTS-0933** — Criar layout. **Pendente**.
+- [ ] **FTS-0934** — Excluir layout. **Pendente**.
+- [ ] **FTS-0935** — Duplicar layout. **Pendente**.
+- [ ] **FTS-0936** — Renomear layout. **Pendente**.
+- [x] **FTS-0937** — Aplicar layout. **Feito**.
+- [x] **FTS-0938** — Redefinir layout. **Feito**.
+- [ ] **FTS-0939** — Preservar layout. **Pendente**.
 - [/] **FTS-0940** — Criar marcador de título. **Parcial**.
 - [/] **FTS-0941** — Criar marcador de corpo. **Parcial**.
-- [ ] **FTS-0942** — Criar marcador de imagem. **A verificar**.
-- [ ] **FTS-0943** — Criar marcador de tabela. **A verificar**.
-- [ ] **FTS-0944** — Criar marcador de gráfico. **A verificar**.
-- [ ] **FTS-0945** — Criar marcador de mídia. **A verificar**.
-- [ ] **FTS-0946** — Criar marcador de SmartArt. **A verificar**.
-- [ ] **FTS-0947** — Reposicionar marcadores. **A verificar**.
-- [ ] **FTS-0948** — Redimensionar marcadores. **A verificar**.
-- [ ] **FTS-0949** — Configurar herança de estilos. **A verificar**.
+- [ ] **FTS-0942** — Criar marcador de imagem. **Pendente**.
+- [ ] **FTS-0943** — Criar marcador de tabela. **Pendente**.
+- [ ] **FTS-0944** — Criar marcador de gráfico. **Pendente**.
+- [ ] **FTS-0945** — Criar marcador de mídia. **Pendente**.
+- [ ] **FTS-0946** — Criar marcador de SmartArt. **Pendente**.
+- [/] **FTS-0947** — Reposicionar marcadores. **Parcial**.
+- [/] **FTS-0948** — Redimensionar marcadores. **Parcial**.
+- [ ] **FTS-0949** — Configurar herança de estilos. **Pendente**.
 
 ### 17.3. Temas
 
-- [ ] **FTS-0950** — Criar tema. **A verificar**.
-- [ ] **FTS-0951** — Importar tema. **A verificar**.
-- [ ] **FTS-0952** — Exportar tema. **A verificar**.
+- [/] **FTS-0950** — Criar tema. **Parcial**.
+- [/] **FTS-0951** — Importar tema. **Parcial**.
+- [/] **FTS-0952** — Exportar tema. **Parcial**.
 - [x] **FTS-0953** — Aplicar tema. **Feito**.
-- [ ] **FTS-0954** — Configurar cores. **A verificar**.
-- [ ] **FTS-0955** — Configurar fontes. **A verificar**.
-- [ ] **FTS-0956** — Configurar efeitos. **A verificar**.
-- [ ] **FTS-0957** — Criar variantes. **A verificar**.
-- [ ] **FTS-0958** — Definir cores de destaque. **A verificar**.
-- [ ] **FTS-0959** — Definir cores de hiperlink. **A verificar**.
-- [ ] **FTS-0960** — Definir fontes alternativas. **A verificar**.
-- [ ] **FTS-0961** — Definir estilos padrão de objetos. **A verificar**.
-- [ ] **FTS-0962** — Preservar tema original ao importar slides. **A verificar**.
+- [ ] **FTS-0954** — Configurar cores. **Pendente**.
+- [ ] **FTS-0955** — Configurar fontes. **Pendente**.
+- [ ] **FTS-0956** — Configurar efeitos. **Pendente**.
+- [/] **FTS-0957** — Criar variantes. **Parcial**.
+- [ ] **FTS-0958** — Definir cores de destaque. **Pendente**.
+- [ ] **FTS-0959** — Definir cores de hiperlink. **Pendente**.
+- [ ] **FTS-0960** — Definir fontes alternativas. **Pendente**.
+- [ ] **FTS-0961** — Definir estilos padrão de objetos. **Pendente**.
+- [x] **FTS-0962** — Preservar tema original ao importar slides. **Feito**.
 
 ### 17.4. Folhetos e anotações mestras
 
-- [ ] **FTS-0963** — Criar layout de folheto. **A verificar**.
-- [ ] **FTS-0964** — Configurar slides por página. **A verificar**.
-- [ ] **FTS-0965** — Configurar cabeçalho. **A verificar**.
-- [ ] **FTS-0966** — Configurar rodapé. **A verificar**.
-- [ ] **FTS-0967** — Configurar orientação. **A verificar**.
-- [ ] **FTS-0968** — Configurar margens. **A verificar**.
-- [ ] **FTS-0969** — Definir aparência das anotações. **A verificar**.
-- [ ] **FTS-0970** — Configurar numeração de páginas. **A verificar**.
-- [ ] **FTS-0971** — Configurar impressão de notas. **A verificar**.
+- [ ] **FTS-0963** — Criar layout de folheto. **Pendente**.
+- [ ] **FTS-0964** — Configurar slides por página. **Pendente**.
+- [ ] **FTS-0965** — Configurar cabeçalho. **Pendente**.
+- [ ] **FTS-0966** — Configurar rodapé. **Pendente**.
+- [ ] **FTS-0967** — Configurar orientação. **Pendente**.
+- [ ] **FTS-0968** — Configurar margens. **Pendente**.
+- [ ] **FTS-0969** — Definir aparência das anotações. **Pendente**.
+- [ ] **FTS-0970** — Configurar numeração de páginas. **Pendente**.
+- [ ] **FTS-0971** — Configurar impressão de notas. **Pendente**.
 
 ## 18. Cabeçalhos, rodapés e elementos dinâmicos
 
@@ -1280,125 +1280,125 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [x] **FTS-0975** — Inserir data fixa. **Feito**.
 - [x] **FTS-0976** — Inserir data automática. **Feito**.
 - [x] **FTS-0977** — Inserir rodapé. **Feito**.
-- [ ] **FTS-0978** — Inserir texto de cabeçalho em anotações e folhetos. **A verificar**.
-- [ ] **FTS-0979** — Aplicar a um slide. **A verificar**.
+- [ ] **FTS-0978** — Inserir texto de cabeçalho em anotações e folhetos. **Pendente**.
+- [ ] **FTS-0979** — Aplicar a um slide. **Pendente**.
 - [x] **FTS-0980** — Aplicar a todos. **Feito**.
 - [x] **FTS-0981** — Excluir elementos dinâmicos. **Feito**.
-- [ ] **FTS-0982** — Definir estilos herdados. **A verificar**.
-- [ ] **FTS-0983** — Definir posicionamento. **A verificar**.
-- [ ] **FTS-0984** — Definir formatação. **A verificar**.
+- [ ] **FTS-0982** — Definir estilos herdados. **Pendente**.
+- [ ] **FTS-0983** — Definir posicionamento. **Pendente**.
+- [ ] **FTS-0984** — Definir formatação. **Pendente**.
 - [x] **FTS-0985** — Atualizar campos dinâmicos. **Feito**.
 
 ## 19. Comentários e revisão
 
 - [x] **FTS-0986** — Criar comentário. **Feito**.
-- [ ] **FTS-0987** — Editar comentário. **A verificar**.
+- [ ] **FTS-0987** — Editar comentário. **Pendente**.
 - [x] **FTS-0988** — Excluir comentário. **Feito**.
-- [ ] **FTS-0989** — Responder comentário. **A verificar**.
-- [ ] **FTS-0990** — Criar conversa encadeada. **A verificar**.
+- [ ] **FTS-0989** — Responder comentário. **Pendente**.
+- [ ] **FTS-0990** — Criar conversa encadeada. **Pendente**.
 - [x] **FTS-0991** — Resolver comentário. **Feito**.
 - [x] **FTS-0992** — Reabrir comentário. **Feito**.
-- [ ] **FTS-0993** — Mencionar usuário. **A verificar**.
-- [ ] **FTS-0994** — Associar comentário a objeto. **A verificar**.
+- [ ] **FTS-0993** — Mencionar usuário. **Pendente**.
+- [ ] **FTS-0994** — Associar comentário a objeto. **Pendente**.
 - [x] **FTS-0995** — Associar comentário a slide. **Feito**.
-- [ ] **FTS-0996** — Navegar entre comentários. **A verificar**.
-- [ ] **FTS-0997** — Filtrar comentários. **A verificar**.
-- [ ] **FTS-0998** — Mostrar comentários por autor. **A verificar**.
-- [ ] **FTS-0999** — Comparar apresentações. **A verificar**.
-- [ ] **FTS-1000** — Inspecionar alterações. **A verificar**.
-- [ ] **FTS-1001** — Aceitar alterações compatíveis. **A verificar**.
-- [ ] **FTS-1002** — Rejeitar alterações compatíveis. **A verificar**.
-- [ ] **FTS-1003** — Mesclar revisões. **A verificar**.
-- [ ] **FTS-1004** — Exibir informações dos autores. **A verificar**.
+- [ ] **FTS-0996** — Navegar entre comentários. **Pendente**.
+- [ ] **FTS-0997** — Filtrar comentários. **Pendente**.
+- [ ] **FTS-0998** — Mostrar comentários por autor. **Pendente**.
+- [ ] **FTS-0999** — Comparar apresentações. **Pendente**.
+- [ ] **FTS-1000** — Inspecionar alterações. **Pendente**.
+- [ ] **FTS-1001** — Aceitar alterações compatíveis. **Pendente**.
+- [ ] **FTS-1002** — Rejeitar alterações compatíveis. **Pendente**.
+- [ ] **FTS-1003** — Mesclar revisões. **Pendente**.
+- [/] **FTS-1004** — Exibir informações dos autores. **Parcial**.
 - [/] **FTS-1005** — Verificar ortografia. **Parcial**.
 - [/] **FTS-1006** — Definir idioma. **Parcial**.
-- [ ] **FTS-1007** — Traduzir conteúdo. **A verificar**.
-- [ ] **FTS-1008** — Verificar acessibilidade. **A verificar**.
+- [/] **FTS-1007** — Traduzir conteúdo. **Parcial**.
+- [ ] **FTS-1008** — Verificar acessibilidade. **Pendente**.
 
 ## 20. Colaboração
 
-- [ ] **FTS-1009** — Compartilhar apresentação. **A verificar**.
-- [ ] **FTS-1010** — Criar link de compartilhamento. **A verificar**.
-- [ ] **FTS-1011** — Definir permissões. **A verificar**.
-- [ ] **FTS-1012** — Acesso somente leitura. **A verificar**.
-- [ ] **FTS-1013** — Acesso de edição. **A verificar**.
-- [ ] **FTS-1014** — Coautoria em tempo real. **A verificar**.
-- [ ] **FTS-1015** — Identificação de colaboradores. **A verificar**.
-- [ ] **FTS-1016** — Indicadores de presença. **A verificar**.
-- [ ] **FTS-1017** — Sincronização de alterações. **A verificar**.
-- [ ] **FTS-1018** — Resolução de conflitos. **A verificar**.
+- [ ] **FTS-1009** — Compartilhar apresentação. **Fora da v1.0**.
+- [ ] **FTS-1010** — Criar link de compartilhamento. **Fora da v1.0**.
+- [ ] **FTS-1011** — Definir permissões. **Fora da v1.0**.
+- [ ] **FTS-1012** — Acesso somente leitura. **Fora da v1.0**.
+- [ ] **FTS-1013** — Acesso de edição. **Fora da v1.0**.
+- [ ] **FTS-1014** — Coautoria em tempo real. **Fora da v1.0**.
+- [ ] **FTS-1015** — Identificação de colaboradores. **Fora da v1.0**.
+- [ ] **FTS-1016** — Indicadores de presença. **Fora da v1.0**.
+- [ ] **FTS-1017** — Sincronização de alterações. **Fora da v1.0**.
+- [ ] **FTS-1018** — Resolução de conflitos. **Fora da v1.0**.
 - [x] **FTS-1019** — Salvamento automático. **Feito**.
-- [ ] **FTS-1020** — Histórico de versões. **A verificar**.
-- [ ] **FTS-1021** — Restauração de versões. **A verificar**.
-- [ ] **FTS-1022** — Comentários colaborativos. **A verificar**.
-- [ ] **FTS-1023** — Notificações de comentários. **A verificar**.
-- [ ] **FTS-1024** — Integração com armazenamento remoto. **A verificar**.
-- [ ] **FTS-1025** — Compartilhamento por organização. **A verificar**.
-- [ ] **FTS-1026** — Gerenciamento de sessões simultâneas. **A verificar**.
+- [ ] **FTS-1020** — Histórico de versões. **Fora da v1.0**.
+- [ ] **FTS-1021** — Restauração de versões. **Fora da v1.0**.
+- [ ] **FTS-1022** — Comentários colaborativos. **Fora da v1.0**.
+- [ ] **FTS-1023** — Notificações de comentários. **Fora da v1.0**.
+- [ ] **FTS-1024** — Integração com armazenamento remoto. **Fora da v1.0**.
+- [ ] **FTS-1025** — Compartilhamento por organização. **Fora da v1.0**.
+- [ ] **FTS-1026** — Gerenciamento de sessões simultâneas. **Fora da v1.0**.
 
 ## 21. Acessibilidade
 
-- [ ] **FTS-1027** — Texto alternativo em imagens. **A verificar**.
-- [ ] **FTS-1028** — Texto alternativo em formas. **A verificar**.
-- [ ] **FTS-1029** — Texto alternativo em gráficos. **A verificar**.
-- [ ] **FTS-1030** — Marcação de objetos decorativos. **A verificar**.
-- [ ] **FTS-1031** — Ordem de leitura. **A verificar**.
-- [ ] **FTS-1032** — Verificação de contraste. **A verificar**.
-- [ ] **FTS-1033** — Verificação de títulos de slides. **A verificar**.
-- [ ] **FTS-1034** — Verificação de texto alternativo. **A verificar**.
-- [ ] **FTS-1035** — Verificação de nomes de tabelas. **A verificar**.
-- [ ] **FTS-1036** — Verificação de estruturas de tabelas. **A verificar**.
-- [ ] **FTS-1037** — Verificação de legibilidade. **A verificar**.
-- [ ] **FTS-1038** — Verificação de hyperlinks. **A verificar**.
-- [ ] **FTS-1039** — Verificação de identificação do idioma. **A verificar**.
-- [ ] **FTS-1040** — Legendas. **A verificar**.
+- [x] **FTS-1027** — Texto alternativo em imagens. **Feito**.
+- [ ] **FTS-1028** — Texto alternativo em formas. **Pendente**.
+- [ ] **FTS-1029** — Texto alternativo em gráficos. **Pendente**.
+- [ ] **FTS-1030** — Marcação de objetos decorativos. **Pendente**.
+- [ ] **FTS-1031** — Ordem de leitura. **Pendente**.
+- [ ] **FTS-1032** — Verificação de contraste. **Pendente**.
+- [ ] **FTS-1033** — Verificação de títulos de slides. **Pendente**.
+- [ ] **FTS-1034** — Verificação de texto alternativo. **Pendente**.
+- [ ] **FTS-1035** — Verificação de nomes de tabelas. **Pendente**.
+- [ ] **FTS-1036** — Verificação de estruturas de tabelas. **Pendente**.
+- [ ] **FTS-1037** — Verificação de legibilidade. **Pendente**.
+- [ ] **FTS-1038** — Verificação de hyperlinks. **Pendente**.
+- [ ] **FTS-1039** — Verificação de identificação do idioma. **Pendente**.
+- [ ] **FTS-1040** — Legendas. **Pendente**.
 - [ ] **FTS-1041** — Suporte a leitores de tela. **A verificar**.
 - [/] **FTS-1042** — Navegação por teclado. **Parcial**.
 - [/] **FTS-1043** — Indicadores de foco. **Parcial**.
-- [ ] **FTS-1044** — Escala de interface. **A verificar**.
-- [ ] **FTS-1045** — Suporte a alto contraste. **A verificar**.
-- [ ] **FTS-1046** — Verificação automática de acessibilidade. **A verificar**.
-- [ ] **FTS-1047** — Relatório de problemas. **A verificar**.
-- [ ] **FTS-1048** — Sugestões de correção. **A verificar**.
-- [ ] **FTS-1049** — Exportação acessível para PDF. **A verificar**.
+- [ ] **FTS-1044** — Escala de interface. **Pendente**.
+- [/] **FTS-1045** — Suporte a alto contraste. **Parcial**.
+- [ ] **FTS-1046** — Verificação automática de acessibilidade. **Pendente**.
+- [ ] **FTS-1047** — Relatório de problemas. **Pendente**.
+- [ ] **FTS-1048** — Sugestões de correção. **Pendente**.
+- [ ] **FTS-1049** — Exportação acessível para PDF. **Pendente**.
 
 ## 22. Recursos de tinta e desenho manual
 
-- [ ] **FTS-1050** — Caneta. **A verificar**.
-- [ ] **FTS-1051** — Marcador. **A verificar**.
-- [ ] **FTS-1052** — Borracha. **A verificar**.
-- [ ] **FTS-1053** — Borracha por segmento. **A verificar**.
-- [ ] **FTS-1054** — Borracha por traço. **A verificar**.
-- [ ] **FTS-1055** — Seleção por laço. **A verificar**.
-- [ ] **FTS-1056** — Régua. **A verificar**.
-- [ ] **FTS-1057** — Desenho livre. **A verificar**.
-- [ ] **FTS-1058** — Desenho com mouse. **A verificar**.
-- [ ] **FTS-1059** — Desenho com touchscreen. **A verificar**.
-- [ ] **FTS-1060** — Desenho com caneta digital. **A verificar**.
-- [ ] **FTS-1061** — Sensibilidade à pressão. **A verificar**.
-- [ ] **FTS-1062** — Personalização de cor. **A verificar**.
-- [ ] **FTS-1063** — Personalização de espessura. **A verificar**.
-- [ ] **FTS-1064** — Canetas com efeitos especiais. **A verificar**.
-- [ ] **FTS-1065** — Converter tinta em forma. **A verificar**.
-- [ ] **FTS-1066** — Converter tinta em texto. **A verificar**.
-- [ ] **FTS-1067** — Converter tinta em equação. **A verificar**.
-- [ ] **FTS-1068** — Reproduzir sequência de traços. **A verificar**.
-- [ ] **FTS-1069** — Editar traços. **A verificar**.
-- [ ] **FTS-1070** — Mover traços. **A verificar**.
-- [ ] **FTS-1071** — Agrupar traços. **A verificar**.
-- [ ] **FTS-1072** — Excluir todos os traços. **A verificar**.
-- [ ] **FTS-1073** — Preservar tinta na apresentação. **A verificar**.
+- [/] **FTS-1050** — Caneta. **Parcial**.
+- [ ] **FTS-1051** — Marcador. **Pendente**.
+- [/] **FTS-1052** — Borracha. **Parcial**.
+- [ ] **FTS-1053** — Borracha por segmento. **Pendente**.
+- [ ] **FTS-1054** — Borracha por traço. **Pendente**.
+- [ ] **FTS-1055** — Seleção por laço. **Pendente**.
+- [ ] **FTS-1056** — Régua. **Pendente**.
+- [x] **FTS-1057** — Desenho livre. **Feito**.
+- [x] **FTS-1058** — Desenho com mouse. **Feito**.
+- [ ] **FTS-1059** — Desenho com touchscreen. **Pendente**.
+- [ ] **FTS-1060** — Desenho com caneta digital. **Pendente**.
+- [ ] **FTS-1061** — Sensibilidade à pressão. **Pendente**.
+- [/] **FTS-1062** — Personalização de cor. **Parcial**.
+- [/] **FTS-1063** — Personalização de espessura. **Parcial**.
+- [ ] **FTS-1064** — Canetas com efeitos especiais. **Pendente**.
+- [ ] **FTS-1065** — Converter tinta em forma. **Pendente**.
+- [ ] **FTS-1066** — Converter tinta em texto. **Pendente**.
+- [ ] **FTS-1067** — Converter tinta em equação. **Pendente**.
+- [ ] **FTS-1068** — Reproduzir sequência de traços. **Pendente**.
+- [/] **FTS-1069** — Editar traços. **Parcial**.
+- [x] **FTS-1070** — Mover traços. **Feito**.
+- [x] **FTS-1071** — Agrupar traços. **Feito**.
+- [/] **FTS-1072** — Excluir todos os traços. **Parcial**.
+- [ ] **FTS-1073** — Preservar tinta na apresentação. **Pendente**.
 
 ## 23. Equações e símbolos matemáticos
 
 - [ ] **FTS-1074** — Editor de equações. **Pendente**.
-- [ ] **FTS-1075** — Frações. **Pendente**.
+- [/] **FTS-1075** — Frações. **Parcial**.
 - [/] **FTS-1076** — Potências. **Parcial**.
 - [/] **FTS-1077** — Índices. **Parcial**.
 - [/] **FTS-1078** — Radicais. **Parcial**.
 - [/] **FTS-1079** — Integrais. **Parcial**.
 - [/] **FTS-1080** — Somatórios. **Parcial**.
-- [ ] **FTS-1081** — Produtórios. **Pendente**.
+- [/] **FTS-1081** — Produtórios. **Parcial**.
 - [ ] **FTS-1082** — Matrizes. **Pendente**.
 - [/] **FTS-1083** — Limites. **Parcial**.
 - [/] **FTS-1084** — Operadores. **Parcial**.
@@ -1418,147 +1418,147 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 ## 24. Hiperlinks e ações
 
 - [x] **FTS-1097** — Link para URL. **Feito**.
-- [ ] **FTS-1098** — Link para arquivo. **A verificar**.
+- [ ] **FTS-1098** — Link para arquivo. **Pendente**.
 - [x] **FTS-1099** — Link para e-mail. **Feito**.
 - [/] **FTS-1100** — Link para slide. **Parcial**.
-- [ ] **FTS-1101** — Link para seção. **A verificar**.
-- [ ] **FTS-1102** — Link para apresentação externa. **A verificar**.
+- [ ] **FTS-1101** — Link para seção. **Pendente**.
+- [ ] **FTS-1102** — Link para apresentação externa. **Pendente**.
 - [/] **FTS-1103** — Link em texto. **Parcial**.
 - [x] **FTS-1104** — Link em imagem. **Feito**.
 - [x] **FTS-1105** — Link em forma. **Feito**.
 - [x] **FTS-1106** — Remover link. **Feito**.
 - [x] **FTS-1107** — Editar link. **Feito**.
-- [ ] **FTS-1108** — Definir tooltip. **A verificar**.
+- [ ] **FTS-1108** — Definir tooltip. **Pendente**.
 - [/] **FTS-1109** — Ação ao clicar. **Parcial**.
-- [ ] **FTS-1110** — Ação ao passar o mouse. **A verificar**.
-- [ ] **FTS-1111** — Reproduzir som por ação. **A verificar**.
+- [ ] **FTS-1110** — Ação ao passar o mouse. **Pendente**.
+- [ ] **FTS-1111** — Reproduzir som por ação. **Pendente**.
 - [x] **FTS-1112** — Navegar para slide específico. **Feito**.
-- [ ] **FTS-1113** — Voltar. **A verificar**.
-- [ ] **FTS-1114** — Avançar. **A verificar**.
-- [ ] **FTS-1115** — Abrir documento externo. **A verificar**.
-- [ ] **FTS-1116** — Executar macro. **A verificar**.
-- [ ] **FTS-1117** — Executar programa. **A verificar**.
+- [/] **FTS-1113** — Voltar. **Parcial**.
+- [/] **FTS-1114** — Avançar. **Parcial**.
+- [ ] **FTS-1115** — Abrir documento externo. **Pendente**.
+- [ ] **FTS-1116** — Executar macro. **Pendente**.
+- [ ] **FTS-1117** — Executar programa. **Pendente**.
 
 ## 25. Objetos incorporados e vínculos externos
 
-- [ ] **FTS-1118** — Incorporar documento. **Pendente**.
-- [ ] **FTS-1119** — Incorporar planilha. **Pendente**.
-- [ ] **FTS-1120** — Incorporar gráfico. **Pendente**.
-- [ ] **FTS-1121** — Incorporar arquivo PDF como objeto. **Pendente**.
-- [ ] **FTS-1122** — Vincular planilha. **Pendente**.
-- [ ] **FTS-1123** — Vincular gráfico. **Pendente**.
-- [ ] **FTS-1124** — Vincular imagem. **Pendente**.
-- [ ] **FTS-1125** — Vincular vídeo. **Pendente**.
-- [ ] **FTS-1126** — Atualizar vínculo. **Pendente**.
-- [ ] **FTS-1127** — Quebrar vínculo. **Pendente**.
-- [ ] **FTS-1128** — Alterar origem do vínculo. **Pendente**.
-- [ ] **FTS-1129** — Editar objeto incorporado. **Pendente**.
-- [ ] **FTS-1130** — Visualizar objeto como ícone. **Pendente**.
-- [ ] **FTS-1131** — Exibir nome do objeto. **Pendente**.
-- [ ] **FTS-1132** — Preservar dados binários. **Pendente**.
-- [ ] **FTS-1133** — Preservar relacionamentos. **Pendente**.
-- [ ] **FTS-1134** — Preservar objetos não reconhecidos. **Pendente**.
-- [ ] **FTS-1135** — Bloquear execução de conteúdo externo inseguro. **Pendente**.
+- [ ] **FTS-1118** — Incorporar documento. **Fora da v1.0**.
+- [ ] **FTS-1119** — Incorporar planilha. **Fora da v1.0**.
+- [ ] **FTS-1120** — Incorporar gráfico. **Fora da v1.0**.
+- [ ] **FTS-1121** — Incorporar arquivo PDF como objeto. **Fora da v1.0**.
+- [ ] **FTS-1122** — Vincular planilha. **Fora da v1.0**.
+- [ ] **FTS-1123** — Vincular gráfico. **Fora da v1.0**.
+- [ ] **FTS-1124** — Vincular imagem. **Fora da v1.0**.
+- [ ] **FTS-1125** — Vincular vídeo. **Fora da v1.0**.
+- [ ] **FTS-1126** — Atualizar vínculo. **Fora da v1.0**.
+- [ ] **FTS-1127** — Quebrar vínculo. **Fora da v1.0**.
+- [ ] **FTS-1128** — Alterar origem do vínculo. **Fora da v1.0**.
+- [ ] **FTS-1129** — Editar objeto incorporado. **Fora da v1.0**.
+- [ ] **FTS-1130** — Visualizar objeto como ícone. **Fora da v1.0**.
+- [ ] **FTS-1131** — Exibir nome do objeto. **Fora da v1.0**.
+- [ ] **FTS-1132** — Preservar dados binários. **Fora da v1.0**.
+- [ ] **FTS-1133** — Preservar relacionamentos. **Fora da v1.0**.
+- [ ] **FTS-1134** — Preservar objetos não reconhecidos. **Fora da v1.0**.
+- [ ] **FTS-1135** — Bloquear execução de conteúdo externo inseguro. **Fora da v1.0**.
 
 ## 26. Macros, suplementos e extensibilidade
 
 
 ### 26.1. VBA
 
-- [ ] **FTS-1136** — Preservar projeto VBA. **Pendente**.
-- [ ] **FTS-1137** — Identificar macros. **Pendente**.
-- [ ] **FTS-1138** — Listar macros. **Pendente**.
-- [ ] **FTS-1139** — Executar macros em ambiente compatível. **Pendente**.
-- [ ] **FTS-1140** — Criar módulos. **Pendente**.
-- [ ] **FTS-1141** — Editar módulos. **Pendente**.
-- [ ] **FTS-1142** — Depurar código. **Pendente**.
-- [ ] **FTS-1143** — Responder a eventos. **Pendente**.
-- [ ] **FTS-1144** — Automatizar objetos da apresentação. **Pendente**.
+- [ ] **FTS-1136** — Preservar projeto VBA. **Fora da v1.0**.
+- [ ] **FTS-1137** — Identificar macros. **Fora da v1.0**.
+- [ ] **FTS-1138** — Listar macros. **Fora da v1.0**.
+- [ ] **FTS-1139** — Executar macros em ambiente compatível. **Fora da v1.0**.
+- [ ] **FTS-1140** — Criar módulos. **Fora da v1.0**.
+- [ ] **FTS-1141** — Editar módulos. **Fora da v1.0**.
+- [ ] **FTS-1142** — Depurar código. **Fora da v1.0**.
+- [ ] **FTS-1143** — Responder a eventos. **Fora da v1.0**.
+- [ ] **FTS-1144** — Automatizar objetos da apresentação. **Fora da v1.0**.
 
 ### 26.2. Suplementos
 
-- [ ] **FTS-1145** — Carregar suplemento. **A verificar**.
-- [ ] **FTS-1146** — Desativar suplemento. **A verificar**.
-- [ ] **FTS-1147** — Remover suplemento. **A verificar**.
-- [ ] **FTS-1148** — Configurar suplemento. **A verificar**.
+- [ ] **FTS-1145** — Carregar suplemento. **Fora da v1.0**.
+- [ ] **FTS-1146** — Desativar suplemento. **Fora da v1.0**.
+- [ ] **FTS-1147** — Remover suplemento. **Fora da v1.0**.
+- [ ] **FTS-1148** — Configurar suplemento. **Fora da v1.0**.
 - [/] **FTS-1149** — API para manipular slides. **Parcial**.
 - [/] **FTS-1150** — API para manipular formas. **Parcial**.
 - [/] **FTS-1151** — API para manipular textos. **Parcial**.
-- [ ] **FTS-1152** — API para manipular tabelas. **A verificar**.
-- [ ] **FTS-1153** — API para manipular gráficos. **A verificar**.
+- [ ] **FTS-1152** — API para manipular tabelas. **Fora da v1.0**.
+- [ ] **FTS-1153** — API para manipular gráficos. **Fora da v1.0**.
 - [/] **FTS-1154** — API para manipular arquivos. **Parcial**.
-- [ ] **FTS-1155** — API para exportação. **A verificar**.
-- [ ] **FTS-1156** — API para eventos. **A verificar**.
+- [ ] **FTS-1155** — API para exportação. **Fora da v1.0**.
+- [ ] **FTS-1156** — API para eventos. **Fora da v1.0**.
 
 ### 26.3. Extensões em Rust — proposta
 
-- [ ] **FTS-1157** — Sistema de plugins. **A verificar**.
-- [ ] **FTS-1158** — Registro de comandos. **A verificar**.
-- [ ] **FTS-1159** — Registro de tipos de objetos. **A verificar**.
-- [ ] **FTS-1160** — Registro de importadores. **A verificar**.
-- [ ] **FTS-1161** — Registro de exportadores. **A verificar**.
-- [ ] **FTS-1162** — Registro de renderizadores. **A verificar**.
-- [ ] **FTS-1163** — Registro de ferramentas. **A verificar**.
-- [ ] **FTS-1164** — Eventos de edição. **A verificar**.
-- [ ] **FTS-1165** — Eventos de seleção. **A verificar**.
-- [ ] **FTS-1166** — Eventos de salvamento. **A verificar**.
-- [ ] **FTS-1167** — Eventos de apresentação. **A verificar**.
-- [ ] **FTS-1168** — API de scripting. **A verificar**.
-- [ ] **FTS-1169** — Sandbox de plugins. **A verificar**.
-- [ ] **FTS-1170** — Permissões por extensão. **A verificar**.
-- [ ] **FTS-1171** — Versionamento da API. **A verificar**.
+- [ ] **FTS-1157** — Sistema de plugins. **Fora da v1.0**.
+- [ ] **FTS-1158** — Registro de comandos. **Fora da v1.0**.
+- [ ] **FTS-1159** — Registro de tipos de objetos. **Fora da v1.0**.
+- [ ] **FTS-1160** — Registro de importadores. **Fora da v1.0**.
+- [ ] **FTS-1161** — Registro de exportadores. **Fora da v1.0**.
+- [ ] **FTS-1162** — Registro de renderizadores. **Fora da v1.0**.
+- [ ] **FTS-1163** — Registro de ferramentas. **Fora da v1.0**.
+- [ ] **FTS-1164** — Eventos de edição. **Fora da v1.0**.
+- [ ] **FTS-1165** — Eventos de seleção. **Fora da v1.0**.
+- [ ] **FTS-1166** — Eventos de salvamento. **Fora da v1.0**.
+- [ ] **FTS-1167** — Eventos de apresentação. **Fora da v1.0**.
+- [ ] **FTS-1168** — API de scripting. **Fora da v1.0**.
+- [ ] **FTS-1169** — Sandbox de plugins. **Fora da v1.0**.
+- [ ] **FTS-1170** — Permissões por extensão. **Fora da v1.0**.
+- [ ] **FTS-1171** — Versionamento da API. **Fora da v1.0**.
 
 ## 27. Inteligência artificial e funcionalidades conectadas
 
 
 ### 27.1. Assistência à criação
 
-- [ ] **FTS-1172** — Criar apresentação a partir de texto. **A verificar**.
-- [ ] **FTS-1173** — Criar apresentação a partir de documentos. **A verificar**.
-- [ ] **FTS-1174** — Gerar roteiro. **A verificar**.
-- [ ] **FTS-1175** — Gerar títulos. **A verificar**.
-- [ ] **FTS-1176** — Gerar resumos. **A verificar**.
-- [ ] **FTS-1177** — Criar estrutura de slides. **A verificar**.
-- [ ] **FTS-1178** — Reorganizar conteúdo. **A verificar**.
-- [ ] **FTS-1179** — Reescrever textos. **A verificar**.
-- [ ] **FTS-1180** — Reduzir quantidade de texto. **A verificar**.
-- [ ] **FTS-1181** — Expandir explicações. **A verificar**.
-- [ ] **FTS-1182** — Transformar listas em diagramas. **A verificar**.
-- [ ] **FTS-1183** — Gerar anotações do apresentador. **A verificar**.
-- [ ] **FTS-1184** — Sugerir layouts. **A verificar**.
-- [ ] **FTS-1185** — Sugerir imagens. **A verificar**.
-- [ ] **FTS-1186** — Sugerir gráficos. **A verificar**.
-- [ ] **FTS-1187** — Sugerir temas. **A verificar**.
-- [ ] **FTS-1188** — Corrigir inconsistências visuais. **A verificar**.
+- [ ] **FTS-1172** — Criar apresentação a partir de texto. **Fora da v1.0**.
+- [ ] **FTS-1173** — Criar apresentação a partir de documentos. **Fora da v1.0**.
+- [ ] **FTS-1174** — Gerar roteiro. **Fora da v1.0**.
+- [ ] **FTS-1175** — Gerar títulos. **Fora da v1.0**.
+- [ ] **FTS-1176** — Gerar resumos. **Fora da v1.0**.
+- [ ] **FTS-1177** — Criar estrutura de slides. **Fora da v1.0**.
+- [ ] **FTS-1178** — Reorganizar conteúdo. **Fora da v1.0**.
+- [ ] **FTS-1179** — Reescrever textos. **Fora da v1.0**.
+- [ ] **FTS-1180** — Reduzir quantidade de texto. **Fora da v1.0**.
+- [ ] **FTS-1181** — Expandir explicações. **Fora da v1.0**.
+- [ ] **FTS-1182** — Transformar listas em diagramas. **Fora da v1.0**.
+- [ ] **FTS-1183** — Gerar anotações do apresentador. **Fora da v1.0**.
+- [ ] **FTS-1184** — Sugerir layouts. **Fora da v1.0**.
+- [ ] **FTS-1185** — Sugerir imagens. **Fora da v1.0**.
+- [ ] **FTS-1186** — Sugerir gráficos. **Fora da v1.0**.
+- [ ] **FTS-1187** — Sugerir temas. **Fora da v1.0**.
+- [ ] **FTS-1188** — Corrigir inconsistências visuais. **Fora da v1.0**.
 
 ### 27.2. Assistência ao apresentador
 
-- [ ] **FTS-1189** — Analisar velocidade da fala. **A verificar**.
-- [ ] **FTS-1190** — Identificar palavras repetidas. **A verificar**.
-- [ ] **FTS-1191** — Detectar vícios de linguagem. **A verificar**.
-- [ ] **FTS-1192** — Identificar leitura literal dos slides. **A verificar**.
-- [ ] **FTS-1193** — Analisar ritmo. **A verificar**.
-- [ ] **FTS-1194** — Avaliar duração. **A verificar**.
-- [ ] **FTS-1195** — Fornecer relatório de ensaio. **A verificar**.
-- [ ] **FTS-1196** — Sugerir melhorias. **A verificar**.
+- [ ] **FTS-1189** — Analisar velocidade da fala. **Fora da v1.0**.
+- [ ] **FTS-1190** — Identificar palavras repetidas. **Fora da v1.0**.
+- [ ] **FTS-1191** — Detectar vícios de linguagem. **Fora da v1.0**.
+- [ ] **FTS-1192** — Identificar leitura literal dos slides. **Fora da v1.0**.
+- [ ] **FTS-1193** — Analisar ritmo. **Fora da v1.0**.
+- [ ] **FTS-1194** — Avaliar duração. **Fora da v1.0**.
+- [ ] **FTS-1195** — Fornecer relatório de ensaio. **Fora da v1.0**.
+- [ ] **FTS-1196** — Sugerir melhorias. **Fora da v1.0**.
 
 ### 27.3. Tradução e linguagem
 
-- [ ] **FTS-1197** — Traduzir textos. **A verificar**.
-- [ ] **FTS-1198** — Identificar idioma. **A verificar**.
+- [ ] **FTS-1197** — Traduzir textos. **Fora da v1.0**.
+- [ ] **FTS-1198** — Identificar idioma. **Fora da v1.0**.
 - [/] **FTS-1199** — Corrigir gramática. **Parcial**.
-- [ ] **FTS-1200** — Ajustar formalidade. **A verificar**.
-- [ ] **FTS-1201** — Gerar legendas. **A verificar**.
-- [ ] **FTS-1202** — Transcrever narração. **A verificar**.
-- [ ] **FTS-1203** — Resumir apresentações. **A verificar**.
+- [ ] **FTS-1200** — Ajustar formalidade. **Fora da v1.0**.
+- [ ] **FTS-1201** — Gerar legendas. **Fora da v1.0**.
+- [ ] **FTS-1202** — Transcrever narração. **Fora da v1.0**.
+- [ ] **FTS-1203** — Resumir apresentações. **Fora da v1.0**.
 
 ### 27.4. Integração com modelos locais
 
-- [ ] **FTS-1204** — Suporte a Ollama. **A verificar**.
-- [ ] **FTS-1205** — Modelos locais de linguagem. **A verificar**.
-- [ ] **FTS-1206** — Modelos remotos. **A verificar**.
-- [ ] **FTS-1207** — Gerenciamento de provedores. **A verificar**.
-- [ ] **FTS-1208** — Cache de respostas. **A verificar**.
+- [ ] **FTS-1204** — Suporte a Ollama. **Fora da v1.0**.
+- [ ] **FTS-1205** — Modelos locais de linguagem. **Fora da v1.0**.
+- [ ] **FTS-1206** — Modelos remotos. **Fora da v1.0**.
+- [ ] **FTS-1207** — Gerenciamento de provedores. **Fora da v1.0**.
+- [ ] **FTS-1208** — Cache de respostas. **Fora da v1.0**.
 - [/] **FTS-1209** — Geração estruturada de slides. **Parcial**.
 - [/] **FTS-1210** — Geração de layouts por comandos. **Parcial**.
 - [/] **FTS-1211** — Validação de conteúdo gerado. **Parcial**.
@@ -1572,11 +1572,11 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 ### 28.1. Estrutura principal — partes do pacote
 
-- [ ] **FTS-1213** — [Content_Types].xml. **A verificar**.
-- [ ] **FTS-1214** — _rels/.rels. **A verificar**.
-- [ ] **FTS-1215** — docProps/core.xml. **A verificar**.
-- [ ] **FTS-1216** — docProps/app.xml. **A verificar**.
-- [ ] **FTS-1217** — docProps/custom.xml. **A verificar**.
+- [x] **FTS-1213** — [Content_Types].xml. **Feito**.
+- [x] **FTS-1214** — _rels/.rels. **Feito**.
+- [x] **FTS-1215** — docProps/core.xml. **Feito**.
+- [/] **FTS-1216** — docProps/app.xml. **Parcial**.
+- [/] **FTS-1217** — docProps/custom.xml. **Parcial**.
 - [/] **FTS-1218** — ppt/presentation.xml. **Parcial**.
 - [/] **FTS-1219** — ppt/_rels/presentation.xml.rels. **Parcial**.
 - [/] **FTS-1220** — ppt/slides/slideN.xml. **Parcial**.
@@ -1584,18 +1584,18 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [/] **FTS-1222** — ppt/slideLayouts/. **Parcial**.
 - [/] **FTS-1223** — ppt/slideMasters/. **Parcial**.
 - [/] **FTS-1224** — ppt/theme/. **Parcial**.
-- [/] **FTS-1225** — ppt/notesSlides/. **Parcial**.
-- [ ] **FTS-1226** — ppt/notesMasters/. **A verificar**.
-- [ ] **FTS-1227** — ppt/handoutMasters/. **A verificar**.
+- [x] **FTS-1225** — ppt/notesSlides/. **Feito**.
+- [/] **FTS-1226** — ppt/notesMasters/. **Parcial**.
+- [ ] **FTS-1227** — ppt/handoutMasters/. **Pendente**.
 - [/] **FTS-1228** — ppt/media/. **Parcial**.
-- [ ] **FTS-1229** — ppt/charts/. **A verificar**.
-- [ ] **FTS-1230** — ppt/embeddings/. **A verificar**.
-- [ ] **FTS-1231** — ppt/diagrams/. **A verificar**.
-- [ ] **FTS-1232** — ppt/comments/. **A verificar**.
-- [ ] **FTS-1233** — ppt/commentAuthors.xml. **A verificar**.
-- [ ] **FTS-1234** — ppt/tableStyles.xml. **A verificar**.
-- [ ] **FTS-1235** — ppt/presProps.xml. **A verificar**.
-- [ ] **FTS-1236** — ppt/viewProps.xml. **A verificar**.
+- [/] **FTS-1229** — ppt/charts/. **Parcial**.
+- [ ] **FTS-1230** — ppt/embeddings/. **Pendente**.
+- [ ] **FTS-1231** — ppt/diagrams/. **Pendente**.
+- [ ] **FTS-1232** — ppt/comments/. **Pendente**.
+- [ ] **FTS-1233** — ppt/commentAuthors.xml. **Pendente**.
+- [ ] **FTS-1234** — ppt/tableStyles.xml. **Pendente**.
+- [ ] **FTS-1235** — ppt/presProps.xml. **Pendente**.
+- [ ] **FTS-1236** — ppt/viewProps.xml. **Pendente**.
 
 ### 28.2. Funcionalidades do parser
 
@@ -1616,19 +1616,19 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [ ] **FTS-1251** — Carregar vídeos. **Pendente**.
 - [ ] **FTS-1252** — Carregar áudios. **Pendente**.
 - [ ] **FTS-1253** — Carregar gráficos. **Pendente**.
-- [ ] **FTS-1254** — Carregar tabelas. **Pendente**.
+- [x] **FTS-1254** — Carregar tabelas. **Feito**.
 - [ ] **FTS-1255** — Carregar animações. **Pendente**.
-- [ ] **FTS-1256** — Carregar transições. **Pendente**.
+- [x] **FTS-1256** — Carregar transições. **Feito**.
 - [x] **FTS-1257** — Carregar anotações. **Feito**.
 - [ ] **FTS-1258** — Carregar comentários. **Pendente**.
-- [ ] **FTS-1259** — Carregar propriedades. **Pendente**.
+- [x] **FTS-1259** — Carregar propriedades. **Feito**.
 - [ ] **FTS-1260** — Carregar objetos incorporados. **Pendente**.
 - [ ] **FTS-1261** — Preservar partes desconhecidas. **Pendente**.
-- [ ] **FTS-1262** — Reconstruir relacionamentos. **Pendente**.
+- [/] **FTS-1262** — Reconstruir relacionamentos. **Parcial**.
 - [ ] **FTS-1263** — Validar integridade referencial. **A verificar**.
-- [ ] **FTS-1264** — Salvar alterações. **Pendente**.
-- [ ] **FTS-1265** — Recompactar arquivo. **Pendente**.
-- [ ] **FTS-1266** — Preservar compatibilidade. **Pendente**.
+- [/] **FTS-1264** — Salvar alterações. **Parcial**.
+- [x] **FTS-1265** — Recompactar arquivo. **Feito**.
+- [/] **FTS-1266** — Preservar compatibilidade. **Parcial**.
 
 ### 28.3. Elementos XML importantes
 
@@ -1638,17 +1638,17 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [/] **FTS-1270** — p:sldLayout — layout. **Parcial**.
 - [/] **FTS-1271** — p:sp — forma. **Parcial**.
 - [/] **FTS-1272** — p:pic — imagem. **Parcial**.
-- [ ] **FTS-1273** — p:graphicFrame — contêiner gráfico. **Pendente**.
+- [/] **FTS-1273** — p:graphicFrame — contêiner gráfico. **Parcial**.
 - [/] **FTS-1274** — p:grpSp — grupo de formas. **Parcial**.
 - [/] **FTS-1275** — p:cxnSp — conector. **Parcial**.
-- [ ] **FTS-1276** — a:tbl — tabela. **Pendente**.
+- [x] **FTS-1276** — a:tbl — tabela. **Feito**.
 - [ ] **FTS-1277** — p:timing — animações. **Pendente**.
-- [ ] **FTS-1278** — p:transition — transição. **Pendente**.
+- [x] **FTS-1278** — p:transition — transição. **Feito**.
 - [/] **FTS-1279** — a:r — trecho de texto. **Parcial**.
 - [/] **FTS-1280** — a:p — parágrafo. **Parcial**.
 - [/] **FTS-1281** — a:xfrm — transformações geométricas. **Parcial**.
 - [/] **FTS-1282** — a:solidFill — preenchimento sólido. **Parcial**.
-- [ ] **FTS-1283** — a:gradFill — preenchimento gradiente. **Pendente**.
+- [/] **FTS-1283** — a:gradFill — preenchimento gradiente. **Parcial**.
 - [/] **FTS-1284** — a:ln — propriedades de linha. **Parcial**.
 - [/] **FTS-1285** — a:effectLst — lista de efeitos. **Parcial**.
 
@@ -1658,28 +1658,28 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [/] **FTS-1287** — Interpretar dimensões. **Parcial**.
 - [/] **FTS-1288** — Interpretar posições. **Parcial**.
 - [/] **FTS-1289** — Interpretar rotações. **Parcial**.
-- [ ] **FTS-1290** — Interpretar matrizes de transformação. **A verificar**.
+- [x] **FTS-1290** — Interpretar matrizes de transformação. **Feito**.
 - [/] **FTS-1291** — Interpretar escala. **Parcial**.
 - [/] **FTS-1292** — Interpretar grupos. **Parcial**.
 - [/] **FTS-1293** — Interpretar coordenadas relativas. **Parcial**.
-- [ ] **FTS-1294** — Interpretar formas personalizadas. **Pendente**.
+- [x] **FTS-1294** — Interpretar formas personalizadas. **Feito**.
 - [/] **FTS-1295** — Interpretar geometria predefinida. **Parcial**.
-- [ ] **FTS-1296** — Interpretar caminhos Bézier. **Pendente**.
+- [x] **FTS-1296** — Interpretar caminhos Bézier. **Feito**.
 - [/] **FTS-1297** — Interpretar caixas de texto. **Parcial**.
 - [/] **FTS-1298** — Interpretar margens internas. **Parcial**.
 - [/] **FTS-1299** — Interpretar quebra de linha. **Parcial**.
 - [/] **FTS-1300** — Interpretar alinhamento. **Parcial**.
 - [/] **FTS-1301** — Interpretar herança de estilos. **Parcial**.
 - [/] **FTS-1302** — Interpretar estilos de tema. **Parcial**.
-- [ ] **FTS-1303** — Interpretar fontes substitutas. **A verificar**.
+- [x] **FTS-1303** — Interpretar fontes substitutas. **Feito**.
 - [/] **FTS-1304** — Interpretar estilos de parágrafos. **Parcial**.
 - [/] **FTS-1305** — Interpretar ordem de sobreposição. **Parcial**.
-- [ ] **FTS-1306** — Interpretar clipping. **A verificar**.
+- [/] **FTS-1306** — Interpretar clipping. **Parcial**.
 - [ ] **FTS-1307** — Interpretar máscaras. **A verificar**.
 - [/] **FTS-1308** — Interpretar transparência. **Parcial**.
 - [/] **FTS-1309** — Interpretar efeitos. **Parcial**.
 - [/] **FTS-1310** — Interpretar imagens. **Parcial**.
-- [ ] **FTS-1311** — Interpretar gradientes. **Pendente**.
+- [x] **FTS-1311** — Interpretar gradientes. **Feito**.
 - [ ] **FTS-1312** — Interpretar padrões. **Pendente**.
 - [/] **FTS-1313** — Interpretar sombras. **Parcial**.
 - [ ] **FTS-1314** — Interpretar perspectiva. **Pendente**.
@@ -1700,7 +1700,7 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [ ] **FTS-1326** — Interpretar trajetórias. **Pendente**.
 - [ ] **FTS-1327** — Interpretar referências a objetos. **Pendente**.
 - [ ] **FTS-1328** — Interpretar referências a parágrafos. **Pendente**.
-- [ ] **FTS-1329** — Interpretar transições. **Pendente**.
+- [x] **FTS-1329** — Interpretar transições. **Feito**.
 - [ ] **FTS-1330** — Preservar animações desconhecidas. **Pendente**.
 - [ ] **FTS-1331** — Salvar animações existentes sem perda. **Pendente**.
 - [ ] **FTS-1332** — Renderizar efeitos compatíveis. **Pendente**.
@@ -1723,8 +1723,8 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [ ] **FTS-1346** — Interpretar categorias. **Pendente**.
 - [ ] **FTS-1347** — Interpretar fórmulas. **Pendente**.
 - [ ] **FTS-1348** — Preservar informações desconhecidas. **Pendente**.
-- [ ] **FTS-1349** — Reconstruir arquivos ao salvar. **Pendente**.
-- [ ] **FTS-1350** — Gerar gráficos editáveis. **Pendente**.
+- [/] **FTS-1349** — Reconstruir arquivos ao salvar. **Parcial**.
+- [/] **FTS-1350** — Gerar gráficos editáveis. **Parcial**.
 
 ## 32. Compatibilidade de SmartArt
 
@@ -1744,29 +1744,29 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 ## 33. Compatibilidade de fontes
 
-- [ ] **FTS-1364** — Descoberta de fontes instaladas. **A verificar**.
+- [/] **FTS-1364** — Descoberta de fontes instaladas. **Parcial**.
 - [/] **FTS-1365** — Carregamento de fontes. **Parcial**.
-- [ ] **FTS-1366** — Substituição de fontes. **A verificar**.
+- [x] **FTS-1366** — Substituição de fontes. **Feito**.
 - [/] **FTS-1367** — Fallback de fontes. **Parcial**.
 - [/] **FTS-1368** — Suporte a OpenType. **Parcial**.
 - [/] **FTS-1369** — Suporte a TrueType. **Parcial**.
 - [ ] **FTS-1370** — Suporte a fontes variáveis. **A verificar**.
 - [/] **FTS-1371** — Suporte a fontes incorporadas, respeitando licenças. **Parcial**.
 - [/] **FTS-1372** — Suporte a Unicode. **Parcial**.
-- [ ] **FTS-1373** — Suporte a ligaduras. **A verificar**.
-- [ ] **FTS-1374** — Suporte a kerning. **A verificar**.
-- [ ] **FTS-1375** — Suporte a escrita bidirecional. **A verificar**.
-- [ ] **FTS-1376** — Suporte a escrita da direita para a esquerda. **A verificar**.
-- [ ] **FTS-1377** — Suporte a idiomas asiáticos. **A verificar**.
-- [ ] **FTS-1378** — Suporte a caracteres combinados. **A verificar**.
-- [ ] **FTS-1379** — Suporte a emoji. **A verificar**.
-- [ ] **FTS-1380** — Cálculo de métricas. **A verificar**.
-- [ ] **FTS-1381** — Cálculo de altura de linha. **A verificar**.
+- [/] **FTS-1373** — Suporte a ligaduras. **Parcial**.
+- [/] **FTS-1374** — Suporte a kerning. **Parcial**.
+- [/] **FTS-1375** — Suporte a escrita bidirecional. **Parcial**.
+- [/] **FTS-1376** — Suporte a escrita da direita para a esquerda. **Parcial**.
+- [/] **FTS-1377** — Suporte a idiomas asiáticos. **Parcial**.
+- [/] **FTS-1378** — Suporte a caracteres combinados. **Parcial**.
+- [/] **FTS-1379** — Suporte a emoji. **Parcial**.
+- [/] **FTS-1380** — Cálculo de métricas. **Parcial**.
+- [x] **FTS-1381** — Cálculo de altura de linha. **Feito**.
 - [ ] **FTS-1382** — Posicionamento de glifos. **A verificar**.
 - [/] **FTS-1383** — Quebra de linha. **Parcial**.
 - [/] **FTS-1384** — Quebra de palavra. **Parcial**.
 - [/] **FTS-1385** — Renderização de texto rotacionado. **Parcial**.
-- [ ] **FTS-1386** — Renderização de texto curvo. **Pendente**.
+- [/] **FTS-1386** — Renderização de texto curvo. **Parcial**.
 - [ ] **FTS-1387** — Preservação de layout entre sistemas. **Pendente**.
 
 ## 34. Importação e exportação
@@ -1781,53 +1781,53 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [/] **FTS-1392** — ODP. **Parcial**.
 - [ ] **FTS-1393** — PPT legado, com conversor específico. **Pendente**.
 - [ ] **FTS-1394** — PDF. **Pendente**.
-- [ ] **FTS-1395** — SVG. **A verificar**.
+- [x] **FTS-1395** — SVG. **Feito**.
 - [x] **FTS-1396** — PNG. **Feito**.
 - [x] **FTS-1397** — JPEG. **Feito**.
-- [ ] **FTS-1398** — GIF. **A verificar**.
-- [ ] **FTS-1399** — TIFF. **A verificar**.
-- [ ] **FTS-1400** — BMP. **A verificar**.
-- [ ] **FTS-1401** — EMF. **A verificar**.
-- [ ] **FTS-1402** — WMF. **A verificar**.
+- [x] **FTS-1398** — GIF. **Feito**.
+- [ ] **FTS-1399** — TIFF. **Pendente**.
+- [x] **FTS-1400** — BMP. **Feito**.
+- [ ] **FTS-1401** — EMF. **Pendente**.
+- [ ] **FTS-1402** — WMF. **Pendente**.
 - [ ] **FTS-1403** — Áudio. **Pendente**.
 - [ ] **FTS-1404** — Vídeo. **Pendente**.
-- [ ] **FTS-1405** — Dados tabulares. **A verificar**.
+- [/] **FTS-1405** — Dados tabulares. **Parcial**.
 - [ ] **FTS-1406** — Modelos 3D compatíveis. **Pendente**.
 
 ### 34.2. Exportação
 
-- [ ] **FTS-1407** — PPTX. **Pendente**.
+- [x] **FTS-1407** — PPTX. **Feito**.
 - [ ] **FTS-1408** — PPSX. **Pendente**.
 - [ ] **FTS-1409** — POTX. **Pendente**.
 - [ ] **FTS-1410** — ODP. **Pendente**.
 - [/] **FTS-1411** — PDF. **Parcial**.
 - [/] **FTS-1412** — PNG. **Parcial**.
 - [ ] **FTS-1413** — JPEG. **Pendente**.
-- [ ] **FTS-1414** — SVG. **Pendente**.
+- [/] **FTS-1414** — SVG. **Parcial**.
 - [ ] **FTS-1415** — GIF animado. **Pendente**.
 - [ ] **FTS-1416** — MP4. **Pendente**.
 - [ ] **FTS-1417** — HTML. **Pendente**.
 - [/] **FTS-1418** — Imagens por slide. **Parcial**.
-- [ ] **FTS-1419** — Notas do apresentador. **Pendente**.
+- [/] **FTS-1419** — Notas do apresentador. **Parcial**.
 - [ ] **FTS-1420** — Folhetos. **Pendente**.
-- [ ] **FTS-1421** — Slides selecionados. **A verificar**.
+- [/] **FTS-1421** — Slides selecionados. **Parcial**.
 - [x] **FTS-1422** — Apresentação inteira. **Feito**.
 
 ### 34.3. Configurações
 
-- [ ] **FTS-1423** — Resolução. **A verificar**.
-- [ ] **FTS-1424** — Qualidade. **A verificar**.
-- [ ] **FTS-1425** — Compressão. **A verificar**.
-- [ ] **FTS-1426** — Transparência. **A verificar**.
-- [ ] **FTS-1427** — Dimensões. **A verificar**.
-- [ ] **FTS-1428** — Páginas selecionadas. **A verificar**.
-- [ ] **FTS-1429** — Inclusão de notas. **A verificar**.
-- [ ] **FTS-1430** — Inclusão de slides ocultos. **A verificar**.
-- [ ] **FTS-1431** — Incorporação de fontes. **A verificar**.
-- [ ] **FTS-1432** — Incorporação de mídia. **A verificar**.
-- [ ] **FTS-1433** — Inclusão de transições. **A verificar**.
-- [ ] **FTS-1434** — Inclusão de animações. **A verificar**.
-- [ ] **FTS-1435** — Inclusão de narração. **A verificar**.
+- [ ] **FTS-1423** — Resolução. **Pendente**.
+- [ ] **FTS-1424** — Qualidade. **Pendente**.
+- [ ] **FTS-1425** — Compressão. **Pendente**.
+- [ ] **FTS-1426** — Transparência. **Pendente**.
+- [ ] **FTS-1427** — Dimensões. **Pendente**.
+- [/] **FTS-1428** — Páginas selecionadas. **Parcial**.
+- [/] **FTS-1429** — Inclusão de notas. **Parcial**.
+- [ ] **FTS-1430** — Inclusão de slides ocultos. **Pendente**.
+- [/] **FTS-1431** — Incorporação de fontes. **Parcial**.
+- [/] **FTS-1432** — Incorporação de mídia. **Parcial**.
+- [x] **FTS-1433** — Inclusão de transições. **Feito**.
+- [ ] **FTS-1434** — Inclusão de animações. **Pendente**.
+- [ ] **FTS-1435** — Inclusão de narração. **Pendente**.
 
 # PARTE V — ARQUITETURA DO PROJETO EM RUST
 
@@ -1843,10 +1843,10 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [x] **FTS-1439** — Identificadores estáveis para objetos. **Feito**.
 - [/] **FTS-1440** — Hierarquia de objetos. **Parcial**.
 - [/] **FTS-1441** — Herança de propriedades. **Parcial**.
-- [ ] **FTS-1442** — Gerenciamento de recursos compartilhados. **A verificar**.
+- [/] **FTS-1442** — Gerenciamento de recursos compartilhados. **Parcial**.
 - [/] **FTS-1443** — Gerenciamento de relações entre objetos. **Parcial**.
-- [ ] **FTS-1444** — Gerenciamento de referências externas. **A verificar**.
-- [ ] **FTS-1445** — Validação estrutural. **A verificar**.
+- [/] **FTS-1444** — Gerenciamento de referências externas. **Parcial**.
+- [/] **FTS-1445** — Validação estrutural. **Parcial**.
 - [x] **FTS-1446** — Serialização. **Feito**.
 - [x] **FTS-1447** — Desserialização. **Feito**.
 - [/] **FTS-1448** — Migração entre versões do modelo. **Parcial**.
@@ -1860,12 +1860,12 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [x] **FTS-1453** — Transações de edição. **Feito**.
 - [ ] **FTS-1454** — Cancelamento de operações. **A verificar**.
 - [x] **FTS-1455** — Operações reversíveis. **Feito**.
-- [ ] **FTS-1456** — Controle de alterações. **A verificar**.
+- [ ] **FTS-1456** — Controle de alterações. **Pendente**.
 - [x] **FTS-1457** — Histórico por documento. **Feito**.
 - [x] **FTS-1458** — Detecção de modificações. **Feito**.
-- [ ] **FTS-1459** — Salvamento incremental. **A verificar**.
+- [ ] **FTS-1459** — Salvamento incremental. **Pendente**.
 - [x] **FTS-1460** — Salvamento atômico. **Feito**.
-- [ ] **FTS-1461** — Recuperação de sessão. **A verificar**.
+- [x] **FTS-1461** — Recuperação de sessão. **Feito**.
 
 ### 35.3. Sistema de seleção
 
@@ -1878,22 +1878,22 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [x] **FTS-1468** — Seleção de texto. **Feito**.
 - [x] **FTS-1469** — Seleção de células. **Feito**.
 - [x] **FTS-1470** — Seleção de slides. **Feito**.
-- [ ] **FTS-1471** — Seleção de elementos sobrepostos. **A verificar**.
+- [/] **FTS-1471** — Seleção de elementos sobrepostos. **Parcial**.
 
 ### 35.4. Transformações
 
 - [x] **FTS-1472** — Translação. **Feito**.
 - [x] **FTS-1473** — Rotação. **Feito**.
 - [x] **FTS-1474** — Escala. **Feito**.
-- [ ] **FTS-1475** — Espelhamento. **A verificar**.
+- [/] **FTS-1475** — Espelhamento. **Parcial**.
 - [x] **FTS-1476** — Alinhamento. **Feito**.
 - [x] **FTS-1477** — Distribuição. **Feito**.
 - [x] **FTS-1478** — Agrupamento. **Feito**.
 - [x] **FTS-1479** — Desagrupamento. **Feito**.
 - [ ] **FTS-1480** — Transformação de coordenadas. **A verificar**.
-- [ ] **FTS-1481** — Transformação de grupos aninhados. **A verificar**.
+- [/] **FTS-1481** — Transformação de grupos aninhados. **Parcial**.
 - [x] **FTS-1482** — Ajuste de proporções. **Feito**.
-- [ ] **FTS-1483** — Ajuste magnético. **A verificar**.
+- [x] **FTS-1483** — Ajuste magnético. **Feito**.
 
 ## 36. Renderização gráfica
 
@@ -1905,15 +1905,15 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [x] **FTS-1486** — Linhas. **Feito**.
 - [x] **FTS-1487** — Curvas. **Feito**.
 - [x] **FTS-1488** — Preenchimentos. **Feito**.
-- [ ] **FTS-1489** — Gradientes. **Pendente**.
-- [ ] **FTS-1490** — Padrões. **Pendente**.
+- [x] **FTS-1489** — Gradientes. **Feito**.
+- [/] **FTS-1490** — Padrões. **Parcial**.
 - [x] **FTS-1491** — Transparência. **Feito**.
 - [/] **FTS-1492** — Máscaras. **Parcial**.
 - [/] **FTS-1493** — Clipping. **Parcial**.
 - [/] **FTS-1494** — Sombras. **Parcial**.
-- [ ] **FTS-1495** — Reflexos. **Pendente**.
-- [ ] **FTS-1496** — Brilhos. **Pendente**.
-- [ ] **FTS-1497** — Desfoques. **A verificar**.
+- [/] **FTS-1495** — Reflexos. **Parcial**.
+- [/] **FTS-1496** — Brilhos. **Parcial**.
+- [/] **FTS-1497** — Desfoques. **Parcial**.
 - [x] **FTS-1498** — Composição de camadas. **Feito**.
 - [x] **FTS-1499** — Transformações. **Feito**.
 - [x] **FTS-1500** — Antialiasing. **Feito**.
@@ -1921,7 +1921,7 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [x] **FTS-1502** — Renderização de texto. **Feito**.
 - [x] **FTS-1503** — Renderização de tabelas. **Feito**.
 - [x] **FTS-1504** — Renderização de gráficos. **Feito**.
-- [ ] **FTS-1505** — Renderização de diagramas. **Pendente**.
+- [/] **FTS-1505** — Renderização de diagramas. **Parcial**.
 
 ### 36.2. Renderização de apresentações
 
@@ -1942,15 +1942,15 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 - [ ] **FTS-1518** — Cache de texturas. **A verificar**.
 - [ ] **FTS-1519** — Cache de glifos. **A verificar**.
-- [ ] **FTS-1520** — Cache de objetos. **A verificar**.
+- [x] **FTS-1520** — Cache de objetos. **Feito**.
 - [x] **FTS-1521** — Cache de slides. **Feito**.
 - [ ] **FTS-1522** — Renderização parcial. **A verificar**.
 - [ ] **FTS-1523** — Invalidação de regiões modificadas. **A verificar**.
 - [ ] **FTS-1524** — Carregamento sob demanda. **A verificar**.
-- [ ] **FTS-1525** — Pré-carregamento do próximo slide. **A verificar**.
+- [/] **FTS-1525** — Pré-carregamento do próximo slide. **Parcial**.
 - [x] **FTS-1526** — Processamento assíncrono. **Feito**.
-- [ ] **FTS-1527** — Uso opcional de GPU. **A verificar**.
-- [ ] **FTS-1528** — Limitação de consumo de memória. **A verificar**.
+- [x] **FTS-1527** — Uso opcional de GPU. **Feito**.
+- [/] **FTS-1528** — Limitação de consumo de memória. **Parcial**.
 - [ ] **FTS-1529** — Liberação de recursos não utilizados. **A verificar**.
 
 ## 37. Impressão
@@ -1964,61 +1964,61 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [ ] **FTS-1536** — Imprimir estrutura de tópicos. **Pendente**.
 - [/] **FTS-1537** — Imprimir um slide por página. **Parcial**.
 - [ ] **FTS-1538** — Imprimir múltiplos slides por página. **Pendente**.
-- [ ] **FTS-1539** — Configurar orientação. **A verificar**.
-- [ ] **FTS-1540** — Configurar papel. **A verificar**.
-- [ ] **FTS-1541** — Configurar margens. **A verificar**.
+- [ ] **FTS-1539** — Configurar orientação. **Pendente**.
+- [ ] **FTS-1540** — Configurar papel. **Pendente**.
+- [ ] **FTS-1541** — Configurar margens. **Pendente**.
 - [/] **FTS-1542** — Ajustar ao papel. **Parcial**.
-- [ ] **FTS-1543** — Impressão colorida. **A verificar**.
-- [ ] **FTS-1544** — Impressão em escala de cinza. **A verificar**.
-- [ ] **FTS-1545** — Impressão em preto e branco. **A verificar**.
-- [ ] **FTS-1546** — Adicionar moldura. **A verificar**.
-- [ ] **FTS-1547** — Imprimir número do slide. **A verificar**.
-- [ ] **FTS-1548** — Imprimir comentários. **A verificar**.
+- [ ] **FTS-1543** — Impressão colorida. **Pendente**.
+- [ ] **FTS-1544** — Impressão em escala de cinza. **Pendente**.
+- [ ] **FTS-1545** — Impressão em preto e branco. **Pendente**.
+- [ ] **FTS-1546** — Adicionar moldura. **Pendente**.
+- [/] **FTS-1547** — Imprimir número do slide. **Parcial**.
+- [ ] **FTS-1548** — Imprimir comentários. **Pendente**.
 - [ ] **FTS-1549** — Visualizar impressão. **Pendente**.
 - [/] **FTS-1550** — Exportar impressão para PDF. **Parcial**.
 
 ## 38. Configurações e preferências
 
-- [ ] **FTS-1551** — Idioma da interface. **Pendente**.
+- [x] **FTS-1551** — Idioma da interface. **Feito**.
 - [/] **FTS-1552** — Idioma de revisão. **Parcial**.
 - [x] **FTS-1553** — Tema claro. **Feito**.
 - [x] **FTS-1554** — Tema escuro. **Feito**.
-- [ ] **FTS-1555** — Tema de alto contraste. **A verificar**.
+- [/] **FTS-1555** — Tema de alto contraste. **Parcial**.
 - [ ] **FTS-1556** — Escala da interface. **A verificar**.
 - [ ] **FTS-1557** — Configuração de fontes padrão. **A verificar**.
-- [ ] **FTS-1558** — Diretório padrão. **A verificar**.
+- [/] **FTS-1558** — Diretório padrão. **Parcial**.
 - [x] **FTS-1559** — Intervalo de salvamento automático. **Feito**.
-- [ ] **FTS-1560** — Quantidade de operações de desfazer. **A verificar**.
+- [/] **FTS-1560** — Quantidade de operações de desfazer. **Parcial**.
 - [ ] **FTS-1561** — Configurações de desempenho. **A verificar**.
 - [ ] **FTS-1562** — Configurações de renderização. **A verificar**.
 - [ ] **FTS-1563** — Configurações de GPU. **A verificar**.
 - [ ] **FTS-1564** — Configurações de cache. **A verificar**.
 - [ ] **FTS-1565** — Configurações de acessibilidade. **A verificar**.
-- [ ] **FTS-1566** — Configurações de privacidade. **A verificar**.
-- [ ] **FTS-1567** — Configurações de telemetria. **A verificar**.
+- [/] **FTS-1566** — Configurações de privacidade. **Parcial**.
+- [/] **FTS-1567** — Configurações de telemetria. **Parcial**.
 - [x] **FTS-1568** — Personalização de atalhos. **Feito**.
 - [ ] **FTS-1569** — Personalização de menus. **A verificar**.
 - [ ] **FTS-1570** — Personalização de ferramentas. **A verificar**.
 - [ ] **FTS-1571** — Gerenciamento de extensões. **Pendente**.
 - [ ] **FTS-1572** — Gerenciamento de atualizações. **Pendente**.
-- [ ] **FTS-1573** — Gerenciamento de modelos. **A verificar**.
+- [x] **FTS-1573** — Gerenciamento de modelos. **Feito**.
 
 ## 39. Internacionalização
 
-- [ ] **FTS-1574** — Interface multilíngue. **Pendente**.
+- [x] **FTS-1574** — Interface multilíngue. **Feito**.
 - [x] **FTS-1575** — Português brasileiro. **Feito**.
-- [ ] **FTS-1576** — Inglês. **Pendente**.
-- [ ] **FTS-1577** — Espanhol. **Pendente**.
+- [x] **FTS-1576** — Inglês. **Feito**.
+- [x] **FTS-1577** — Espanhol. **Feito**.
 - [ ] **FTS-1578** — Outros idiomas. **Pendente**.
-- [ ] **FTS-1579** — Formatação regional. **A verificar**.
+- [/] **FTS-1579** — Formatação regional. **Parcial**.
 - [ ] **FTS-1580** — Direção do texto. **A verificar**.
 - [ ] **FTS-1581** — Suporte RTL. **A verificar**.
 - [x] **FTS-1582** — Unicode. **Feito**.
 - [ ] **FTS-1583** — Fontes alternativas por idioma. **A verificar**.
 - [/] **FTS-1584** — Corretor ortográfico por idioma. **Parcial**.
-- [ ] **FTS-1585** — Separadores decimais. **A verificar**.
-- [ ] **FTS-1586** — Formatos de data. **A verificar**.
-- [ ] **FTS-1587** — Formatos de hora. **A verificar**.
+- [/] **FTS-1585** — Separadores decimais. **Parcial**.
+- [/] **FTS-1586** — Formatos de data. **Parcial**.
+- [/] **FTS-1587** — Formatos de hora. **Parcial**.
 - [ ] **FTS-1588** — Ordenação linguística. **A verificar**.
 - [ ] **FTS-1589** — Atalhos adaptados ao idioma. **Pendente**.
 
@@ -2039,53 +2039,53 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [x] **FTS-1599** — Animações. **Feito**.
 - [x] **FTS-1600** — Transições. **Feito**.
 - [x] **FTS-1601** — Temas. **Feito**.
-- [ ] **FTS-1602** — Mestres. **A verificar**.
+- [x] **FTS-1602** — Mestres. **Feito**.
 
 ### 40.2. Testes de integração
 
 - [x] **FTS-1603** — Abrir PPTX. **Feito**.
-- [ ] **FTS-1604** — Salvar PPTX. **Pendente**.
-- [ ] **FTS-1605** — Reabrir PPTX salvo. **Pendente**.
-- [ ] **FTS-1606** — Importar slides. **A verificar**.
-- [ ] **FTS-1607** — Exportar slides. **A verificar**.
+- [x] **FTS-1604** — Salvar PPTX. **Feito**.
+- [x] **FTS-1605** — Reabrir PPTX salvo. **Feito**.
+- [x] **FTS-1606** — Importar slides. **Feito**.
+- [x] **FTS-1607** — Exportar slides. **Feito**.
 - [x] **FTS-1608** — Exportar PDF. **Feito**.
-- [ ] **FTS-1609** — Exportar imagens. **A verificar**.
+- [/] **FTS-1609** — Exportar imagens. **Parcial**.
 - [ ] **FTS-1610** — Exportar vídeo. **Pendente**.
-- [ ] **FTS-1611** — Preservar recursos. **A verificar**.
+- [x] **FTS-1611** — Preservar recursos. **Feito**.
 - [ ] **FTS-1612** — Verificar relacionamentos internos. **A verificar**.
-- [ ] **FTS-1613** — Verificar arquivos incorporados. **A verificar**.
+- [x] **FTS-1613** — Verificar arquivos incorporados. **Feito**.
 
 ### 40.3. Testes visuais
 
-- [ ] **FTS-1614** — Comparar renderização com PowerPoint. **A verificar**.
-- [ ] **FTS-1615** — Comparar posicionamento. **A verificar**.
-- [ ] **FTS-1616** — Comparar fontes. **A verificar**.
-- [ ] **FTS-1617** — Comparar cores. **A verificar**.
-- [ ] **FTS-1618** — Comparar gradientes. **A verificar**.
-- [ ] **FTS-1619** — Comparar tabelas. **A verificar**.
-- [ ] **FTS-1620** — Comparar gráficos. **A verificar**.
-- [ ] **FTS-1621** — Comparar imagens. **A verificar**.
-- [ ] **FTS-1622** — Comparar sombras. **A verificar**.
-- [ ] **FTS-1623** — Comparar animações. **A verificar**.
-- [ ] **FTS-1624** — Comparar transições. **A verificar**.
+- [ ] **FTS-1614** — Comparar renderização com PowerPoint. **Pendente**.
+- [ ] **FTS-1615** — Comparar posicionamento. **Pendente**.
+- [ ] **FTS-1616** — Comparar fontes. **Pendente**.
+- [ ] **FTS-1617** — Comparar cores. **Pendente**.
+- [ ] **FTS-1618** — Comparar gradientes. **Pendente**.
+- [ ] **FTS-1619** — Comparar tabelas. **Pendente**.
+- [ ] **FTS-1620** — Comparar gráficos. **Pendente**.
+- [ ] **FTS-1621** — Comparar imagens. **Pendente**.
+- [ ] **FTS-1622** — Comparar sombras. **Pendente**.
+- [ ] **FTS-1623** — Comparar animações. **Pendente**.
+- [ ] **FTS-1624** — Comparar transições. **Pendente**.
 
 ### 40.4. Testes de robustez
 
-- [ ] **FTS-1625** — Arquivos corrompidos. **A verificar**.
-- [ ] **FTS-1626** — ZIP malformado. **A verificar**.
-- [ ] **FTS-1627** — XML inválido. **A verificar**.
+- [x] **FTS-1625** — Arquivos corrompidos. **Feito**.
+- [x] **FTS-1626** — ZIP malformado. **Feito**.
+- [x] **FTS-1627** — XML inválido. **Feito**.
 - [ ] **FTS-1628** — Referências quebradas. **A verificar**.
-- [ ] **FTS-1629** — Arquivos grandes. **A verificar**.
+- [x] **FTS-1629** — Arquivos grandes. **Feito**.
 - [ ] **FTS-1630** — Apresentações com milhares de slides. **A verificar**.
-- [ ] **FTS-1631** — Imagens de alta resolução. **A verificar**.
+- [x] **FTS-1631** — Imagens de alta resolução. **Feito**.
 - [ ] **FTS-1632** — Muitas animações simultâneas. **A verificar**.
-- [ ] **FTS-1633** — Objetos profundamente aninhados. **A verificar**.
+- [x] **FTS-1633** — Objetos profundamente aninhados. **Feito**.
 - [ ] **FTS-1634** — Fontes ausentes. **A verificar**.
 - [ ] **FTS-1635** — Recursos desconhecidos. **A verificar**.
 - [ ] **FTS-1636** — Arquivos contendo macros. **A verificar**.
-- [ ] **FTS-1637** — Consumo excessivo de memória. **A verificar**.
-- [ ] **FTS-1638** — Fuzz testing dos importadores. **A verificar**.
-- [ ] **FTS-1639** — Testes de regressão. **A verificar**.
+- [/] **FTS-1637** — Consumo excessivo de memória. **Parcial**.
+- [ ] **FTS-1638** — Fuzz testing dos importadores. **Pendente**.
+- [x] **FTS-1639** — Testes de regressão. **Feito**.
 
 # PARTE VI — ORGANIZAÇÃO RECOMENDADA EM RUST
 
