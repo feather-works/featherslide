@@ -431,6 +431,29 @@ fn pptx_grava_empilhado_dispersao_e_radar() {
 }
 
 #[test]
+fn pptx_graficos_voltam_com_tipo_titulo_e_valores() {
+    use featherslide_core::{dados, sessao::Sessao};
+    let tipos = ["colunas", "colunas_empilhadas", "colunas_100", "barras", "barras_empilhadas", "barras_100", "linhas", "area", "area_empilhada", "area_100", "dispersao", "radar", "pizza", "rosca"];
+    let mut s = Sessao::default();
+    for t in tipos {
+        s.grafico_inserir(t).unwrap();
+    }
+    let antes: Vec<dados::Grafico> = s.slide().elementos.iter().filter(|e| e.tipo == Tipo::Grafico).map(dados::ler_grafico).collect();
+    let ap = pptx::ler(&pptx::gravar::gravar(s.apresentacao(), "").unwrap().bytes).unwrap();
+    let depois: Vec<dados::Grafico> = ap.slides[0].elementos.iter().filter(|e| e.tipo == Tipo::Grafico).map(dados::ler_grafico).collect();
+    assert_eq!(depois.len(), tipos.len());
+    for (a, d) in antes.iter().zip(&depois) {
+        assert_eq!((&a.tipo, &a.titulo), (&d.tipo, &d.titulo));
+        assert_eq!(a.grade.len(), d.grade.len(), "{}", a.tipo);
+        for (la, ld) in a.grade.iter().zip(&d.grade) {
+            for (va, vd) in la.iter().zip(ld) {
+                assert!(va == vd || dados::numero(va) == dados::numero(vd), "{}: {va} ≠ {vd}", a.tipo);
+            }
+        }
+    }
+}
+
+#[test]
 fn pptx_recuos_espaco_e_entrelinha_voltam_iguais() {
     use featherslide_core::sessao::Sessao;
     let mut s = Sessao::default();

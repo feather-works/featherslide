@@ -8,7 +8,7 @@
 //! preenchida com imagem, e a foto recortada em elipse), sombra, transparência, grupos
 //! (achatados), fundo sólido, as formas do layout e do mestre (entram no slide como fundo,
 //! [`Papel::Fundo`]), slide oculto, as anotações e tabelas (só os textos, a cor do cabeçalho e a
-//! letra). O que fica de fora, por ora: gráficos (`p:graphicFrame`), fundo com imagem ou gradiente, recorte da imagem (`a:srcRect`),
+//! letra). O que fica de fora, por ora: fundo com imagem ou gradiente, recorte da imagem (`a:srcRect`),
 //! estilo diferente por trecho (vale o predominante), animações e transições.
 
 mod cores;
@@ -479,7 +479,13 @@ impl Leitor<'_> {
                 "p:sp" if f.caminho(&["p:spPr", "a:blipFill", "a:blip"]).is_some() => saida.extend(self.imagem(f, t, ctx, o)?),
                 "p:sp" | "p:cxnSp" => saida.extend(self.forma(f, t, ctx, o)),
                 "p:pic" => saida.extend(self.imagem(f, t, ctx, o)?),
-                "p:graphicFrame" if !o.fundo => saida.extend(self.tabela(f, t, ctx)),
+                "p:graphicFrame" if !o.fundo => {
+                    let el = match self.tabela(f, t, ctx) {
+                        Some(e) => Some(e),
+                        None => self.grafico(f, t, ctx, o),
+                    };
+                    saida.extend(el);
+                }
                 "p:grpSp" => {
                     let interna = f.caminho(&["p:grpSpPr", "a:xfrm"]).map_or(t, |x| t.do_grupo(x));
                     self.formas(f, interna, ctx, o, saida)?;
@@ -657,6 +663,97 @@ impl Leitor<'_> {
             preenchimento,
             dados: featherslide_core::dados::gravar_tabela(&grade),
             estilo,
+            ..Elemento::default()
+        })
+    }
+
+    /// Um gráfico (`p:graphicFrame` com `c:chart`): o tipo, o título e os valores guardados no próprio
+    /// `chartN.xml` (o cache de `c:numRef`/`c:strRef` ou os `c:numLit`/`c:strLit`). A planilha embutida não
+    /// é lida; cores das séries, eixos e rótulos ficam os nossos.
+    fn grafico(&mut self, f: &No, t: Transformacao, ctx: &Contexto, o: Origem) -> Option<Elemento> {
+        use featherslide_core::dados::{gravar_grafico, Grafico, COLUNAS_MAX, LINHAS_MAX};
+        let rid = f.caminho(&["a:graphic", "a:graphicData", "c:chart"])?.attr("r:id")?;
+        let alvo = o.ligacoes.get(rid)?.clone();
+        let [x, y, w, h] = t.retangulo(f.filho("p:xfrm")?)?;
+        let raiz = self.pac.xml(&alvo).ok()?;
+        let grafico = raiz.filho("c:chart")?;
+        let area = grafico.filho("c:plotArea")?;
+        const TIPOS: [&str; 10] = ["c:barChart", "c:bar3DChart", "c:lineChart", "c:line3DChart", "c:pieChart", "c:pie3DChart", "c:doughnutChart", "c:areaChart", "c:scatterChart", "c:radarChart"];
+        let corpo = area.filhos.iter().find(|n| TIPOS.contains(&n.nome.as_str()))?;
+        let val = |n: &No, a: &str| n.filho(a).and_then(|v| v.attr("val")).map(str::to_string);
+        let sufixo = |area_: bool| match val(corpo, "c:grouping").as_deref() {
+            Some("stacked") => if area_ { "_empilhada" } else { "_empilhadas" },
+            Some("percentStacked") => "_100",
+            _ => "",
+        };
+        let tipo = match corpo.nome.as_str() {
+            "c:barChart" | "c:bar3DChart" => format!("{}{}", if val(corpo, "c:barDir").as_deref() == Some("bar") { "barras" } else { "colunas" }, sufixo(false)),
+            "c:lineChart" | "c:line3DChart" => "linhas".into(),
+            "c:pieChart" | "c:pie3DChart" => "pizza".into(),
+            "c:doughnutChart" => "rosca".into(),
+            "c:areaChart" => format!("area{}", sufixo(true)),
+            "c:scatterChart" => "dispersao".into(),
+            _ => "radar".into(),
+        };
+        // Os pontos de uma série (`c:pt idx`), na posição do índice.
+        let pontos = |n: Option<&No>| -> Vec<String> {
+            let mut pts = Vec::new();
+            if let Some(n) = n {
+                n.todos("c:pt", &mut pts);
+            }
+            let mut v = Vec::new();
+            for p in pts {
+                let i = p.num("idx").map_or(v.len(), |i| i as usize);
+                if i >= LINHAS_MAX {
+                    continue;
+                }
+                if v.len() <= i {
+                    v.resize(i + 1, String::new());
+                }
+                v[i] = p.filho("c:v").map_or(String::new(), |t| t.texto.trim().to_string());
+            }
+            v
+        };
+        let texto_rico = |n: &No| {
+            let mut ts = Vec::new();
+            n.todos("a:t", &mut ts);
+            ts.iter().map(|t| t.texto.as_str()).collect::<String>()
+        };
+        let series: Vec<&No> = corpo.filhos("c:ser").take(COLUNAS_MAX - 1).collect();
+        if series.is_empty() {
+            return None;
+        }
+        let dispersao = tipo == "dispersao";
+        let (tag_cat, tag_val) = if dispersao { ("c:xVal", "c:yVal") } else { ("c:cat", "c:val") };
+        let cats = pontos(series[0].filho(tag_cat));
+        let valores: Vec<Vec<String>> = series.iter().map(|s| pontos(s.filho(tag_val))).collect();
+        let linhas = valores.iter().map(Vec::len).chain([cats.len()]).max().unwrap_or(0).min(LINHAS_MAX - 1);
+        let mut grade = vec![std::iter::once(String::new()).chain(series.iter().enumerate().map(|(i, s)| {
+            s.filho("c:tx").map(|t| pontos(Some(t)).into_iter().next().unwrap_or_else(|| texto_rico(t))).filter(|t| !t.is_empty()).unwrap_or_else(|| format!("Série {}", i + 1))
+        })).collect::<Vec<_>>()];
+        for c in 0..linhas {
+            let mut l = vec![cats.get(c).cloned().filter(|t| !t.is_empty()).unwrap_or_else(|| if dispersao { (c + 1).to_string() } else { format!("Categoria {}", c + 1) })];
+            l.extend(valores.iter().map(|v| v.get(c).cloned().unwrap_or_default()));
+            grade.push(l);
+        }
+        // Pizza e rosca desenham uma série só: as outras ficam de fora.
+        if tipo == "pizza" || tipo == "rosca" {
+            for l in &mut grade {
+                l.truncate(2);
+            }
+        }
+        let titulo = grafico.caminho(&["c:title", "c:tx", "c:rich"]).map(texto_rico).unwrap_or_default();
+        let preenchimento = raiz.filho("c:spPr").and_then(|p| ctx.tema.preenchimento(p)).unwrap_or_default();
+        Some(Elemento {
+            id: self.novo_id(),
+            tipo: Tipo::Grafico,
+            papel: Papel::Livre,
+            x,
+            y,
+            largura: w,
+            altura: h,
+            preenchimento,
+            dados: gravar_grafico(&Grafico { tipo, titulo, grade }),
             ..Elemento::default()
         })
     }
