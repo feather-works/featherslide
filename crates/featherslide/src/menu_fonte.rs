@@ -18,6 +18,8 @@ pub enum MenuFonte {
     Espacamento,
     /// Sublinhado e tachado duplos.
     Tracos,
+    /// Entrelinha, colunas, espaço entre parágrafos e recuos (grupo Parágrafo).
+    Paragrafo,
 }
 
 impl MenuFonte {
@@ -26,6 +28,7 @@ impl MenuFonte {
             MenuFonte::Caixa => "menu_caixa",
             MenuFonte::Espacamento => "menu_espacamento",
             MenuFonte::Tracos => "menu_tracos",
+            MenuFonte::Paragrafo => "menu_paragrafo",
         }
     }
 }
@@ -56,6 +59,7 @@ pub fn botao<'a>(menu: MenuFonte, aberto: bool, ligado: bool) -> Element<'a, Fai
         MenuFonte::Caixa => (icone_letras("letter-case", 15.0, cor), tr("Maiúsculas e minúsculas")),
         MenuFonte::Espacamento => (icone_letras("letter-spacing", 15.0, cor), tr("Espaçamento entre letras")),
         MenuFonte::Tracos => (icone_sublinhado_duplo(14.0, cor), tr("Sublinhado e tachado duplos")),
+        MenuFonte::Paragrafo => (icone_letras("line-height", 15.0, cor), tr("Espaçamento e recuo do parágrafo")),
     };
     let b = button(
         row![icone, icone_seta_baixo(9.0, "#5f6368")]
@@ -80,7 +84,47 @@ fn item<'a>(icone: Option<Element<'a, FaixaMensagem>>, rotulo: String, atual: bo
         .into()
 }
 
-pub fn sobrepor<'a>(base: Element<'a, Mensagem>, menu: MenuFonte, espacamento_atual: f32, duplos: (bool, bool), largura_janela: f32) -> Element<'a, Mensagem> {
+fn secao<'a>(titulo: &str) -> Element<'a, FaixaMensagem> {
+    container(text(titulo.to_string()).size(11).color(COR_TEXTO_MUTED())).padding(pelicano::Padding { top: 6.0, right: 10.0, bottom: 2.0, left: 10.0 }).into()
+}
+
+/// As opções do menu Parágrafo: entrelinha, colunas, espaço entre parágrafos e recuos (prontos).
+fn itens_paragrafo<'a>(f: Option<&featherslide_core::sessao::Formato>) -> Vec<Element<'a, FaixaMensagem>> {
+    use featherslide_core::Formatacao as F;
+    let entrelinha = f.map_or(1.2, |f| f.entrelinha);
+    let colunas = f.map_or(1, |f| f.colunas);
+    let par = f.map_or_else(Default::default, |f| f.paragrafo);
+    let mut v = vec![secao(tr("Espaçamento entre linhas"))];
+    // A entrelinha guardada é 1,2 × o "simples" do PowerPoint (o mesmo fator do .pptx).
+    let base = featherslide_core::quadro::ENTRELINHA;
+    for m in [1.0, 1.15, 1.5, 2.0] {
+        v.push(item(None, format!("{m}"), (entrelinha - m * base).abs() < 0.01, FaixaMensagem::FormatarDoMenu(F::Entrelinha(m * base))));
+    }
+    v.push(secao(tr("Colunas")));
+    for c in [1u8, 2] {
+        v.push(item(None, crate::localidade::trf("{} coluna(s)", &[&c]), colunas == c, FaixaMensagem::FormatarDoMenu(F::Colunas(c))));
+    }
+    v.push(secao(tr("Espaço entre parágrafos")));
+    for pt in [0.0, 6.0, 12.0, 18.0] {
+        let novo = featherslide_core::modelo::Paragrafo { antes: pt / 2.0, depois: pt / 2.0, ..par };
+        v.push(item(None, format!("{pt} pt"), (par.antes + par.depois - pt).abs() < 0.01, FaixaMensagem::FormatarDoMenu(F::Paragrafo(novo))));
+    }
+    v.push(secao(tr("Recuo")));
+    let recuos = [
+        (tr("Nenhum"), 0.0, 0.0),
+        (tr("Primeira linha (1,27 cm)"), 0.0, 36.0),
+        (tr("Deslocado (1,27 cm)"), 36.0, -36.0),
+        (tr("Todo o parágrafo (1,27 cm)"), 36.0, 0.0),
+    ];
+    for (nome, recuo, primeira) in recuos {
+        let novo = featherslide_core::modelo::Paragrafo { recuo, primeira_linha: primeira, ..par };
+        let atual = (par.recuo - recuo).abs() < 0.01 && (par.primeira_linha - primeira).abs() < 0.01;
+        v.push(item(None, nome.to_string(), atual, FaixaMensagem::FormatarDoMenu(F::Paragrafo(novo))));
+    }
+    v
+}
+
+pub fn sobrepor<'a>(base: Element<'a, Mensagem>, menu: MenuFonte, espacamento_atual: f32, duplos: (bool, bool), formato: Option<&featherslide_core::sessao::Formato>, largura_janela: f32) -> Element<'a, Mensagem> {
     const LARGURA: f32 = 250.0;
     let (esquerda, topo) = crate::medido::ancora(menu.ancora(), LARGURA, largura_janela, (420.0, 128.0));
     let (titulo, itens): (&str, Vec<Element<'a, FaixaMensagem>>) = match menu {
@@ -107,6 +151,7 @@ pub fn sobrepor<'a>(base: Element<'a, Mensagem>, menu: MenuFonte, espacamento_at
                 })
                 .collect(),
         ),
+        MenuFonte::Paragrafo => (tr("Parágrafo"), itens_paragrafo(formato)),
         MenuFonte::Tracos => (
             tr("Traço duplo"),
             vec![

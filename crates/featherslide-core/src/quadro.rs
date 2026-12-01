@@ -142,8 +142,8 @@ fn linhas_de(e: &Elemento, texto: &str) -> Vec<LinhaDeTexto> {
     let [m_esq, m_cima, _, m_baixo] = e.margens();
     let duas_colunas = est.colunas == 2;
     let personalizado = !e.indices_texto.is_empty() || e.espacamento_letras != 0.0;
-    let (quebradas, larg_col, corte, passo) = quebrar_caixa(e, texto);
-    let altura_texto = passo * corte as f32;
+    let Quebra { linhas: quebradas, larg_col, corte, passo, ys, altura: altura_texto } = quebrar_caixa(e, texto);
+    let par = est.paragrafo;
     let topo = match est.vertical {
         Vertical::Topo => e.y + m_cima,
         Vertical::Meio => e.y + m_cima + (e.altura - m_cima - m_baixo - altura_texto) / 2.0,
@@ -153,14 +153,12 @@ fn linhas_de(e: &Elemento, texto: &str) -> Vec<LinhaDeTexto> {
     quebradas
         .into_iter()
         .enumerate()
-        .map(|(i, texto)| {
-            let (col_idx, linha_idx) = if duas_colunas && i >= corte {
-                (1, i - corte)
-            } else {
-                (0, i)
-            };
+        .map(|(i, (texto, primeira))| {
+            let col_idx = if duas_colunas && i >= corte { 1 } else { 0 };
             let offset_x = if col_idx == 1 { larg_col + MARGEM_X } else { 0.0 };
-            let base_x = e.x + m_esq + offset_x;
+            let recuo = par.recuo + if primeira { par.primeira_linha } else { 0.0 };
+            let base_x = e.x + m_esq + offset_x + recuo;
+            let larg_col = (larg_col - recuo - par.recuo_direito).max(0.0);
             let inicio = e.texto.get(byte..).and_then(|s|s.find(&texto)).map_or(byte,|p|byte+p);
             byte = inicio + texto.len();
             let largura = if personalizado { texto.char_indices().map(|(i,c)|crate::texto_formato::avancar(e,inicio+i,c)).sum::<f32>() - if texto.is_empty(){0.0}else{e.espacamento_letras} } else { medida::largura_na_fonte(&texto, est.tamanho, est.negrito, est.italico, &est.fonte) };
@@ -169,7 +167,7 @@ fn linhas_de(e: &Elemento, texto: &str) -> Vec<LinhaDeTexto> {
                 Alinhamento::Centro => base_x + (larg_col - largura) / 2.0,
                 Alinhamento::Direita => base_x + larg_col - largura,
             };
-            let y = topo + passo * linha_idx as f32 + (passo - est.tamanho) / 2.0 + est.tamanho * ASCENDENTE;
+            let y = topo + ys[i] + (passo - est.tamanho) / 2.0 + est.tamanho * ASCENDENTE;
             let mut glifos = Vec::new();
             if personalizado {
                 let mut gx=x;
@@ -186,19 +184,66 @@ fn linhas_de(e: &Elemento, texto: &str) -> Vec<LinhaDeTexto> {
         .collect()
 }
 
-/// O texto quebrado na largura da caixa: as linhas, a largura da coluna, quantas linhas tem a
-/// coluna mais alta e a altura de cada linha.
-fn quebrar_caixa(e: &Elemento, texto: &str) -> (Vec<String>, f32, usize, f32) {
+/// O texto quebrado na caixa.
+struct Quebra {
+    /// Cada linha e se ela abre um parágrafo.
+    linhas: Vec<(String, bool)>,
+    /// A largura da coluna (sem os recuos).
+    larg_col: f32,
+    /// Quantas linhas ficam na 1ª coluna.
+    corte: usize,
+    /// A altura de uma linha.
+    passo: f32,
+    /// O topo de cada linha, a partir do topo da coluna dela.
+    ys: Vec<f32>,
+    /// A altura do texto na coluna mais alta.
+    altura: f32,
+}
+
+/// O texto quebrado na largura da caixa, com os recuos e o espaço entre os parágrafos.
+fn quebrar_caixa(e: &Elemento, texto: &str) -> Quebra {
     let est = &e.estilo;
+    let par = est.paragrafo;
     let entrelinha = if est.entrelinha > 0.0 { est.entrelinha } else { ENTRELINHA };
     let [m_esq, _, m_dir, _] = e.margens();
     let util = (e.largura - m_esq - m_dir).max(est.tamanho);
     let duas_colunas = est.colunas == 2;
     let larg_col = if duas_colunas { ((util - MARGEM_X) / 2.0).max(est.tamanho) } else { util };
+    // A 1ª linha de cada parágrafo tem o seu recuo; as outras, o recuo do parágrafo.
+    let resto = (larg_col - par.recuo - par.recuo_direito).max(est.tamanho);
+    let primeira = (resto - par.primeira_linha).max(est.tamanho);
     let personalizado = !e.indices_texto.is_empty() || e.espacamento_letras != 0.0;
-    let quebradas: Vec<String> = if personalizado { quebrar_personalizado(e,texto,larg_col) } else { texto.split('\n').flat_map(|p| medida::quebrar_na_fonte(p, est.tamanho, est.negrito, est.italico, &est.fonte, larg_col)).collect() };
-    let corte = if duas_colunas { quebradas.len().div_ceil(2) } else { quebradas.len() };
-    (quebradas, larg_col, corte, est.tamanho * entrelinha)
+    let linhas: Vec<(String, bool)> = if personalizado {
+        quebrar_personalizado(e, texto, primeira, resto)
+    } else {
+        let quebrar = |p: &str, w: f32| medida::quebrar_na_fonte(p, est.tamanho, est.negrito, est.italico, &est.fonte, w);
+        texto.split('\n').flat_map(|p| {
+            let mut ls = quebrar(p, primeira);
+            if ls.len() > 1 && primeira != resto {
+                // Só a 1ª linha usa a largura dela; o resto do parágrafo quebra de novo na outra.
+                let depois = p.get(ls[0].len()..).unwrap_or("").trim_start_matches(' ');
+                ls.truncate(1);
+                ls.extend(quebrar(depois, resto));
+            }
+            ls.into_iter().enumerate().map(|(i, l)| (l, i == 0))
+        }).collect()
+    };
+    let corte = if duas_colunas { linhas.len().div_ceil(2) } else { linhas.len() };
+    let passo = est.tamanho * entrelinha;
+    let (mut ys, mut altura, mut y) = (Vec::with_capacity(linhas.len()), 0.0_f32, 0.0_f32);
+    for (i, (_, abre)) in linhas.iter().enumerate() {
+        if i == corte {
+            y = 0.0;
+        }
+        // O espaço antes não empurra a 1ª linha da coluna; o depois vem antes do próximo parágrafo.
+        if *abre && i != 0 && i != corte {
+            y += par.antes + par.depois;
+        }
+        ys.push(y);
+        y += passo;
+        altura = altura.max(y);
+    }
+    Quebra { linhas, larg_col, corte, passo, ys, altura }
 }
 
 /// Menor fração da letra ao encolher (a do PowerPoint é 25 %; abaixo de 40 % ninguém lê no telão).
@@ -217,10 +262,7 @@ fn escala_para(e: &Elemento, texto: &str) -> f32 {
     }
     let [_, m_cima, _, m_baixo] = e.margens();
     let cabe = e.altura.abs() - m_cima - m_baixo;
-    let altura = |f: f32| {
-        let (_, _, corte, passo) = quebrar_caixa(&com_escala(e, f), texto);
-        passo * corte as f32
-    };
+    let altura = |f: f32| quebrar_caixa(&com_escala(e, f), texto).altura;
     if cabe <= 0.0 || altura(1.0) <= cabe + 0.01 {
         return 1.0;
     }
@@ -245,8 +287,7 @@ pub fn altura_para_caber(e: &Elemento) -> Option<f32> {
         return None;
     }
     let [_, m_cima, _, m_baixo] = e.margens();
-    let (_, _, corte, passo) = quebrar_caixa(e, &e.texto);
-    let precisa = passo * corte as f32 + m_cima + m_baixo;
+    let precisa = quebrar_caixa(e, &e.texto).altura + m_cima + m_baixo;
     (precisa > e.altura + 0.01).then_some(precisa)
 }
 
@@ -340,26 +381,30 @@ pub fn quadro(slide: &Slide, tamanho: (f32, f32), versao: u64, dicas: &Dicas, ed
     }
 }
 
-fn quebrar_personalizado(e: &Elemento, texto: &str, maximo: f32) -> Vec<String> {
+fn quebrar_personalizado(e: &Elemento, texto: &str, primeira: f32, resto: f32) -> Vec<(String, bool)> {
     let mut linhas = Vec::new();
     let mut inicio = 0;
     let mut largura = 0.0;
     let mut espaco = None;
+    let mut abre = true;
     for (i, c) in texto.char_indices() {
         if c == '\n' {
-            linhas.push(texto[inicio..i].to_string());
+            linhas.push((texto[inicio..i].to_string(), abre));
             inicio = i + 1;
             largura = 0.0;
             espaco = None;
+            abre = true;
             continue;
         }
         if c.is_whitespace() {
             espaco = Some(i);
         }
         let av = crate::texto_formato::avancar(e, i, c);
+        let maximo = if abre { primeira } else { resto };
         if largura + av > maximo && i > inicio {
             let corte = espaco.filter(|p| *p > inicio && *p < i).unwrap_or(i);
-            linhas.push(texto[inicio..corte].to_string());
+            linhas.push((texto[inicio..corte].to_string(), abre));
+            abre = false;
             inicio = corte;
             while inicio < i && texto[inicio..].starts_with(' ') {
                 inicio += 1;
@@ -372,7 +417,7 @@ fn quebrar_personalizado(e: &Elemento, texto: &str, maximo: f32) -> Vec<String> 
         }
         largura += av;
     }
-    linhas.push(texto[inicio..].to_string());
+    linhas.push((texto[inicio..].to_string(), abre));
     linhas
 }
 
@@ -384,6 +429,22 @@ mod testes {
         let mut e = Elemento { papel, largura: 400.0, altura: 100.0, texto: texto.into(), ..Default::default() };
         e.estilo.tamanho = 32.0;
         e
+    }
+
+    #[test]
+    fn recuo_deslocado_e_espaco_entre_paragrafos() {
+        let mut e = caixa(Papel::Livre, "um dois três quatro cinco seis sete oito nove dez onze\nfim");
+        e.estilo.tamanho = 18.0;
+        let sem = linhas_de(&e, &e.texto.clone());
+        e.estilo.paragrafo = crate::modelo::Paragrafo { recuo: 36.0, primeira_linha: -36.0, antes: 6.0, depois: 4.0, ..Default::default() };
+        let com = linhas_de(&e, &e.texto.clone());
+        assert!(com.len() >= 3, "o 1º parágrafo quebra: {:?}", com.iter().map(|l| &l.texto).collect::<Vec<_>>());
+        assert!((com[0].x - sem[0].x).abs() < 0.01, "a 1ª linha volta o recuo todo");
+        assert!((com[1].x - sem[1].x - 36.0).abs() < 0.01, "a 2ª linha fica no recuo");
+        let passo = com[1].y - com[0].y;
+        let ultimo = com.len() - 1;
+        assert!((com[ultimo].y - com[ultimo - 1].y - passo - 10.0).abs() < 0.01, "antes + depois entre os parágrafos");
+        assert!(altura_para_caber(&Elemento { altura: 10.0, ..e.clone() }).unwrap() > passo * com.len() as f32 + 9.0);
     }
 
     #[test]

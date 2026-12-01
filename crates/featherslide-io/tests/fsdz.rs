@@ -513,6 +513,17 @@ fn margem_interna_da_caixa_persiste() {
 }
 
 #[test]
+fn recuos_e_espaco_do_paragrafo_persistem() {
+    let mut s = Sessao::default();
+    let p = featherslide_core::modelo::Paragrafo { recuo: 36.0, recuo_direito: 4.5, primeira_linha: -18.0, antes: 6.0, depois: 3.0 };
+    s.selecionar_por_id(s.slide().elementos[0].id);
+    s.formatar(featherslide_core::Formatacao::Paragrafo(p)).unwrap();
+    let lida = fsdz::ler(&fsdz::gravar(s.apresentacao()).unwrap()).unwrap();
+    assert_eq!(lida.slides[0].elementos[0].estilo.paragrafo, p);
+    assert_eq!(lida.slides[0].elementos[1].estilo.paragrafo, Default::default());
+}
+
+#[test]
 fn rodape_persiste() {
     let mut s = Sessao::default();
     s.rodape_definir(featherslide_core::modelo::Rodape { data: true, data_fixa: "a\tb".into(), numero: true, texto: "Empresa\nlinha".into(), sem_no_titulo: true, numero_inicial: 0 }).unwrap();

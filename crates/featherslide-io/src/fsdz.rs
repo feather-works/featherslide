@@ -359,6 +359,7 @@ struct Colunas {
     indices_texto: Vec<String>,
     espacamento_letras: Vec<f32>,
     margem: Vec<String>,
+    paragrafo: Vec<String>,
     fonte: Vec<String>,
     tamanho: Vec<f32>,
     cor: Vec<String>,
@@ -413,6 +414,8 @@ impl Colunas {
         self.indices_texto.push(serde_json::to_string(&e.indices_texto).expect("índices válidos"));
         self.espacamento_letras.push(e.espacamento_letras);
         self.margem.push(e.margem.map(|m| m.map(|v| v.to_string()).join(",")).unwrap_or_default());
+        let p = e.estilo.paragrafo;
+        self.paragrafo.push(if p == Default::default() { String::new() } else { [p.recuo, p.recuo_direito, p.primeira_linha, p.antes, p.depois].map(|v| v.to_string()).join(",") });
         let est = &e.estilo;
         self.fonte.push(est.fonte.clone());
         self.tamanho.push(est.tamanho);
@@ -482,6 +485,7 @@ impl Colunas {
             ("indices_texto", s(self.indices_texto)),
             ("espacamento_letras", f(self.espacamento_letras)),
             ("margem", s(self.margem)),
+            ("paragrafo", s(self.paragrafo)),
             ("fonte", s(self.fonte)),
             ("tamanho", f(self.tamanho)),
             ("cor", s(self.cor)),
@@ -668,6 +672,16 @@ fn rodape_ler(texto: &str) -> featherslide_core::modelo::Rodape {
     featherslide_core::modelo::Rodape { data: c(0) == "1", data_fixa: c(1), numero: c(2) == "1", texto: c(3), sem_no_titulo: c(4) == "1", numero_inicial }
 }
 
+/// O parágrafo gravado (`recuo,recuo_direito,primeira_linha,antes,depois`, em pontos); vazio ou
+/// estragado = sem recuo nem espaço (o arquivo abre mesmo assim).
+fn paragrafo_ler(texto: &str) -> featherslide_core::modelo::Paragrafo {
+    let v: Vec<f32> = texto.split(',').filter_map(|n| n.trim().parse().ok()).collect();
+    match v[..] {
+        [recuo, recuo_direito, primeira_linha, antes, depois] => featherslide_core::modelo::Paragrafo { recuo, recuo_direito, primeira_linha, antes, depois }.limitado(),
+        _ => Default::default(),
+    }
+}
+
 fn margem_ler(texto: &str) -> Result<Option<[f32; 4]>, String> {
     if texto.is_empty() {
         return Ok(None);
@@ -739,6 +753,7 @@ fn ler_elemento(t: &Lida, i: usize) -> Result<Elemento, String> {
             colunas: t.ou("colunas", 1, |t| t.u8("colunas", i))?,
             alinhamento: valor_de(&Alinhamento::TODOS, t.u8("alinhamento", i)?),
             vertical: valor_de(&Vertical::TODOS, t.u8("vertical", i)?),
+            paragrafo: paragrafo_ler(&t.ou("paragrafo", String::new(), |t| t.texto("paragrafo", i))?),
         },
         imagem: t.texto("imagem", i)?.into(),
         visual_imagem: featherslide_core::imagem::VisualImagem::decodificar(

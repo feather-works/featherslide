@@ -1160,7 +1160,7 @@ impl FeatherSlideApp {
                     }
                     if let Ok(m) = std::env::var("FEATHERSLIDE_CAPTURAR_MENU") {
                         use crate::menu_fonte::MenuFonte;
-                        self.menu_fonte = match m.as_str() { "caixa" => Some(MenuFonte::Caixa), "espacamento" => Some(MenuFonte::Espacamento), "tracos" => Some(MenuFonte::Tracos), _ => None };
+                        self.menu_fonte = match m.as_str() { "caixa" => Some(MenuFonte::Caixa), "espacamento" => Some(MenuFonte::Espacamento), "tracos" => Some(MenuFonte::Tracos), "paragrafo" => Some(MenuFonte::Paragrafo), _ => None };
                     }
                     // `FEATHERSLIDE_CAPTURAR_TELA=substituir`: a caixa Pesquisar com "Substituir por" aberto.
                     if std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() == Ok("substituir") {
@@ -3775,6 +3775,10 @@ impl FeatherSlideApp {
                     for id in ids {if let Some(e)=self.sessao.slide().elementos.iter().find(|e|e.id==id){let fim=e.texto.len();if fim>0 {let _=self.sessao.texto_indice(id,0,fim,nivel);}}}
                 }
             },
+            FaixaMensagem::FormatarDoMenu(f) => {
+                self.menu_fonte = None;
+                if let Err(e) = self.sessao.formatar(f) { self.status = e; }
+            }
             FaixaMensagem::EspacamentoLetras(v) => {
                 self.menu_fonte = None;
                 if let Err(e)=self.sessao.texto_espacamento(v){self.status=e;}
@@ -4694,7 +4698,7 @@ impl FeatherSlideApp {
                     .map_or(0.0, |e| e.espacamento_letras);
                 let f = self.sessao.estado().formato;
                 let duplos = f.as_ref().map_or((false, false), |f| (f.sublinhado_duplo, f.tachado_duplo));
-                crate::menu_fonte::sobrepor(tela, m, esp, duplos, self.tamanho_janela.width)
+                crate::menu_fonte::sobrepor(tela, m, esp, duplos, f.as_ref(), self.tamanho_janela.width)
             }
             None => tela,
         };

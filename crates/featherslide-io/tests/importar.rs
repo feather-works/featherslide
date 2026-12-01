@@ -427,6 +427,25 @@ fn pptx_grava_empilhado_dispersao_e_radar() {
 }
 
 #[test]
+fn pptx_recuos_espaco_e_entrelinha_voltam_iguais() {
+    use featherslide_core::sessao::Sessao;
+    let mut s = Sessao::default();
+    let id = s.slide().elementos[1].id;
+    s.selecionar_por_id(id);
+    s.texto_definir(id, "Primeiro parágrafo\nSegundo").unwrap();
+    let p = featherslide_core::modelo::Paragrafo { recuo: 36.0, recuo_direito: 6.0, primeira_linha: -18.0, antes: 6.0, depois: 12.0 };
+    s.formatar(featherslide_core::Formatacao::Paragrafo(p)).unwrap();
+    s.formatar(featherslide_core::Formatacao::Entrelinha(1.8)).unwrap();
+    let lida = pptx::ler(&pptx::gravar::gravar(s.apresentacao(), "").unwrap().bytes).unwrap();
+    let e = lida.slides[0].elementos.iter().find(|e| e.texto.starts_with("Primeiro")).expect("a caixa volta");
+    let q = e.estilo.paragrafo;
+    for (a, b) in [(q.recuo, 36.0), (q.recuo_direito, 6.0), (q.primeira_linha, -18.0), (q.antes, 6.0), (q.depois, 12.0)] {
+        assert!((a - b).abs() < 0.05, "{q:?}");
+    }
+    assert!((e.estilo.entrelinha - 1.8).abs() < 1e-3, "a entrelinha não cresce na ida e volta: {}", e.estilo.entrelinha);
+}
+
+#[test]
 fn pptx_tabela_volta_ao_abrir() {
     use featherslide_core::modelo::Tipo;
     use featherslide_core::sessao::Sessao;

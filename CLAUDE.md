@@ -59,6 +59,12 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   `.odp` lê `number-*-spanned`. Na interface: dois cliques numa célula, Shift+clique ou Shift+setas marcam o bloco (`app.celula_ate`),
   Inserir → Tabela selecionada → Mesclar/Dividir (e menu do botão direito). Gráficos: `tipo` com sufixo `_empilhadas`/`_empilhada`/`_100`
   (`dados::modo_do_tipo` → `Empilhar`), `dispersao` (1ª coluna = x) e `radar`; `.pptx` com `grouping`/`overlap`, `c:scatterChart`, `c:radarChart`.
+  Parágrafo: `EstiloDoTexto::paragrafo` (`Paragrafo`: recuo, recuo_direito, primeira_linha — negativo = deslocado —, antes,
+  depois, em pt; vale para todos os parágrafos da caixa). `quadro::quebrar_caixa` devolve `Quebra` (y de cada linha, altura);
+  o espaço antes da 1ª linha da coluna não conta. Coluna `paragrafo` no `.fsdz` (`r,rd,p,a,d`, vazio = zero); `.pptx` lê e grava
+  `marL`/`marR`/`indent`/`spcBef`/`spcAft`. Início → Parágrafo → botão de entrelinha (`MenuFonte::Paragrafo`): entrelinha, colunas,
+  espaço entre parágrafos e recuos prontos (`FaixaMensagem::FormatarDoMenu`). Corrigido: o `.pptx` gravava a entrelinha ×1,2 a cada
+  ida e volta; os ícones de alinhar vertical e distribuir (nomes que o feather-ui v0.3.16 não tem) apareciam como "+".
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
   desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não

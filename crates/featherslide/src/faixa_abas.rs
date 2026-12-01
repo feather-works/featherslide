@@ -442,7 +442,7 @@ pub fn inserir<'a>(c: &Contexto) -> Element<'a, Msg> {
                     .spacing(2),
                     column![
                         dica(
-                            pequeno(feather_ui::icones::icone("distribuir_horizontal", 13.0), tr("Distribuir"), Some(Msg::TabelaEstrutura("distribuir")), false),
+                            pequeno(feather_ui::icones::icone("arrows-horizontal", 13.0), tr("Distribuir"), Some(Msg::TabelaEstrutura("distribuir")), false),
                             tr("Todas as colunas com a mesma largura e todas as linhas com a mesma altura"),
                         ),
                         dica(
@@ -450,7 +450,7 @@ pub fn inserir<'a>(c: &Contexto) -> Element<'a, Msg> {
                             tr("Junta numa só as células marcadas: dois cliques numa célula e Shift+clique (ou Shift+setas) até a outra ponta"),
                         ),
                         dica(
-                            pequeno(feather_ui::icones::icone("dividir_janela", 13.0), tr("Dividir"), Some(Msg::TabelaEstrutura("dividir")), false),
+                            pequeno(feather_ui::icones::icone("desmesclar_celulas", 13.0), tr("Dividir"), Some(Msg::TabelaEstrutura("dividir")), false),
                             tr("Separa de novo as células da mesclagem em edição"),
                         ),
                     ]
@@ -538,16 +538,16 @@ pub fn organizar<'a>(c: &Contexto) -> Element<'a, Msg> {
     let alinhar = grupo(
         column![
             row![
-                alinhar("objeto_alinhar_esquerda", tr("Alinhar à esquerda"), "esquerda"),
-                alinhar("objeto_alinhar_centro", tr("Centralizar na horizontal"), "centro"),
-                alinhar("objeto_alinhar_direita", tr("Alinhar à direita"), "direita"),
-                botao("distribuir_horizontal", tr("Distribuir na horizontal (3 ou mais)"), Msg::Distribuir("h"), 3),
+                alinhar("alinhar_esquerda", tr("Alinhar à esquerda"), "esquerda"),
+                alinhar("alinhar_centro", tr("Centralizar na horizontal"), "centro"),
+                alinhar("alinhar_direita", tr("Alinhar à direita"), "direita"),
+                botao("arrows-horizontal", tr("Distribuir na horizontal (3 ou mais)"), Msg::Distribuir("h"), 3),
             ].spacing(2),
             row![
-                alinhar("objeto_alinhar_topo", tr("Alinhar ao topo"), "topo"),
-                alinhar("objeto_alinhar_meio", tr("Centralizar na vertical"), "meio"),
-                alinhar("objeto_alinhar_base", tr("Alinhar à base"), "base"),
-                botao("distribuir_vertical", tr("Distribuir na vertical (3 ou mais)"), Msg::Distribuir("v"), 3),
+                alinhar("alinhar_topo", tr("Alinhar ao topo"), "topo"),
+                alinhar("alinhar_meio", tr("Centralizar na vertical"), "meio"),
+                alinhar("alinhar_base", tr("Alinhar à base"), "base"),
+                botao("arrows-vertical", tr("Distribuir na vertical (3 ou mais)"), Msg::Distribuir("v"), 3),
             ].spacing(2),
             row![
                 modo("file", tr("Ao slide"), true),

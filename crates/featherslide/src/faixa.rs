@@ -148,6 +148,8 @@ pub enum FaixaMensagem {
     // Fonte
     IndiceTexto(i8),
     EspacamentoLetras(f32),
+    /// Uma formatação do motor vinda de um menu (entrelinha, colunas, parágrafo); fecha o menu.
+    FormatarDoMenu(featherslide_core::Formatacao),
     Negrito,
     Italico,
     Sublinhado,
@@ -707,9 +709,10 @@ pub fn view_faixa<'a>(
                     }),
                 );
                 let linha_3 = row![
-                    vertical_botao("objeto_alinhar_topo", tr("Alinhar o texto ao topo"), featherslide_core::modelo::Vertical::Topo, "topo"),
-                    vertical_botao("objeto_alinhar_meio", tr("Centralizar o texto na vertical (meio)"), featherslide_core::modelo::Vertical::Meio, "meio"),
-                    vertical_botao("objeto_alinhar_base", tr("Alinhar o texto à base"), featherslide_core::modelo::Vertical::Base, "base"),
+                    crate::menu_fonte::botao(crate::menu_fonte::MenuFonte::Paragrafo, ctx.menu_fonte == Some(crate::menu_fonte::MenuFonte::Paragrafo), tem_selecao),
+                    vertical_botao("alinhar_topo", tr("Alinhar o texto ao topo"), featherslide_core::modelo::Vertical::Topo, "topo"),
+                    vertical_botao("alinhar_meio", tr("Centralizar o texto na vertical (meio)"), featherslide_core::modelo::Vertical::Meio, "meio"),
+                    vertical_botao("alinhar_base", tr("Alinhar o texto à base"), featherslide_core::modelo::Vertical::Base, "base"),
                 ]
                 .spacing(3)
                 .align(Align::Center);

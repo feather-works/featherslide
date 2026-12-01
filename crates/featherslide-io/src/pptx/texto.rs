@@ -162,8 +162,20 @@ pub fn estilo(corpo: Option<&No>, h: &Heranca, tema: &Tema, escala: f32) -> Esti
         .or_else(|| lnspc.and_then(|l| l.filho("a:spcPts")).and_then(|s| s.num("val")).filter(|_| base.tamanho > 0.0).map(|v| (v / 100.0) as f32 * escala / base.tamanho))
         .filter(|e| e.is_finite() && *e > 0.0)
         .unwrap_or(base.entrelinha);
+    // Recuos (`marL`, `marR`, `indent`, em EMU) e espaço antes/depois (`spcPts` em centésimos de
+    // ponto; `spcPct` em fração da linha), do 1º parágrafo ou herdados do nível dele.
+    let cadeia: Vec<&No> = paragrafo.and_then(|p| p.filho("a:pPr")).into_iter().chain(niveis.iter().copied()).collect();
+    let emu = |nome: &str| cadeia.iter().find_map(|n| n.num(nome)).map_or(0.0, |v| v as f32 / 12_700.0 * escala);
+    let espaco = |nome: &str| {
+        let s = cadeia.iter().find_map(|n| n.filho(nome));
+        s.and_then(|s| s.filho("a:spcPts")).and_then(|p| p.num("val")).map(|v| v as f32 / 100.0 * escala)
+            .or_else(|| s.and_then(|s| s.filho("a:spcPct")).and_then(|p| p.num("val")).map(|v| v as f32 / 100_000.0 * base.tamanho * entrelinha))
+            .unwrap_or(0.0)
+    };
+    let paragrafo_estilo = featherslide_core::modelo::Paragrafo { recuo: emu("marL"), recuo_direito: emu("marR"), primeira_linha: emu("indent"), antes: espaco("a:spcBef"), depois: espaco("a:spcAft") }.limitado();
     EstiloDoTexto {
         entrelinha,
+        paragrafo: paragrafo_estilo,
         alinhamento: match alinhar {
             Some("ctr") => Alinhamento::Centro,
             Some("r") => Alinhamento::Direita,

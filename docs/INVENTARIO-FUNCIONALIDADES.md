@@ -325,12 +325,12 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 - [x] **FTS-0236** — Centralizar. **Feito**.
 - [x] **FTS-0237** — Alinhamento à direita. **Feito**.
 - [x] **FTS-0238** — Justificar. **Feito**.
-- [/] **FTS-0239** — Recuo esquerdo. **Parcial**.
-- [ ] **FTS-0240** — Recuo direito. **Pendente**.
-- [ ] **FTS-0241** — Recuo da primeira linha. **Pendente**.
-- [ ] **FTS-0242** — Recuo suspenso. **Pendente**.
-- [ ] **FTS-0243** — Espaçamento antes do parágrafo. **Pendente**.
-- [ ] **FTS-0244** — Espaçamento depois do parágrafo. **Pendente**.
+- [x] **FTS-0239** — Recuo esquerdo. **Feito**.
+- [/] **FTS-0240** — Recuo direito. **Parcial**.
+- [x] **FTS-0241** — Recuo da primeira linha. **Feito**.
+- [x] **FTS-0242** — Recuo suspenso. **Feito**.
+- [x] **FTS-0243** — Espaçamento antes do parágrafo. **Feito**.
+- [x] **FTS-0244** — Espaçamento depois do parágrafo. **Feito**.
 - [x] **FTS-0245** — Espaçamento entre linhas. **Feito**.
 - [ ] **FTS-0246** — Tabulações. **Pendente**.
 - [x] **FTS-0247** — Marcadores. **Feito**.

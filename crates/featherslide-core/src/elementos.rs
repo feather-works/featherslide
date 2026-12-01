@@ -34,6 +34,8 @@ pub enum Formatacao {
     Limpar,
     Entrelinha(f32),
     Colunas(u8),
+    /// Recuos e espaço entre os parágrafos da caixa.
+    Paragrafo(crate::modelo::Paragrafo),
     Alinhar(Alinhamento),
     Vertical(Vertical),
     Preenchimento(String),
@@ -1368,6 +1370,7 @@ fn aplicar(e: &mut Elemento, f: &Formatacao, primeiro: &EstiloDoTexto) {
         Formatacao::Limpar => { *est = EstiloDoTexto::default();e.indices_texto.clear();e.espacamento_letras=0.0; },
         Formatacao::Entrelinha(v) => est.entrelinha = v.clamp(0.5, 5.0),
         Formatacao::Colunas(c) => est.colunas = (*c).clamp(1, 2),
+        Formatacao::Paragrafo(p) => est.paragrafo = p.limitado(),
         Formatacao::Alinhar(a) => est.alinhamento = *a,
         Formatacao::Vertical(v) => est.vertical = *v,
         Formatacao::Preenchimento(c) | Formatacao::Contorno(c) if e.tipo == Tipo::Icone => {

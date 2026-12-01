@@ -168,10 +168,15 @@ fn corpo(e: &Elemento) -> String {
     if !est.fonte.trim().is_empty() {
         let _ = write!(dentro, r#"<a:latin typeface="{}"/>"#, esc(&est.fonte));
     }
-    let entrelinha = if est.entrelinha > 0.0 { format!(r#"<a:lnSpc><a:spcPct val="{}"/></a:lnSpc>"#, (est.entrelinha * 100_000.0).round() as i64) } else { String::new() };
+    // A entrelinha guardada é a do PowerPoint × 1,2 (a mesma conta da leitura): sem dividir, cada ida e volta somava 20 %.
+    let entrelinha = if est.entrelinha > 0.0 { format!(r#"<a:lnSpc><a:spcPct val="{}"/></a:lnSpc>"#, (est.entrelinha / featherslide_core::quadro::ENTRELINHA * 100_000.0).round() as i64) } else { String::new() };
+    let par = est.paragrafo;
+    let pt = |v: f32| (v * 100.0).round() as i64;
+    let recuos = format!(r#" marL="{}" marR="{}" indent="{}""#, emu(par.recuo), emu(par.recuo_direito), emu(par.primeira_linha));
+    let espacos = format!(r#"<a:spcBef><a:spcPts val="{}"/></a:spcBef><a:spcAft><a:spcPts val="{}"/></a:spcAft>"#, pt(par.antes), pt(par.depois));
     let paragrafos: Vec<&str> = if e.texto.is_empty() { vec![""] } else { e.texto.split('\n').collect() };
     for p in paragrafos {
-        let _ = write!(s, r#"<a:p><a:pPr algn="{algn}">{entrelinha}</a:pPr>"#);
+        let _ = write!(s, r#"<a:p><a:pPr algn="{algn}"{recuos}>{entrelinha}{espacos}</a:pPr>"#);
         if !p.is_empty() {
             let _ = write!(s, r#"<a:r><a:rPr{rpr}>{dentro}</a:rPr><a:t>{}</a:t></a:r>"#, esc(p));
         }

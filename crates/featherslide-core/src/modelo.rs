@@ -269,6 +269,34 @@ pub struct EstiloDoTexto {
     pub colunas: u8,
     pub alinhamento: Alinhamento,
     pub vertical: Vertical,
+    /// O parágrafo (todos os da caixa), em pontos: recuo à esquerda e à direita, a 1ª linha a mais
+    /// do recuo (negativo = recuo deslocado, o do marcador) e o espaço antes e depois.
+    #[serde(default)]
+    pub paragrafo: Paragrafo,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Paragrafo {
+    pub recuo: f32,
+    pub recuo_direito: f32,
+    pub primeira_linha: f32,
+    pub antes: f32,
+    pub depois: f32,
+}
+
+impl Paragrafo {
+    /// Os valores no intervalo que faz sentido (o recuo deslocado não passa do recuo).
+    pub fn limitado(self) -> Self {
+        let r = |v: f32, max: f32| if v.is_finite() { v.clamp(0.0, max) } else { 0.0 };
+        let recuo = r(self.recuo, 720.0);
+        Self {
+            recuo,
+            recuo_direito: r(self.recuo_direito, 720.0),
+            primeira_linha: if self.primeira_linha.is_finite() { self.primeira_linha.clamp(-recuo, 720.0) } else { 0.0 },
+            antes: r(self.antes, 500.0),
+            depois: r(self.depois, 500.0),
+        }
+    }
 }
 
 impl Default for EstiloDoTexto {
@@ -288,6 +316,7 @@ impl Default for EstiloDoTexto {
             colunas: 1,
             alinhamento: Alinhamento::Esquerda,
             vertical: Vertical::Topo,
+            paragrafo: Paragrafo::default(),
         }
     }
 }
