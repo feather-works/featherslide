@@ -210,7 +210,7 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 - [x] **FTS-0139** — Exibição normal. **Feito**.
 - [x] **FTS-0140** — Classificador de slides. **Feito**.
 - [x] **FTS-0141** — Estrutura de tópicos. **Feito**.
-- [ ] **FTS-0142** — Página de anotações. **Pendente**.
+- [x] **FTS-0142** — Página de anotações. **Feito**.
 - [x] **FTS-0143** — Modo de leitura. **Feito**.
 - [x] **FTS-0144** — Apresentação em tela cheia. **Feito**.
 - [x] **FTS-0145** — Exibição do apresentador. **Feito**.
@@ -1262,15 +1262,15 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 
 ### 17.4. Folhetos e anotações mestras
 
-- [ ] **FTS-0963** — Criar layout de folheto. **Pendente**.
-- [ ] **FTS-0964** — Configurar slides por página. **Pendente**.
+- [x] **FTS-0963** — Criar layout de folheto. **Feito**.
+- [x] **FTS-0964** — Configurar slides por página. **Feito**.
 - [ ] **FTS-0965** — Configurar cabeçalho. **Pendente**.
 - [ ] **FTS-0966** — Configurar rodapé. **Pendente**.
 - [ ] **FTS-0967** — Configurar orientação. **Pendente**.
 - [ ] **FTS-0968** — Configurar margens. **Pendente**.
 - [ ] **FTS-0969** — Definir aparência das anotações. **Pendente**.
-- [ ] **FTS-0970** — Configurar numeração de páginas. **Pendente**.
-- [ ] **FTS-0971** — Configurar impressão de notas. **Pendente**.
+- [/] **FTS-0970** — Configurar numeração de páginas. **Parcial**.
+- [x] **FTS-0971** — Configurar impressão de notas. **Feito**.
 
 ## 18. Cabeçalhos, rodapés e elementos dinâmicos
 
@@ -1808,8 +1808,8 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [ ] **FTS-1416** — MP4. **Pendente**.
 - [ ] **FTS-1417** — HTML. **Pendente**.
 - [/] **FTS-1418** — Imagens por slide. **Parcial**.
-- [/] **FTS-1419** — Notas do apresentador. **Parcial**.
-- [ ] **FTS-1420** — Folhetos. **Pendente**.
+- [x] **FTS-1419** — Notas do apresentador. **Feito**.
+- [x] **FTS-1420** — Folhetos. **Feito**.
 - [/] **FTS-1421** — Slides selecionados. **Parcial**.
 - [x] **FTS-1422** — Apresentação inteira. **Feito**.
 
@@ -1959,8 +1959,8 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [ ] **FTS-1531** — Imprimir slides selecionados. **Pendente**.
 - [/] **FTS-1532** — Imprimir slide atual. **Parcial**.
 - [ ] **FTS-1533** — Imprimir slides ocultos. **Pendente**.
-- [ ] **FTS-1534** — Imprimir anotações. **Pendente**.
-- [ ] **FTS-1535** — Imprimir folhetos. **Pendente**.
+- [x] **FTS-1534** — Imprimir anotações. **Feito**.
+- [x] **FTS-1535** — Imprimir folhetos. **Feito**.
 - [ ] **FTS-1536** — Imprimir estrutura de tópicos. **Pendente**.
 - [/] **FTS-1537** — Imprimir um slide por página. **Parcial**.
 - [ ] **FTS-1538** — Imprimir múltiplos slides por página. **Pendente**.

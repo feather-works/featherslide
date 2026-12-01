@@ -73,6 +73,10 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   Foto da prévia parada no meio: `FEATHERSLIDE_CAPTURAR_TRANSICAO=Persianas` (com `FEATHERSLIDE_CAPTURAR_TELA=slide arquivo.fsdz`).
   Ênfases novas (fim de `TipoAnimacao::TODOS`, 25): Giro, Aumentar (150 %, fica), Diminuir (67 %, fica), Transparência (50 %,
   fica), Oscilar, Piscar; `TipoAnimacao::enfase()` diz quem aparece antes do passo (o `p` = 1 dos passos já dados segura o fim).
+  Folhetos e anotações (`core/src/folhetos.rs`, `Sessao::paginas_de_papel(indices, Modo)`): páginas A4 em pé com 1/2/3/4/6/9
+  slides (3 = linhas para anotar ao lado) ou um slide e as anotações embaixo; cada slide é o `Sessao::quadro` dele levado à célula
+  por `quadro::escalar` (escala o desenho pronto: as letras fixas de gráfico e tabela encolhem junto). Imprimir → "Layout da
+  página" (Slides, Anotações, Folheto 2…9) vale para a impressora e para "Salvar como PDF" (`app.pdf_modo`).
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
   desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não

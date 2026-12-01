@@ -142,6 +142,8 @@ pub struct FeatherSlideApp {
     pub impressao: Option<crate::imprimir::Impressao>,
     /// O PDF que está sendo salvo pelo "Imprimir → Salvar como PDF" leva só o slide atual?
     pub pdf_so_atual: bool,
+    /// Folheto ou anotações escolhidos no Imprimir para o próximo "Salvar PDF".
+    pub pdf_modo: Option<featherslide_core::folhetos::Modo>,
     /// A palavra errada sob o botão direito, à espera da escolha no menu.
     pub erro_do_menu: Option<featherslide_ortografia::Erro>,
     /// A chave do aviso de gramática sob o botão direito (para "Ignorar este aviso").
@@ -498,6 +500,7 @@ impl Default for FeatherSlideApp {
             corretor_carregando: false,
             impressao: None,
             pdf_so_atual: false,
+            pdf_modo: None,
             erro_do_menu: None,
             chave_gramatica_do_menu: None,
             n_monitores: 0,
@@ -1901,7 +1904,8 @@ impl FeatherSlideApp {
                     p.set_extension("pdf");
                 }
                 let so_atual = std::mem::take(&mut self.pdf_so_atual);
-                self.status = match self.exportar_pdf(&p, so_atual) {
+                let modo = self.pdf_modo.take();
+                self.status = match self.exportar_pdf(&p, so_atual, modo) {
                     Ok(paginas) => crate::localidade::trf("PDF exportado: {} páginas em {}", &[&paginas, &(p.file_name().unwrap_or_default().to_string_lossy())]),
                     Err(e) => crate::localidade::trf("Não consegui exportar o PDF: {}", &[&e]),
                 };
@@ -3186,9 +3190,13 @@ impl FeatherSlideApp {
         }
     }
 
-    fn exportar_pdf(&self, destino: &std::path::Path, so_atual: bool) -> Result<usize, String> {
+    fn exportar_pdf(&self, destino: &std::path::Path, so_atual: bool, modo: Option<featherslide_core::folhetos::Modo>) -> Result<usize, String> {
         let ap = self.sessao.apresentacao();
-        let mut quadros: Vec<_> = (0..ap.slides.len()).filter(|&i| if so_atual { i == self.sessao.atual() } else { !ap.slides[i].oculto }).filter_map(|i| self.sessao.quadro(i, None, false).ok().flatten()).collect();
+        let indices: Vec<usize> = (0..ap.slides.len()).filter(|&i| if so_atual { i == self.sessao.atual() } else { !ap.slides[i].oculto }).collect();
+        let mut quadros: Vec<_> = match modo {
+            Some(m) => self.sessao.paginas_de_papel(&indices, m),
+            None => indices.iter().filter_map(|&i| self.sessao.quadro(i, None, false).ok().flatten()).collect(),
+        };
         if quadros.is_empty() {
             return Err(tr("não há slides visíveis para exportar").into());
         }
@@ -5011,18 +5019,20 @@ impl FeatherSlideApp {
             I::Pdf => i.pdf = true,
             I::Copias(d) => i.copias = (i.copias as i32 + d).clamp(1, 99) as u32,
             I::SoAtual(b) => i.so_atual = b,
+            I::Modo(m) => i.modo = m,
             I::Cancelar => self.impressao = None,
             I::Confirmar if i.pdf => {
                 // "Salvar como PDF": o mesmo diálogo de Exportar, valendo só para o que foi escolhido.
                 self.pdf_so_atual = i.so_atual;
+                self.pdf_modo = i.modo;
                 self.impressao = None;
                 return self.dialogo_salvar_pdf();
             }
             I::Confirmar => {
                 i.enviando = true;
-                let (so_atual, copias, impressora) = (i.so_atual, i.copias, i.impressora().map(String::from));
+                let (so_atual, copias, impressora, modo) = (i.so_atual, i.copias, i.impressora().map(String::from), i.modo);
                 let arquivo = std::env::temp_dir().join(format!("featherslide-impressao-{}.pdf", std::process::id()));
-                if let Err(e) = self.exportar_pdf(&arquivo, so_atual) {
+                if let Err(e) = self.exportar_pdf(&arquivo, so_atual, modo) {
                     self.impressao = None;
                     self.status = crate::localidade::trf("Erro ao imprimir: {}", &[&e]);
                     return Task::none();
@@ -6321,10 +6331,10 @@ mod testes_do_app {
         let id = app.sessao.estado().selecao[0];
         app.sessao.texto_definir(id, "WORDARTPDF").unwrap();
         let destino = std::env::temp_dir().join(format!("fs-wordart-{}.pdf", std::process::id()));
-        app.exportar_pdf(&destino, true).unwrap();
+        app.exportar_pdf(&destino, true, None).unwrap();
         let reto = std::fs::read(&destino).unwrap();
         app.sessao.wordart_transformacao(featherslide_core::wordart::Transformacao::Arco, 1.0).unwrap();
-        app.exportar_pdf(&destino, true).unwrap();
+        app.exportar_pdf(&destino, true, None).unwrap();
         let arco = std::fs::read(&destino).unwrap();
         assert_ne!(reto, arco, "a transformação precisa alterar os contornos exportados");
         assert!(!String::from_utf8_lossy(&arco).contains("WORDARTPDF"), "não deve exportar uma segunda cópia em texto comum");
@@ -6358,7 +6368,10 @@ mod testes_do_app {
         assert_eq!(app.config.comando_de("Ctrl+P"), Some("imprimir"));
         // O PDF de um slide só tem uma página.
         let destino = std::env::temp_dir().join(format!("fs-teste-{}.pdf", std::process::id()));
-        assert_eq!(app.exportar_pdf(&destino, true), Ok(1));
+        assert_eq!(app.exportar_pdf(&destino, true, None), Ok(1));
+        // Folheto de 6 com um slide: uma página A4; o modo escolhido no Imprimir vai junto ao "Salvar PDF".
+        assert_eq!(app.exportar_pdf(&destino, false, Some(featherslide_core::folhetos::Modo::Folheto(6))), Ok(1));
+        let _ = app.update(Mensagem::Imprimir(I::Modo(Some(featherslide_core::folhetos::Modo::Anotacoes))));
         let _ = std::fs::remove_file(destino);
     }
 

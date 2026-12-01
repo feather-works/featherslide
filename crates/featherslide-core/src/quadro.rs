@@ -365,6 +365,59 @@ fn desenhar(e: &Elemento, dicas: &Dicas, editor: bool) -> ElementoDesenhado {
     }
 }
 
+/// O desenho pronto levado a outra escala: cada ponto `p` vira `origem + p × f` (posições, tamanhos,
+/// letras, traços, sombras e as primitivas de tabela, gráfico e vetores). Os folhetos usam para pôr
+/// slides inteiros, já desenhados no tamanho deles, numa célula da página.
+pub fn escalar(el: &mut ElementoDesenhado, f: f32, origem: (f32, f32)) {
+    let (ox, oy) = origem;
+    let (px, py) = (|x: f32| ox + x * f, |y: f32| oy + y * f);
+    let pt = |p: &mut [f32; 2]| *p = [px(p[0]), py(p[1])];
+    (el.x, el.y, el.largura, el.altura) = (px(el.x), py(el.y), el.largura * f, el.altura * f);
+    el.base = [px(el.base[0]), py(el.base[1]), el.base[2] * f, el.base[3] * f];
+    el.espessura *= f;
+    el.tamanho *= f;
+    if let Some(sb) = el.sombra.as_mut() {
+        (sb.dx, sb.dy, sb.desfoque) = (sb.dx * f, sb.dy * f, sb.desfoque * f);
+    }
+    for l in &mut el.linhas {
+        (l.x, l.y, l.largura) = (px(l.x), py(l.y), l.largura * f);
+        for g in &mut l.glifos {
+            (g.x, g.y, g.tamanho) = (px(g.x), py(g.y), g.tamanho * f);
+        }
+    }
+    el.divisas.iter_mut().for_each(|x| *x = px(*x));
+    el.divisas_linhas.iter_mut().for_each(|y| *y = py(*y));
+    for p in &mut el.primitivas {
+        match p {
+            Primitiva::Vetor { segmentos, espessura, .. } => {
+                *espessura *= f;
+                for sg in segmentos {
+                    use crate::vetores::Segmento as S;
+                    match sg {
+                        S::M(a) | S::L(a) => pt(a),
+                        S::Q(a, b) => { pt(a); pt(b); }
+                        S::C(a, b, c) => { pt(a); pt(b); pt(c); }
+                        S::Z => {}
+                    }
+                }
+            }
+            Primitiva::Ret { x, y, w, h, espessura, .. } => (*x, *y, *w, *h, *espessura) = (px(*x), py(*y), *w * f, *h * f, *espessura * f),
+            Primitiva::Linha { x1, y1, x2, y2, espessura, .. } => (*x1, *y1, *x2, *y2, *espessura) = (px(*x1), py(*y1), px(*x2), py(*y2), *espessura * f),
+            Primitiva::Setor { cx, cy, r, espessura, .. } => (*cx, *cy, *r, *espessura) = (px(*cx), py(*cy), *r * f, *espessura * f),
+            Primitiva::Poli { pontos, espessura, .. } => {
+                *espessura *= f;
+                pontos.iter_mut().for_each(pt);
+            }
+            Primitiva::Poligono { pontos, .. } => pontos.iter_mut().for_each(pt),
+            Primitiva::Caminho { contornos, espessura, .. } => {
+                *espessura *= f;
+                contornos.iter_mut().flatten().for_each(pt);
+            }
+            Primitiva::Texto { x, y, tamanho, .. } => (*x, *y, *tamanho) = (px(*x), py(*y), *tamanho * f),
+        }
+    }
+}
+
 /// O quadro do slide. `editor` mostra as dicas das caixas vazias (a apresentação não mostra).
 pub fn quadro(slide: &Slide, tamanho: (f32, f32), versao: u64, dicas: &Dicas, editor: bool) -> Quadro {
     let fundo = &slide.fundo_config;

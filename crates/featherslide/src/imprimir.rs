@@ -19,6 +19,8 @@ pub enum ImprMsg {
     Pdf,
     Copias(i32),
     SoAtual(bool),
+    /// `None` = os slides, um por página; senão folheto ou anotações em A4.
+    Modo(Option<featherslide_core::folhetos::Modo>),
     Confirmar,
     Cancelar,
 }
@@ -30,6 +32,7 @@ pub struct Impressao {
     pub pdf: bool,
     pub copias: u32,
     pub so_atual: bool,
+    pub modo: Option<featherslide_core::folhetos::Modo>,
     pub enviando: bool,
 }
 
@@ -37,7 +40,7 @@ impl Impressao {
     pub fn nova() -> Self {
         let (impressoras, escolhida) = listar();
         let pdf = impressoras.is_empty();
-        Self { impressoras, escolhida, pdf, copias: 1, so_atual: false, enviando: false }
+        Self { impressoras, escolhida, pdf, copias: 1, so_atual: false, modo: None, enviando: false }
     }
 
     /// A impressora escolhida; `None` se for "Salvar como PDF".
@@ -105,6 +108,19 @@ pub fn sobrepor<'a>(base: Element<'a, Mensagem>, i: &'a Impressao, tem_oculto: b
         impressoras,
         text(tr("O que imprimir")).size(11).color(COR_TEXTO_MUTED()),
         row![opcao(tr("Todos os slides"), !i.so_atual, ImprMsg::SoAtual(false)), opcao(tr("Só o slide atual"), i.so_atual, ImprMsg::SoAtual(true))].spacing(4),
+        text(tr("Layout da página")).size(11).color(COR_TEXTO_MUTED()),
+        {
+            use featherslide_core::folhetos::Modo;
+            let m = |rotulo: &str, modo: Option<Modo>| opcao(rotulo, i.modo == modo, ImprMsg::Modo(modo));
+            column![
+                row![m(tr("Slides"), None), m(tr("Anotações"), Some(Modo::Anotacoes))].spacing(4),
+                row![
+                    text(tr("Folheto:")).size(12),
+                    m("2", Some(Modo::Folheto(2))), m("3", Some(Modo::Folheto(3))), m("4", Some(Modo::Folheto(4))),
+                    m("6", Some(Modo::Folheto(6))), m("9", Some(Modo::Folheto(9))),
+                ].spacing(4).align(Align::Center),
+            ].spacing(4)
+        },
         text(nota).size(11).color(COR_TEXTO_MUTED()),
         row![
             text(if i.pdf { "" } else { tr("Cópias") }).size(12.5),
