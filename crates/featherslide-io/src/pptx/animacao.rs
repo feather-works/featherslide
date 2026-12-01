@@ -3,6 +3,8 @@
 //! `nodeType` (clickEffect/withEffect/afterEffect). Efeito por parágrafo aparece como um efeito por
 //! parágrafo (`p:txEl`) ou como `p:bldP build="p"`.
 //! shortcut: um efeito por forma (o 1º); trajetórias e efeitos sem par aqui viram Esmaecer — ler mais quando pedirem.
+//! Na gravação, toda entrada e saída vai como Esmaecer (Aparecer, como Aparecer) e ênfase fica de fora:
+//! a ordem, os cliques, os tempos e o "por parágrafo" vão certos. shortcut: gravar os outros efeitos quando pedirem.
 
 use std::collections::HashMap;
 
@@ -110,6 +112,99 @@ pub fn ler(slide: &No, spids: &HashMap<String, Vec<u64>>, elementos: &mut [Eleme
     for (i, e) in lugares.into_iter().zip(animados) {
         elementos[i] = e;
     }
+}
+
+/// O `p:timing` das animações de um slide: `animados` = (id da forma no `.pptx`, elemento), na ordem
+/// de tocar. Vazio quando nada se anima.
+pub fn gravar(animados: &[(usize, &Elemento)]) -> String {
+    use std::fmt::Write;
+    let mut id = 2; // 1 = raiz, 2 = sequência principal
+    let mut prox = || {
+        id += 1;
+        id
+    };
+    let mut cliques = String::new();
+    let mut aberto = String::new();
+    let mut fim_do_anterior = 0.0_f32;
+    let mut construcoes = String::new();
+    let fechar = |aberto: &mut String, cliques: &mut String, prox: &mut dyn FnMut() -> usize| {
+        if !aberto.is_empty() {
+            let _ = write!(cliques, r#"<p:par><p:cTn id="{}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst>{aberto}</p:childTnLst></p:cTn></p:par>"#, prox());
+            aberto.clear();
+        }
+    };
+    for &(spid, e) in animados {
+        let a = &e.animacao;
+        if a.tipo == TipoAnimacao::Nenhuma || a.tipo.enfase() {
+            continue;
+        }
+        // Por parágrafo: um efeito por parágrafo com texto (os índices contam os vazios, como no .pptx).
+        let paragrafos: Vec<Option<usize>> = if a.por_paragrafo && e.tipo.aceita_texto() {
+            let v: Vec<Option<usize>> = e.texto.split('\n').enumerate().filter(|(_, p)| !p.trim().is_empty()).map(|(i, _)| Some(i)).collect();
+            if v.is_empty() { vec![None] } else { v }
+        } else {
+            vec![None]
+        };
+        if a.por_paragrafo && paragrafos[0].is_some() {
+            let _ = write!(construcoes, r#"<p:bldP spid="{spid}" grpId="0" build="p"/>"#);
+        } else if e.tipo.aceita_texto() && !e.texto.is_empty() {
+            let _ = write!(construcoes, r#"<p:bldP spid="{spid}" grpId="0"/>"#);
+        }
+        for (k, par) in paragrafos.iter().enumerate() {
+            let inicio = match (k, a.inicio) {
+                (0, i) => i,
+                (_, InicioAnimacao::ComAnterior) => InicioAnimacao::AposAnterior,
+                (_, i) => i,
+            };
+            let abre = inicio == InicioAnimacao::AoClicar || aberto.is_empty();
+            if abre {
+                fechar(&mut aberto, &mut cliques, &mut prox);
+                fim_do_anterior = 0.0;
+            }
+            let comeco = if inicio == InicioAnimacao::AposAnterior && !abre { fim_do_anterior } else { 0.0 };
+            fim_do_anterior = comeco + a.atraso + a.duracao;
+            let alvo = match par {
+                Some(p) => format!(r#"<p:spTgt spid="{spid}"><p:txEl><p:pRg st="{p}" end="{p}"/></p:txEl></p:spTgt>"#),
+                None => format!(r#"<p:spTgt spid="{spid}"/>"#),
+            };
+            let no = match inicio {
+                InicioAnimacao::AoClicar => "clickEffect",
+                InicioAnimacao::ComAnterior => "withEffect",
+                InicioAnimacao::AposAnterior => "afterEffect",
+            };
+            let ms = |s: f32| (s * 1000.0).round() as i64;
+            let aparecer = a.tipo == TipoAnimacao::Aparecer;
+            let (classe, preset) = (if a.saida { "exit" } else { "entr" }, if aparecer { 1 } else { 10 });
+            let (externo, efeito) = (prox(), prox());
+            let mut corpo = String::new();
+            let visivel = |corpo: &mut String, id: usize, atraso: i64, valor: &str| {
+                let _ = write!(corpo, r#"<p:set><p:cBhvr><p:cTn id="{id}" dur="1" fill="hold"><p:stCondLst><p:cond delay="{atraso}"/></p:stCondLst></p:cTn><p:tgtEl>{alvo}</p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="{valor}"/></p:to></p:set>"#);
+            };
+            if !a.saida {
+                visivel(&mut corpo, prox(), 0, "visible");
+            }
+            if !aparecer {
+                let _ = write!(corpo, r#"<p:animEffect transition="{}" filter="fade"><p:cBhvr><p:cTn id="{}" dur="{}"/><p:tgtEl>{alvo}</p:tgtEl></p:cBhvr></p:animEffect>"#, if a.saida { "out" } else { "in" }, prox(), ms(a.duracao));
+            }
+            if a.saida {
+                visivel(&mut corpo, prox(), if aparecer { 0 } else { ms(a.duracao) - 1 }.max(0), "hidden");
+            }
+            let _ = write!(
+                aberto,
+                r#"<p:par><p:cTn id="{externo}" fill="hold"><p:stCondLst><p:cond delay="{}"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="{efeito}" presetID="{preset}" presetClass="{classe}" presetSubtype="0" fill="hold" grpId="0" nodeType="{no}"><p:stCondLst><p:cond delay="{}"/></p:stCondLst><p:childTnLst>{corpo}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>"#,
+                ms(comeco),
+                ms(a.atraso)
+            );
+        }
+    }
+    fechar(&mut aberto, &mut cliques, &mut prox);
+    if cliques.is_empty() {
+        return String::new();
+    }
+    let bld = if construcoes.is_empty() { String::new() } else { format!("<p:bldLst>{construcoes}</p:bldLst>") };
+    format!(
+        r#"<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>{cliques}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst>{bld}</p:timing>"#
+    )
 }
 
 #[cfg(test)]

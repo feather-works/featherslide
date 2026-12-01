@@ -454,6 +454,26 @@ fn pptx_graficos_voltam_com_tipo_titulo_e_valores() {
 }
 
 #[test]
+fn pptx_animacoes_vao_e_voltam() {
+    use featherslide_core::modelo::{Animacao, InicioAnimacao, TipoAnimacao};
+    use featherslide_core::sessao::Sessao;
+    let mut s = Sessao::default();
+    s.slide_novo("titulo_conteudo").unwrap();
+    let (titulo, corpo) = (s.slide().elementos[0].id, s.slide().elementos[1].id);
+    s.texto_definir(corpo, "• um\n• dois\n• três").unwrap();
+    s.selecionar_por_id(titulo);
+    s.animacao_definir(Animacao { tipo: TipoAnimacao::Esmaecer, duracao: 0.8, ..Animacao::default() }).unwrap();
+    s.selecionar_por_id(corpo);
+    s.animacao_definir(Animacao { tipo: TipoAnimacao::Aparecer, inicio: InicioAnimacao::AposAnterior, atraso: 0.5, por_paragrafo: true, ..Animacao::default() }).unwrap();
+    let ap = pptx::ler(&pptx::gravar::gravar(s.apresentacao(), "").unwrap().bytes).unwrap();
+    let els = &ap.slides[1].elementos;
+    let t = &els.iter().find(|e| e.texto.is_empty() || e.papel == Papel::Titulo).unwrap().animacao;
+    assert_eq!((t.tipo, t.inicio, t.duracao), (TipoAnimacao::Esmaecer, InicioAnimacao::AoClicar, 0.8));
+    let c = &els.iter().find(|e| e.texto.contains("dois")).unwrap().animacao;
+    assert_eq!((c.tipo, c.inicio, c.atraso, c.por_paragrafo), (TipoAnimacao::Aparecer, InicioAnimacao::AposAnterior, 0.5, true));
+}
+
+#[test]
 fn pptx_recuos_espaco_e_entrelinha_voltam_iguais() {
     use featherslide_core::sessao::Sessao;
     let mut s = Sessao::default();

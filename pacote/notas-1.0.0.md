@@ -28,6 +28,7 @@
 - Formas ocultas não aparecem, o número do slide é preenchido, transparência de fotos, arcos das formas livres, fonte que falta desenha na substituta certa.
 - Gráficos do `.pptx` abrem como gráficos editáveis (colunas, barras, linhas, área, pizza, rosca, dispersão e radar), com os valores guardados no arquivo.
 - As animações dos slides do PowerPoint vêm junto (entrada, saída e ênfase, por parágrafo, ao clicar/com a anterior/após a anterior).
+- Ao exportar para `.pptx`, as animações de entrada e saída vão junto (como esmaecer), com a ordem, os cliques e os tempos.
 - Abre também `.ppsx`, `.potx`, `.pptm` e `.otp` (macros nunca rodam).
 - Recuos e espaço entre parágrafos vão e voltam; a entrelinha não cresce mais a cada vez que o arquivo vai e volta.
 

@@ -433,10 +433,14 @@ fn slide(sl: &Slide, n: usize, total: usize, midia: &mut Midia, graficos: &mut G
     let mut ligacoes: Vec<(String, &str, String)> = vec![("rId1".into(), R_LAYOUT, "../slideLayouts/slideLayout1.xml".into())];
     let mut arvore = String::new();
     let mut id = 2;
+    let mut animados = Vec::new();
     for e in sl.elementos.iter().filter(|e| !e.oculto) {
         id += 1;
         let inicio = arvore.len();
         elemento(e, id, n, &mut ligacoes, &mut arvore, midia, graficos, de_fora);
+        if arvore.len() > inicio && e.papel != featherslide_core::modelo::Papel::Fundo {
+            animados.push((id, e));
+        }
         // Hiperlink ou gatilho (clicar leva ao slide): o `a:hlinkClick` dentro do `p:cNvPr` da forma.
         let clique = if (1..=total).contains(&(e.destino as usize)) {
             Some((R_SLIDE, format!("slide{}.xml", e.destino), r#" action="ppaction://hlinksldjump""#))
@@ -458,7 +462,7 @@ fn slide(sl: &Slide, n: usize, total: usize, midia: &mut Midia, graficos: &mut G
     }
     let fundo = hex(&sl.fundo).map_or(String::new(), |c| format!(r#"<p:bg><p:bgPr><a:solidFill><a:srgbClr val="{c}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>"#));
     let oculto = if sl.oculto { r#" show="0""# } else { "" };
-    let transicao = super::transicao::gravar(&sl.transicao);
+    let transicao = super::transicao::gravar(&sl.transicao) + &super::animacao::gravar(&animados);
     let xml = format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld {NS}{oculto}><p:cSld>{fundo}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>{arvore}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{transicao}</p:sld>"#
     );
