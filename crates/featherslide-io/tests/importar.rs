@@ -220,7 +220,7 @@ fn odp_minimo() -> Vec<u8> {
     );
     let conteudo = format!(
         r##"<office:document-content {ns}><office:automatic-styles>
-<style:style style:name="pr1" style:family="presentation" style:parent-style-name="Padrao-titulo"><style:paragraph-properties fo:text-align="center"/></style:style>
+<style:style style:name="pr1" style:family="presentation" style:parent-style-name="Padrao-titulo"><style:paragraph-properties fo:text-align="center" fo:margin-left="1in" fo:text-indent="-0.5in" fo:margin-bottom="0.25in"/></style:style>
 <style:style style:name="gr1" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#3366ff" draw:stroke="none" fo:padding-left="0cm" fo:padding-top="1in"/></style:style>
 <style:style style:name="T1" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>
 </office:automatic-styles><office:body><office:presentation>
@@ -246,6 +246,10 @@ fn odp_le_caixas_listas_formas_fundo_e_notas() {
     assert_eq!(t.texto, "Olá ODP mundo");
     assert_eq!(t.estilo.cor, "#222222", "cor do estilo pai");
     assert_eq!(t.estilo.alinhamento, featherslide_core::modelo::Alinhamento::Centro);
+    // Recuos do parágrafo, na escala do slide (28 cm → 960 pt).
+    let f = 960.0 / (28.0 / 2.54 * 72.0);
+    let p = t.estilo.paragrafo;
+    assert!((p.recuo - 72.0 * f).abs() < 0.1 && (p.primeira_linha + 36.0 * f).abs() < 0.1 && (p.depois - 18.0 * f).abs() < 0.1, "{p:?}");
     assert!(!t.estilo.negrito, "o negrito de uma palavra não vale para a caixa");
     let corpo = s.elementos.iter().find(|e| e.papel == Papel::Corpo).unwrap();
     assert_eq!(corpo.texto, "• um\n• dois");

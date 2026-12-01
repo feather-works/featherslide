@@ -427,6 +427,12 @@ impl Leitor<'_> {
                 Some("bottom") => Vertical::Base,
                 _ => Vertical::Topo,
             },
+            // Recuos e espaço do parágrafo (`fo:margin-*`, `fo:text-indent`).
+            // shortcut: o recuo das listas do Impress (text:list-level-properties) não entra; ler quando houver lista com recuo.
+            paragrafo: {
+                let par = |a: &str| e.primeiro(&cadeia, "style:paragraph-properties", a).and_then(|v| medida(&v)).map_or(0.0, |v| v as f32 * escala);
+                featherslide_core::modelo::Paragrafo { recuo: par("fo:margin-left"), recuo_direito: par("fo:margin-right"), primeira_linha: par("fo:text-indent"), antes: par("fo:margin-top"), depois: par("fo:margin-bottom") }.limitado()
+            },
             ..padrao
         }
     }
