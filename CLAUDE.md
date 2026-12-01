@@ -71,6 +71,8 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   dissolve, circle (a Forma é um retângulo crescendo; lê circle/diamond/plus/wedge), `p14:flash` com `p:fade` no Fallback.
   `.odp` lê barnDoor/blinds/checkerBoard/dissolve/randomBar/iris. Faixa Transições em 3 fileiras de botões pequenos.
   Foto da prévia parada no meio: `FEATHERSLIDE_CAPTURAR_TRANSICAO=Persianas` (com `FEATHERSLIDE_CAPTURAR_TELA=slide arquivo.fsdz`).
+  Ênfases novas (fim de `TipoAnimacao::TODOS`, 25): Giro, Aumentar (150 %, fica), Diminuir (67 %, fica), Transparência (50 %,
+  fica), Oscilar, Piscar; `TipoAnimacao::enfase()` diz quem aparece antes do passo (o `p` = 1 dos passos já dados segura o fim).
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
   desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não

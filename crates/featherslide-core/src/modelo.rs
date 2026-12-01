@@ -694,10 +694,23 @@ pub enum TipoAnimacao {
     Deslizar,
     Expandir,
     Contrair,
+    // Ênfases (o elemento já está na tela; o efeito acontece no passo dele).
+    /// Dá uma volta inteira.
+    Giro,
+    /// Cresce para 150 % e fica assim.
+    Aumentar,
+    /// Encolhe para 67 % e fica assim.
+    Diminuir,
+    /// Fica 50 % transparente.
+    Transparencia,
+    /// Balança para os lados e volta.
+    Oscilar,
+    /// Pisca três vezes.
+    Piscar,
 }
 
 impl TipoAnimacao {
-    pub const TODOS: [TipoAnimacao; 19] = [
+    pub const TODOS: [TipoAnimacao; 25] = [
         TipoAnimacao::Nenhuma,
         TipoAnimacao::Aparecer,
         TipoAnimacao::Esmaecer,
@@ -717,7 +730,19 @@ impl TipoAnimacao {
         TipoAnimacao::Deslizar,
         TipoAnimacao::Expandir,
         TipoAnimacao::Contrair,
+        TipoAnimacao::Giro,
+        TipoAnimacao::Aumentar,
+        TipoAnimacao::Diminuir,
+        TipoAnimacao::Transparencia,
+        TipoAnimacao::Oscilar,
+        TipoAnimacao::Piscar,
     ];
+
+    /// Efeito de ênfase: o elemento aparece desde o começo do slide.
+    pub fn enfase(self) -> bool {
+        matches!(self, TipoAnimacao::Pulsar | TipoAnimacao::Giro | TipoAnimacao::Aumentar | TipoAnimacao::Diminuir
+            | TipoAnimacao::Transparencia | TipoAnimacao::Oscilar | TipoAnimacao::Piscar)
+    }
 
     pub fn nome(self) -> &'static str {
         match self {
@@ -740,6 +765,12 @@ impl TipoAnimacao {
             TipoAnimacao::Deslizar => "Deslizar",
             TipoAnimacao::Expandir => "Expandir",
             TipoAnimacao::Contrair => "Contrair",
+            TipoAnimacao::Giro => "Giro",
+            TipoAnimacao::Aumentar => "Aumentar",
+            TipoAnimacao::Diminuir => "Diminuir",
+            TipoAnimacao::Transparencia => "Transparência",
+            TipoAnimacao::Oscilar => "Oscilar",
+            TipoAnimacao::Piscar => "Piscar",
         }
     }
 
@@ -767,10 +798,15 @@ mod animacoes_entrada_testes {
             TipoAnimacao::Voar, TipoAnimacao::Zoom, TipoAnimacao::Revelar,
             TipoAnimacao::Pulsar,
         ]);
-        assert_eq!(TipoAnimacao::TODOS.len(), 19);
+        assert_eq!(&TipoAnimacao::TODOS[..19], &[
+            TipoAnimacao::Nenhuma, TipoAnimacao::Aparecer, TipoAnimacao::Esmaecer, TipoAnimacao::Voar, TipoAnimacao::Zoom,
+            TipoAnimacao::Revelar, TipoAnimacao::Pulsar, TipoAnimacao::Surgir, TipoAnimacao::Flutuar, TipoAnimacao::Dividir,
+            TipoAnimacao::Apagar, TipoAnimacao::Forma, TipoAnimacao::Roda, TipoAnimacao::Barras, TipoAnimacao::Girar,
+            TipoAnimacao::Rebote, TipoAnimacao::Deslizar, TipoAnimacao::Expandir, TipoAnimacao::Contrair,
+        ], "os códigos do .fsdz v10 não mudam");
         let diferentes: std::collections::HashSet<_> = TipoAnimacao::TODOS.iter()
             .map(|v| v.nome()).collect();
-        assert_eq!(diferentes.len(), 19);
+        assert_eq!(diferentes.len(), TipoAnimacao::TODOS.len());
     }
 }
 

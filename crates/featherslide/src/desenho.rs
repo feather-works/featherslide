@@ -1548,6 +1548,20 @@ fn efeito_do_elemento(p: f32, a: &Animacao, el: &ElementoDesenhado, ex: f32, ey:
             let s = 1.0 + 0.10 * (std::f32::consts::PI * p.clamp(0.0, 1.0)).sin();
             Some(Transformacao { sx: s, sy: s, ..normal })
         }
+        TipoAnimacao::Giro => Some(Transformacao { rotacao: e * std::f32::consts::TAU, ..normal }),
+        TipoAnimacao::Aumentar => Some(Transformacao { sx: 1.0 + 0.5 * e, sy: 1.0 + 0.5 * e, ..normal }),
+        TipoAnimacao::Diminuir => Some(Transformacao { sx: 1.0 - 0.33 * e, sy: 1.0 - 0.33 * e, ..normal }),
+        TipoAnimacao::Transparencia => Some(Transformacao { opacidade: 1.0 - 0.5 * e, ..normal }),
+        TipoAnimacao::Oscilar => {
+            // Balança ±8° duas vezes e para no lugar.
+            let q = p.clamp(0.0, 1.0);
+            Some(Transformacao { rotacao: 8f32.to_radians() * (q * 4.0 * std::f32::consts::PI).sin() * (1.0 - q), ..normal })
+        }
+        TipoAnimacao::Piscar => {
+            let q = p.clamp(0.0, 1.0);
+            let apagado = q > 0.0 && q < 1.0 && ((q * 6.0) as u32) % 2 == 0;
+            Some(Transformacao { opacidade: if apagado { 0.15 } else { 1.0 }, ..normal })
+        }
         _ if p <= 0.0 => None,
         TipoAnimacao::Aparecer => Some(normal),
         TipoAnimacao::Esmaecer => Some(Transformacao { opacidade: p.clamp(0.0, 1.0), ..normal }),
@@ -2020,12 +2034,28 @@ mod testes_animacoes_entrada {
     use featherslide_core::sessao::Sessao;
 
     #[test]
+    fn enfases_comecam_visiveis_e_as_que_ficam_ficam() {
+        let s = Sessao::default();
+        let quadro = s.quadro(0, None, false).unwrap().unwrap();
+        let el = &quadro.elementos[0];
+        let em = |tipo, p| efeito_do_elemento(p, &Animacao { tipo, ..Animacao::default() }, el, el.x, el.y, el.largura, el.altura, &quadro, 1.0).expect("ênfase sempre aparece");
+        for tipo in TipoAnimacao::TODOS.into_iter().filter(|t| t.enfase()) {
+            let antes = em(tipo, 0.0);
+            assert!((antes.sx, antes.sy, antes.opacidade, antes.rotacao) == (1.0, 1.0, 1.0, 0.0), "{tipo:?} antes do passo fica como está");
+        }
+        assert!((em(TipoAnimacao::Aumentar, 1.0).sx - 1.5).abs() < 1e-4);
+        assert!((em(TipoAnimacao::Transparencia, 1.0).opacidade - 0.5).abs() < 1e-4);
+        assert!(em(TipoAnimacao::Oscilar, 1.0).rotacao.abs() < 1e-4, "oscilar para no lugar");
+        assert_eq!(em(TipoAnimacao::Piscar, 1.0).opacidade, 1.0);
+    }
+
+    #[test]
     fn novos_efeitos_tem_estado_inicial_e_final_consistentes() {
         let s = Sessao::default();
         let quadro = s.quadro(0, None, false).unwrap().unwrap();
         let el = &quadro.elementos[0];
         for tipo in TipoAnimacao::TODOS {
-            if matches!(tipo, TipoAnimacao::Nenhuma | TipoAnimacao::Pulsar) { continue; }
+            if tipo == TipoAnimacao::Nenhuma || tipo.enfase() { continue; }
             let a = Animacao { tipo, ..Animacao::default() };
             let inicio = efeito_do_elemento(0.0, &a, el, el.x, el.y, el.largura, el.altura, &quadro, 1.0);
             assert!(inicio.is_none(), "{tipo:?} deveria começar invisível");

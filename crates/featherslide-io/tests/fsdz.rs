@@ -343,14 +343,14 @@ fn diagramas_nativos_permanecem_editaveis_apos_fsdz() {
 fn animacoes_de_entrada_v10_salvam_e_reabrem_sem_reordenar_codigos() {
     use featherslide_core::modelo::{Animacao, TipoAnimacao};
     let mut s = Sessao::default();
-    assert_eq!(TipoAnimacao::TODOS.len(), 19);
+    assert_eq!(TipoAnimacao::TODOS.len(), 25);
     assert_eq!(&TipoAnimacao::TODOS[..7], &[
         TipoAnimacao::Nenhuma, TipoAnimacao::Aparecer, TipoAnimacao::Esmaecer,
         TipoAnimacao::Voar, TipoAnimacao::Zoom, TipoAnimacao::Revelar,
         TipoAnimacao::Pulsar
     ]);
     let novos = &TipoAnimacao::TODOS[7..];
-    assert_eq!(novos.len(), 12);
+    assert_eq!(novos.len(), 18, "12 entradas da v10 e 6 ênfases de 01/12/2026");
     for &tipo in novos {
         s.elemento_inserir(Tipo::Retangulo, None, None).unwrap();
         s.animacao_definir(Animacao { tipo, duracao: 1.35, atraso: 0.2, ..Animacao::default() }).unwrap();

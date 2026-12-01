@@ -1025,12 +1025,12 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 ### 14.2. Ênfase
 
 - [x] **FTS-0773** — Pulso. **Feito**.
-- [ ] **FTS-0774** — Girar. **Pendente**.
-- [ ] **FTS-0775** — Aumentar. **Pendente**.
-- [ ] **FTS-0776** — Diminuir. **Pendente**.
+- [x] **FTS-0774** — Girar. **Feito**.
+- [x] **FTS-0775** — Aumentar. **Feito**.
+- [x] **FTS-0776** — Diminuir. **Feito**.
 - [ ] **FTS-0777** — Alterar cor. **Pendente**.
-- [ ] **FTS-0778** — Alterar transparência. **Pendente**.
-- [ ] **FTS-0779** — Oscilar. **Pendente**.
+- [x] **FTS-0778** — Alterar transparência. **Feito**.
+- [x] **FTS-0779** — Oscilar. **Feito**.
 - [ ] **FTS-0780** — Ondular. **Pendente**.
 - [ ] **FTS-0781** — Clarear. **Pendente**.
 - [ ] **FTS-0782** — Escurecer. **Pendente**.
