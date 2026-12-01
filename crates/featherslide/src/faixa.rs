@@ -789,9 +789,10 @@ pub fn view_faixa<'a>(
         if ctx.imagem_fundo_detalhes { 173.0 }
         else if ctx.imagem_alt_expandido || matches!(ctx.fundo_modo, 3 | 4) { 151.0 }
         else { 138.0 }
-    } else { 106.0 };
-    let conteudo = if imagem {
-        // Rolagem horizontal para a faixa larga da imagem em janelas estreitas.
+    } else { 113.0 }; // 106 + a barra de rolagem (5 px e 2 de folga)
+    // Rolagem horizontal em todas as abas: em janela estreita (ou 1280 px nas abas Inserir e
+    // Design) os grupos do fim continuam ao alcance em vez de ficarem cortados.
+    let conteudo: Element<'a, FaixaMensagem> = {
         let faixa_largura_natural = container(conteudo)
             .width(Length::Shrink)
             .height(Length::Shrink);
@@ -799,7 +800,7 @@ pub fn view_faixa<'a>(
             .direction(pelicano::Direction::Horizontal)
             .height(Length::Fixed(altura - 10.0))
             .into()
-    } else { conteudo };
+    };
     let painel_corpo = container(conteudo)
         .padding(pelicano::Padding { top: 5.0, right: 10.0, bottom: 2.0, left: 10.0 })
         .width(Length::FILL)
