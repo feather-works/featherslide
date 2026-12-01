@@ -59,7 +59,10 @@ mod testes {
         assert!(s.no_mestre() && s.slide().elementos.is_empty());
         s.elemento_inserir(Tipo::Retangulo, Some([10.0, 10.0, 50.0, 20.0]), None).unwrap();
         assert!(s.slide_novo("titulo").is_err(), "a lista não muda com o mestre aberto");
+        assert_eq!(s.quadro(1, None, true).unwrap().unwrap().elementos.len(), 1, "o palco mostra só o mestre");
+        let apresentando = s.quadro(1, None, false).unwrap().unwrap().elementos;
         s.mestre_fechar();
+        assert_eq!(s.quadro(1, None, false).unwrap().unwrap().elementos, apresentando, "apresentação e PDF já viam o slide com o mestre");
         for i in 0..2 {
             let q = s.quadro(i, None, false).unwrap().unwrap();
             assert_eq!(q.elementos[0].tipo, "retangulo", "o mestre fica atrás no slide {i}");
@@ -74,5 +77,17 @@ mod testes {
         let m = s.desfazer().unwrap();
         assert_eq!(m.slides, vec![0, 1], "desfazer o mestre refaz todas as miniaturas");
         assert!(s.apresentacao().mestre.as_ref().unwrap().elementos.is_empty());
+    }
+
+    #[test]
+    fn desfazer_ate_antes_do_mestre_volta_aos_slides() {
+        let mut s = Sessao::default();
+        s.elemento_inserir(Tipo::Retangulo, None, None).unwrap();
+        s.mestre_abrir();
+        s.desfazer().unwrap();
+        assert!(!s.no_mestre(), "sem mestre, o editor não fica nele");
+        let n = s.slide().elementos.len();
+        s.elemento_inserir(Tipo::Elipse, None, None).unwrap();
+        assert_eq!(s.slide().elementos.len(), n + 1);
     }
 }

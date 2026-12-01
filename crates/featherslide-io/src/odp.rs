@@ -471,7 +471,8 @@ impl Leitor<'_> {
             for l in &mut grade {
                 l.resize(colunas, String::new());
             }
-            for [r, c, rs, cs] in mescladas {
+            // Um arquivo de fora com milhares de mesclagens sobrepostas não prende a abertura.
+            for [r, c, rs, cs] in mescladas.into_iter().take(2000) {
                 let fim = ((r + rs - 1).min(grade.len().saturating_sub(1)), (c + cs - 1).min(colunas.saturating_sub(1)));
                 if r < grade.len() && c < colunas {
                     featherslide_core::dados::mesclar(&mut grade, (r, c), fim);

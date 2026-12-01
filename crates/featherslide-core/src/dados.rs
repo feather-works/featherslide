@@ -295,11 +295,19 @@ pub fn mesclar(g: &mut Grade, a: (usize, usize), b: (usize, usize)) -> bool {
     if r1 >= n || c1 >= m {
         return false;
     }
+    // Cada dona é medida uma vez só (medir por célula, numa mesclagem grande, levava minutos).
+    let mut vistas = std::collections::HashSet::new();
     loop {
         let (mut nr0, mut nc0, mut nr1, mut nc1) = (r0, c0, r1, c1);
         for r in r0..=r1 {
             for c in c0..=c1 {
+                if !coberta(&g[r][c]) && !vistas.insert((r, c)) {
+                    continue;
+                }
                 let (dr, dc) = dona(g, r, c);
+                if (dr, dc) != (r, c) && !vistas.insert((dr, dc)) {
+                    continue;
+                }
                 let (rs, cs) = extensao(g, dr, dc);
                 (nr0, nc0, nr1, nc1) = (nr0.min(dr), nc0.min(dc), nr1.max(dr + rs - 1), nc1.max(dc + cs - 1));
             }
@@ -918,6 +926,16 @@ mod testes_mesclar {
         assert!(dividir(&mut g, 1, 2));
         assert!(g.iter().flatten().all(|c| !coberta(c)));
         assert!(!dividir(&mut g, 2, 2));
+    }
+
+    #[test]
+    fn mesclar_sobre_mesclagem_grande_e_rapido() {
+        let mut g: Grade = vec![vec![String::new(); COLUNAS_MAX]; LINHAS_MAX];
+        let t = std::time::Instant::now();
+        assert!(mesclar(&mut g, (0, 0), (499, 63)));
+        assert!(mesclar(&mut g, (10, 10), (999, 20)), "cresce até cobrir a mesclagem e junta as linhas de baixo");
+        assert_eq!(extensao(&g, 0, 0), (1000, 64));
+        assert!(t.elapsed().as_secs_f32() < 5.0, "levou {:?}", t.elapsed());
     }
 
     #[test]

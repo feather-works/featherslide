@@ -789,10 +789,12 @@ pub fn view_faixa<'a>(
         if ctx.imagem_fundo_detalhes { 173.0 }
         else if ctx.imagem_alt_expandido || matches!(ctx.fundo_modo, 3 | 4) { 151.0 }
         else { 138.0 }
-    } else { 113.0 }; // 106 + a barra de rolagem (5 px e 2 de folga)
-    // Rolagem horizontal em todas as abas: em janela estreita (ou 1280 px nas abas Inserir e
-    // Design) os grupos do fim continuam ao alcance em vez de ficarem cortados.
-    let conteudo: Element<'a, FaixaMensagem> = {
+    } else { 106.0 };
+    // Rolagem horizontal só nas abas que passam de 1280 px (Inserir, Design) e na da imagem: nas
+    // outras a barra cobriria a fileira de baixo. Aumentar a faixa para caber a barra muda a posição
+    // do palco e o redesenho parcial deixa rastro ao arrastar (teste `rastros`).
+    let rola = imagem || matches!(aba_atual, AbaDaFaixa::Inserir | AbaDaFaixa::Design);
+    let conteudo: Element<'a, FaixaMensagem> = if !rola { conteudo } else {
         let faixa_largura_natural = container(conteudo)
             .width(Length::Shrink)
             .height(Length::Shrink);

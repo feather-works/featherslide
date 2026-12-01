@@ -224,8 +224,9 @@ impl Sessao {
         if conhecida == Some(versao) {
             return Ok(None);
         }
-        // Editando o mestre, o slide atual mostra só o mestre (é o que se edita no palco).
-        if let (true, true, Some(m)) = (self.no_mestre, indice == self.atual, &self.ap.mestre) {
+        // Editando o mestre, o palco (só ele pede `editor`) mostra só o mestre; a apresentação, o PDF
+        // e as miniaturas continuam vendo o slide.
+        if let (true, true, true, Some(m)) = (editor, self.no_mestre, indice == self.atual, &self.ap.mestre) {
             return Ok(Some(quadro::quadro(m, self.ap.tamanho(), versao, &self.dicas, editor)));
         }
         let rodape = crate::rodape::elementos(&self.ap, indice, &self.dicas.hoje);

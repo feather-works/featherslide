@@ -57,7 +57,9 @@ impl Sessao {
     /// O link do elemento `id` do slide `indice`, se tiver. Validado de novo aqui: o link pode ter
     /// vindo de um arquivo recebido (`C:\x.exe`, `file:`), e quem chama o entrega ao sistema.
     pub fn link_do_elemento(&self, indice: usize, id: u64) -> Option<String> {
-        let e = self.ap.slides.get(indice)?.elementos.iter().find(|e| e.id == id)?;
+        let slide = self.ap.slides.get(indice)?;
+        let mestre = self.ap.mestre.as_ref().filter(|_| !slide.ocultar_mestre).map_or(&[][..], |m| &m.elementos[..]);
+        let e = slide.elementos.iter().chain(mestre).find(|e| e.id == id)?;
         endereco_valido(&e.link).ok().filter(|u| *u == e.link)
     }
 

@@ -114,6 +114,10 @@ impl Sessao {
         let criado = self.ap.metadados.criado_em_utc;
         let id = self.ap.metadados.identificador.clone();
         self.restaurar(r);
+        // Desfazer até antes de o mestre existir: o editor volta aos slides (senão o "mestre" seria o slide 1).
+        if self.no_mestre && self.ap.mestre.is_none() {
+            self.no_mestre = false;
+        }
         self.ap.metadados.revisoes = self.ap.metadados.revisoes.max(revisoes);
         self.ap.metadados.tempo_edicao_segundos = self.ap.metadados.tempo_edicao_segundos.max(tempo);
         if criado != 0 { self.ap.metadados.criado_em_utc = criado; }

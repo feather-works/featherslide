@@ -1655,7 +1655,8 @@ impl FeatherSlideApp {
             }
             Mensagem::ApresentacaoAcao(Acao::Link(id)) => {
                 // Vídeo e áudio tocam no reprodutor do sistema (o mesmo clique que abre um link).
-                if let Some(e) = self.sessao.slide().elementos.iter().find(|e| e.id == id && e.tipo == Tipo::Midia) {
+                let mestre = self.sessao.apresentacao().mestre.as_ref().map_or(&[][..], |m| &m.elementos[..]);
+                if let Some(e) = self.sessao.slide().elementos.iter().chain(mestre).find(|e| e.id == id && e.tipo == Tipo::Midia) {
                     if let Err(erro) = tocar_midia(e) {
                         self.status = crate::localidade::trf("Não consegui tocar: {}", &[&erro]);
                     }
@@ -5632,11 +5633,11 @@ impl FeatherSlideApp {
             .filter(|e| e.destino > 0)
             .filter_map(|e| Some(([e.x, e.y, e.largura, e.altura], self.sessao.gatilho_do_elemento(self.sessao.atual(), e.id)?)))
             .collect();
-        let links: Vec<([f32; 4], u64)> = self
-            .sessao
-            .slide()
-            .elementos
+        // O que está no slide mestre também se clica (atrás dos elementos do slide: vem antes na lista).
+        let mestre = self.sessao.apresentacao().mestre.as_ref().filter(|_| !self.sessao.slide().ocultar_mestre).map_or(&[][..], |m| &m.elementos[..]);
+        let links: Vec<([f32; 4], u64)> = mestre
             .iter()
+            .chain(&self.sessao.slide().elementos)
             .filter(|e| (!e.link.is_empty() || e.tipo == Tipo::Midia) && !e.oculto)
             .map(|e| ([e.x, e.y, e.largura, e.altura], e.id))
             .collect();
@@ -6644,10 +6645,23 @@ fn ler_midia(caminho: &std::path::Path) -> Result<(String, String), String> {
 fn tocar_midia(e: &featherslide_core::modelo::Elemento) -> Result<(), String> {
     let (tipo, bytes) = base64::de_data_url(&e.imagem).ok_or("o arquivo embutido está estragado")?;
     let ext = featherslide_core::midia::extensao(&tipo).ok_or("formato desconhecido")?;
+    // Uma pasta só deste processo, criada por ele (`create_dir` falha se alguém já pôs algo com o
+    // nome no /tmp compartilhado): ninguém troca o arquivo nem aponta um link para outro lugar.
+    static PASTA: std::sync::OnceLock<Result<std::path::PathBuf, String>> = std::sync::OnceLock::new();
+    let pasta = PASTA.get_or_init(|| {
+        let base = std::env::temp_dir();
+        for k in 0..100u32 {
+            let p = base.join(format!("featherslide-midia-{}-{k}", std::process::id()));
+            if std::fs::create_dir(&p).is_ok() {
+                return Ok(p);
+            }
+        }
+        Err("não consegui criar a pasta temporária".into())
+    }).as_ref().map_err(Clone::clone)?;
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     bytes.hash(&mut h);
-    let arquivo = std::env::temp_dir().join(format!("featherslide-midia-{:016x}.{ext}", h.finish()));
+    let arquivo = pasta.join(format!("{:016x}.{ext}", h.finish()));
     if !arquivo.exists() {
         std::fs::write(&arquivo, &bytes).map_err(|e| e.to_string())?;
     }
