@@ -19,6 +19,10 @@ pub enum ImprMsg {
     Pdf,
     Copias(i32),
     SoAtual(bool),
+    /// Só os slides marcados no painel (aparece com dois ou mais marcados).
+    Selecionados,
+    /// Imprimir também os slides ocultos.
+    Ocultos(bool),
     /// `None` = os slides, um por página; senão folheto ou anotações em A4.
     Modo(Option<featherslide_core::folhetos::Modo>),
     Confirmar,
@@ -32,6 +36,8 @@ pub struct Impressao {
     pub pdf: bool,
     pub copias: u32,
     pub so_atual: bool,
+    pub selecionados: bool,
+    pub ocultos: bool,
     pub modo: Option<featherslide_core::folhetos::Modo>,
     pub enviando: bool,
 }
@@ -40,7 +46,7 @@ impl Impressao {
     pub fn nova() -> Self {
         let (impressoras, escolhida) = listar();
         let pdf = impressoras.is_empty();
-        Self { impressoras, escolhida, pdf, copias: 1, so_atual: false, modo: None, enviando: false }
+        Self { impressoras, escolhida, pdf, copias: 1, so_atual: false, selecionados: false, ocultos: false, modo: None, enviando: false }
     }
 
     /// A impressora escolhida; `None` se for "Salvar como PDF".
@@ -89,7 +95,7 @@ fn opcao<'a>(rotulo: &str, ativa: bool, msg: ImprMsg) -> Element<'a, ImprMsg> {
 }
 
 /// A caixa por cima do editor.
-pub fn sobrepor<'a>(base: Element<'a, Mensagem>, i: &'a Impressao, tem_oculto: bool, largura_janela: f32) -> Element<'a, Mensagem> {
+pub fn sobrepor<'a>(base: Element<'a, Mensagem>, i: &'a Impressao, tem_oculto: bool, marcados: usize, largura_janela: f32) -> Element<'a, Mensagem> {
     let fundo = mouse_area(Space::new(Length::FILL, Length::FILL));
     let largura = 380.0;
     let mut impressoras = column![].spacing(3);
@@ -101,13 +107,22 @@ pub fn sobrepor<'a>(base: Element<'a, Mensagem>, i: &'a Impressao, tem_oculto: b
         impressoras = impressoras.push(text(tr("Nenhuma impressora encontrada neste computador.")).size(11.5).color(COR_TEXTO_MUTED()));
     }
     let pode_enviar = !i.enviando;
-    let nota = if tem_oculto && !i.so_atual { tr("Slides ocultos não são impressos.") } else { "" };
+    let mut quais = row![opcao(tr("Todos os slides"), !i.so_atual && !(i.selecionados && marcados > 1), ImprMsg::SoAtual(false)), opcao(tr("Só o slide atual"), i.so_atual, ImprMsg::SoAtual(true))].spacing(4);
+    if marcados > 1 {
+        quais = quais.push(opcao(tr("Slides selecionados"), i.selecionados && !i.so_atual, ImprMsg::Selecionados));
+    }
+    let ocultos: Element<'a, ImprMsg> = if tem_oculto && !i.so_atual {
+        opcao(tr("Incluir slides ocultos"), i.ocultos, ImprMsg::Ocultos(!i.ocultos)).into()
+    } else {
+        Space::new(0.0, 0.0).into()
+    };
     let corpo = column![
         text(tr("Imprimir")).size(14),
         text(tr("Impressora")).size(11).color(COR_TEXTO_MUTED()),
         impressoras,
         text(tr("O que imprimir")).size(11).color(COR_TEXTO_MUTED()),
-        row![opcao(tr("Todos os slides"), !i.so_atual, ImprMsg::SoAtual(false)), opcao(tr("Só o slide atual"), i.so_atual, ImprMsg::SoAtual(true))].spacing(4),
+        quais,
+        ocultos,
         text(tr("Layout da página")).size(11).color(COR_TEXTO_MUTED()),
         {
             use featherslide_core::folhetos::Modo;
@@ -121,7 +136,6 @@ pub fn sobrepor<'a>(base: Element<'a, Mensagem>, i: &'a Impressao, tem_oculto: b
                 ].spacing(4).align(Align::Center),
             ].spacing(4)
         },
-        text(nota).size(11).color(COR_TEXTO_MUTED()),
         row![
             text(if i.pdf { "" } else { tr("Cópias") }).size(12.5),
             botao("-", (!i.pdf).then_some(ImprMsg::Copias(-1)), false),

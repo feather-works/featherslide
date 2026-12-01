@@ -1956,14 +1956,14 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 ## 37. Impressão
 
 - [/] **FTS-1530** — Imprimir apresentação completa. **Parcial**.
-- [ ] **FTS-1531** — Imprimir slides selecionados. **Pendente**.
+- [x] **FTS-1531** — Imprimir slides selecionados. **Feito**.
 - [/] **FTS-1532** — Imprimir slide atual. **Parcial**.
-- [ ] **FTS-1533** — Imprimir slides ocultos. **Pendente**.
+- [x] **FTS-1533** — Imprimir slides ocultos. **Feito**.
 - [x] **FTS-1534** — Imprimir anotações. **Feito**.
 - [x] **FTS-1535** — Imprimir folhetos. **Feito**.
 - [ ] **FTS-1536** — Imprimir estrutura de tópicos. **Pendente**.
 - [/] **FTS-1537** — Imprimir um slide por página. **Parcial**.
-- [ ] **FTS-1538** — Imprimir múltiplos slides por página. **Pendente**.
+- [x] **FTS-1538** — Imprimir múltiplos slides por página. **Feito**.
 - [ ] **FTS-1539** — Configurar orientação. **Pendente**.
 - [ ] **FTS-1540** — Configurar papel. **Pendente**.
 - [ ] **FTS-1541** — Configurar margens. **Pendente**.
@@ -1971,7 +1971,7 @@ Inserir → SVG; Formato da Forma → Vetores libera as peças e exporta a sele�
 - [ ] **FTS-1543** — Impressão colorida. **Pendente**.
 - [ ] **FTS-1544** — Impressão em escala de cinza. **Pendente**.
 - [ ] **FTS-1545** — Impressão em preto e branco. **Pendente**.
-- [ ] **FTS-1546** — Adicionar moldura. **Pendente**.
+- [/] **FTS-1546** — Adicionar moldura. **Parcial**.
 - [/] **FTS-1547** — Imprimir número do slide. **Parcial**.
 - [ ] **FTS-1548** — Imprimir comentários. **Pendente**.
 - [ ] **FTS-1549** — Visualizar impressão. **Pendente**.

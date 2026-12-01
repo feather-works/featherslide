@@ -140,8 +140,8 @@ pub struct FeatherSlideApp {
     pub corretor_carregando: bool,
     /// A caixa de impressão (Ctrl+P), quando aberta.
     pub impressao: Option<crate::imprimir::Impressao>,
-    /// O PDF que está sendo salvo pelo "Imprimir → Salvar como PDF" leva só o slide atual?
-    pub pdf_so_atual: bool,
+    /// Os slides do próximo "Salvar PDF" (o atual, os do Imprimir); `None` = os visíveis.
+    pub pdf_indices: Option<Vec<usize>>,
     /// Folheto ou anotações escolhidos no Imprimir para o próximo "Salvar PDF".
     pub pdf_modo: Option<featherslide_core::folhetos::Modo>,
     /// A palavra errada sob o botão direito, à espera da escolha no menu.
@@ -501,7 +501,7 @@ impl Default for FeatherSlideApp {
             corretor: None,
             corretor_carregando: false,
             impressao: None,
-            pdf_so_atual: false,
+            pdf_indices: None,
             pdf_modo: None,
             erro_do_menu: None,
             chave_gramatica_do_menu: None,
@@ -1164,6 +1164,15 @@ impl FeatherSlideApp {
                     // `FEATHERSLIDE_CAPTURAR_TELA=mestre`: o slide mestre aberto (a caixa de exemplo vai nele).
                     if std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() == Ok("mestre") {
                         let _ = self.tratar_faixa(FaixaMensagem::SlideMestre);
+                    }
+                    // `FEATHERSLIDE_CAPTURAR_TELA=imprimir`: a caixa Imprimir, com dois slides marcados e um oculto.
+                    if std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() == Ok("imprimir") {
+                        for _ in 0..2 {
+                            let _ = self.sessao.slide_novo("titulo");
+                        }
+                        let _ = self.sessao.slide_ocultar();
+                        self.slides_sel = [0, 2].into();
+                        let _ = self.tratar_faixa(FaixaMensagem::Imprimir);
                     }
                     // `FEATHERSLIDE_CAPTURAR_TELA=slide`: o slide do arquivo aberto, sem a caixa de exemplo.
                     let exemplo = std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() != Ok("slide");
@@ -1923,9 +1932,9 @@ impl FeatherSlideApp {
                 if p.extension().map_or(true, |e| !e.eq_ignore_ascii_case("pdf")) {
                     p.set_extension("pdf");
                 }
-                let so_atual = std::mem::take(&mut self.pdf_so_atual);
+                let indices = self.pdf_indices.take().unwrap_or_else(|| self.indices_a_imprimir(false, false, false));
                 let modo = self.pdf_modo.take();
-                self.status = match self.exportar_pdf(&p, so_atual, modo) {
+                self.status = match self.exportar_pdf(&p, &indices, modo) {
                     Ok(paginas) => crate::localidade::trf("PDF exportado: {} páginas em {}", &[&paginas, &(p.file_name().unwrap_or_default().to_string_lossy())]),
                     Err(e) => crate::localidade::trf("Não consegui exportar o PDF: {}", &[&e]),
                 };
@@ -3211,9 +3220,22 @@ impl FeatherSlideApp {
         }
     }
 
-    fn exportar_pdf(&self, destino: &std::path::Path, so_atual: bool, modo: Option<featherslide_core::folhetos::Modo>) -> Result<usize, String> {
+    /// Os slides que vão para o papel: o atual, os marcados no painel (com mais de um) ou todos;
+    /// os ocultos só com `ocultos` (o atual sai mesmo oculto).
+    fn indices_a_imprimir(&self, so_atual: bool, selecionados: bool, ocultos: bool) -> Vec<usize> {
         let ap = self.sessao.apresentacao();
-        let indices: Vec<usize> = (0..ap.slides.len()).filter(|&i| if so_atual { i == self.sessao.atual() } else { !ap.slides[i].oculto }).collect();
+        if so_atual {
+            return vec![self.sessao.atual()];
+        }
+        (0..ap.slides.len())
+            .filter(|i| !selecionados || self.slides_sel.len() < 2 || self.slides_sel.contains(i))
+            .filter(|&i| ocultos || !ap.slides[i].oculto)
+            .collect()
+    }
+
+    fn exportar_pdf(&self, destino: &std::path::Path, indices: &[usize], modo: Option<featherslide_core::folhetos::Modo>) -> Result<usize, String> {
+        let ap = self.sessao.apresentacao();
+        let indices = indices.to_vec();
         let mut quadros: Vec<_> = match modo {
             Some(m) => self.sessao.paginas_de_papel(&indices, m),
             None => indices.iter().filter_map(|&i| self.sessao.quadro(i, None, false).ok().flatten()).collect(),
@@ -3628,7 +3650,7 @@ impl FeatherSlideApp {
                 );
             }
             FaixaMensagem::ExportarPdf => {
-                self.pdf_so_atual = false;
+                self.pdf_indices = None;
                 return self.dialogo_salvar_pdf();
             }
             FaixaMensagem::SalvarCopia => return self.abrir_dialogo_copia(),
@@ -3713,7 +3735,7 @@ impl FeatherSlideApp {
             }
             FaixaMensagem::SlidesImportarTodos => return self.tratar(Mensagem::Arquivos(crate::arquivos::Acao::Importar)),
             FaixaMensagem::SlideExportarPdf => {
-                self.pdf_so_atual = true;
+                self.pdf_indices = Some(vec![self.sessao.atual()]);
                 return self.dialogo_salvar_pdf();
             }
             FaixaMensagem::IrParaNumero => {
@@ -4736,7 +4758,7 @@ impl FeatherSlideApp {
             None => tela,
         };
         let tela = match &self.impressao {
-            Some(i) => crate::imprimir::sobrepor(tela, i, self.sessao.apresentacao().slides.iter().any(|s| s.oculto), self.tamanho_janela.width),
+            Some(i) => crate::imprimir::sobrepor(tela, i, self.sessao.apresentacao().slides.iter().any(|s| s.oculto), self.slides_sel.len(), self.tamanho_janela.width),
             None => tela,
         };
         let tela = match &self.ortografia {
@@ -5060,21 +5082,25 @@ impl FeatherSlideApp {
             }
             I::Pdf => i.pdf = true,
             I::Copias(d) => i.copias = (i.copias as i32 + d).clamp(1, 99) as u32,
-            I::SoAtual(b) => i.so_atual = b,
+            I::SoAtual(b) => (i.so_atual, i.selecionados) = (b, false),
+            I::Selecionados => (i.so_atual, i.selecionados) = (false, true),
+            I::Ocultos(b) => i.ocultos = b,
             I::Modo(m) => i.modo = m,
             I::Cancelar => self.impressao = None,
             I::Confirmar if i.pdf => {
                 // "Salvar como PDF": o mesmo diálogo de Exportar, valendo só para o que foi escolhido.
-                self.pdf_so_atual = i.so_atual;
-                self.pdf_modo = i.modo;
+                let (quais, modo) = ((i.so_atual, i.selecionados, i.ocultos), i.modo);
+                self.pdf_indices = Some(self.indices_a_imprimir(quais.0, quais.1, quais.2));
+                self.pdf_modo = modo;
                 self.impressao = None;
                 return self.dialogo_salvar_pdf();
             }
             I::Confirmar => {
                 i.enviando = true;
-                let (so_atual, copias, impressora, modo) = (i.so_atual, i.copias, i.impressora().map(String::from), i.modo);
+                let (quais, copias, impressora, modo) = ((i.so_atual, i.selecionados, i.ocultos), i.copias, i.impressora().map(String::from), i.modo);
+                let indices = self.indices_a_imprimir(quais.0, quais.1, quais.2);
                 let arquivo = std::env::temp_dir().join(format!("featherslide-impressao-{}.pdf", std::process::id()));
-                if let Err(e) = self.exportar_pdf(&arquivo, so_atual, modo) {
+                if let Err(e) = self.exportar_pdf(&arquivo, &indices, modo) {
                     self.impressao = None;
                     self.status = crate::localidade::trf("Erro ao imprimir: {}", &[&e]);
                     return Task::none();
@@ -6384,10 +6410,10 @@ mod testes_do_app {
         let id = app.sessao.estado().selecao[0];
         app.sessao.texto_definir(id, "WORDARTPDF").unwrap();
         let destino = std::env::temp_dir().join(format!("fs-wordart-{}.pdf", std::process::id()));
-        app.exportar_pdf(&destino, true, None).unwrap();
+        app.exportar_pdf(&destino, &[app.sessao.atual()], None).unwrap();
         let reto = std::fs::read(&destino).unwrap();
         app.sessao.wordart_transformacao(featherslide_core::wordart::Transformacao::Arco, 1.0).unwrap();
-        app.exportar_pdf(&destino, true, None).unwrap();
+        app.exportar_pdf(&destino, &[app.sessao.atual()], None).unwrap();
         let arco = std::fs::read(&destino).unwrap();
         assert_ne!(reto, arco, "a transformação precisa alterar os contornos exportados");
         assert!(!String::from_utf8_lossy(&arco).contains("WORDARTPDF"), "não deve exportar uma segunda cópia em texto comum");
@@ -6415,15 +6441,26 @@ mod testes_do_app {
         assert!(app.impressao.as_ref().unwrap().pdf && app.impressao.as_ref().unwrap().impressora().is_none());
         let _ = app.update(Mensagem::Imprimir(I::SoAtual(true)));
         assert!(app.impressao.as_ref().unwrap().so_atual);
+        // Slides marcados e ocultos: o que vai ao papel.
+        for _ in 0..3 {
+            app.sessao.slide_novo("titulo").unwrap();
+        }
+        app.slides_sel = [1, 3].into();
+        app.sessao.slide_ir(3).unwrap();
+        app.sessao.slide_ocultar().unwrap();
+        assert_eq!(app.indices_a_imprimir(false, false, false), vec![0, 1, 2]);
+        assert_eq!(app.indices_a_imprimir(false, true, false), vec![1]);
+        assert_eq!(app.indices_a_imprimir(false, true, true), vec![1, 3]);
+        assert_eq!(app.indices_a_imprimir(false, false, true), vec![0, 1, 2, 3]);
         let _ = app.update(Mensagem::Imprimir(I::Cancelar));
         assert!(app.impressao.is_none());
         // O atalho padrão é Ctrl+P.
         assert_eq!(app.config.comando_de("Ctrl+P"), Some("imprimir"));
         // O PDF de um slide só tem uma página.
         let destino = std::env::temp_dir().join(format!("fs-teste-{}.pdf", std::process::id()));
-        assert_eq!(app.exportar_pdf(&destino, true, None), Ok(1));
+        assert_eq!(app.exportar_pdf(&destino, &[app.sessao.atual()], None), Ok(1));
         // Folheto de 6 com um slide: uma página A4; o modo escolhido no Imprimir vai junto ao "Salvar PDF".
-        assert_eq!(app.exportar_pdf(&destino, false, Some(featherslide_core::folhetos::Modo::Folheto(6))), Ok(1));
+        assert_eq!(app.exportar_pdf(&destino, &app.indices_a_imprimir(false, false, false), Some(featherslide_core::folhetos::Modo::Folheto(6))), Ok(1));
         let _ = app.update(Mensagem::Imprimir(I::Modo(Some(featherslide_core::folhetos::Modo::Anotacoes))));
         let _ = std::fs::remove_file(destino);
     }
