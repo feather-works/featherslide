@@ -110,22 +110,44 @@ fn substituir_texto(texto: &str, inicio_char: usize, fim_char: usize, por: &str)
 }
 
 impl Sessao {
+    /// Onde a busca olha: o que se edita — o slide mestre quando aberto, senão os slides.
+    fn slides_da_busca(&self) -> &[Slide] {
+        match (&self.ap.mestre, self.no_mestre) {
+            (Some(m), true) => std::slice::from_ref(m),
+            _ => &self.ap.slides,
+        }
+    }
+
+    fn slides_da_busca_mut(&mut self) -> &mut [Slide] {
+        match (&mut self.ap.mestre, self.no_mestre) {
+            (Some(m), true) => std::slice::from_mut(m),
+            _ => &mut self.ap.slides,
+        }
+    }
+
+    /// Vai ao slide do achado (com o mestre aberto o achado é nele, o slide atual não muda).
+    fn ir_ao_achado(&mut self, achado: Achado) {
+        if !self.no_mestre {
+            self.atual = achado.slide;
+        }
+        self.selecao = vec![achado.elemento];
+    }
+
     /// Inicia uma busca ou atualiza a consulta atual.
     pub fn busca_definir(&mut self, consulta: &str, opcoes: OpcoesDeBusca) -> ResultadoDeBusca {
         if consulta.is_empty() {
             self.busca = None;
             return ResultadoDeBusca::default();
         }
-        let achados = coletar_achados(&self.ap.slides, consulta, opcoes);
+        let achados = coletar_achados(self.slides_da_busca(), consulta, opcoes);
         if achados.is_empty() {
             self.busca = Some(EstadoDaBusca { consulta: consulta.into(), opcoes, achados: Vec::new(), indice: 0 });
             return ResultadoDeBusca { total: 0, atual: 0, slide: None, elemento: None, erro: None };
         }
-        let slide_atual = self.atual;
+        let slide_atual = if self.no_mestre { 0 } else { self.atual };
         let proximo = achados.iter().position(|a| a.slide >= slide_atual).unwrap_or(0);
         let achado = achados[proximo];
-        self.atual = achado.slide;
-        self.selecao = vec![achado.elemento];
+        self.ir_ao_achado(achado);
         self.busca = Some(EstadoDaBusca { consulta: consulta.into(), opcoes, achados, indice: proximo });
         ResultadoDeBusca {
             total: self.busca.as_ref().unwrap().achados.len(),
@@ -138,12 +160,16 @@ impl Sessao {
 
     /// Navega para o próximo (+1) ou anterior (-1) achado.
     pub fn busca_ir(&mut self, delta: i32) -> ResultadoDeBusca {
-        let Some(ref mut b) = self.busca else {
+        let Some(b) = self.busca.as_ref() else {
             return ResultadoDeBusca::default();
         };
         // Os slides podem ter mudado desde a busca (excluir, desfazer): os achados velhos apontavam
         // para slides que não existem mais e o app fechava.
-        b.achados = coletar_achados(&self.ap.slides, &b.consulta, b.opcoes);
+        let achados = coletar_achados(self.slides_da_busca(), &b.consulta, b.opcoes);
+        let Some(b) = self.busca.as_mut() else {
+            return ResultadoDeBusca::default();
+        };
+        b.achados = achados;
         let n = b.achados.len();
         if n == 0 {
             return ResultadoDeBusca::default();
@@ -155,8 +181,7 @@ impl Sessao {
         };
         b.indice = novo;
         let achado = b.achados[novo];
-        self.atual = achado.slide;
-        self.selecao = vec![achado.elemento];
+        self.ir_ao_achado(achado);
         ResultadoDeBusca {
             total: n,
             atual: novo + 1,
@@ -180,7 +205,7 @@ impl Sessao {
         let slide_idx = achado.slide;
         let elem_id = achado.elemento;
         let mudanca = self.editar(|s| {
-            let slide = s.ap.slides.get_mut(slide_idx).ok_or("Slide não encontrado.")?;
+            let slide = s.slides_da_busca_mut().get_mut(slide_idx).ok_or("Slide não encontrado.")?;
             let elem = slide.elementos.iter_mut().find(|e| e.id == elem_id).ok_or("Elemento não encontrado.")?;
             let novo = substituir_texto(&elem.texto, achado.inicio, achado.fim, por);
             crate::texto_formato::atualizar_indices(elem, &novo);
@@ -210,7 +235,7 @@ impl Sessao {
         let mut total_trocas = 0;
         let mut slides_tocados = Vec::new();
         self.editar(|s| {
-            for (idx, slide) in s.ap.slides.iter_mut().enumerate() {
+            for (idx, slide) in s.slides_da_busca_mut().iter_mut().enumerate() {
                 let mut tocou_slide = false;
                 for e in &mut slide.elementos {
                     if !e.tipo.aceita_texto() || e.texto.is_empty() {

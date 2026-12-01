@@ -90,7 +90,8 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   Revisão independente do dia (corrigido): com o mestre aberto, F5/PDF/impressão mostravam só o mestre (`Sessao::quadro` só
   mostra o mestre sozinho com `editor`); desfazer até antes do mestre deixava `no_mestre` sem mestre; `mesclar` mede cada dona
   uma vez (1000 × 64 em 0,03 s) e o `.odp` lê até 2000 mesclagens; mídia toca de uma pasta temporária criada pelo processo.
-  Limites que ficaram: Localizar, ortografia e Tópicos não olham o texto do mestre; mesclagem não acompanha linha/coluna
+  Com o mestre aberto, Localizar/Substituir agem só nele (`busca::slides_da_busca`) e o sublinhado da ortografia segue o palco.
+  Limites que ficaram: Tópicos não mostra o texto do mestre; mesclagem não acompanha linha/coluna
   apagada no meio (a interface só apaga a última). Faixa: só Inserir, Design e Imagem rolam para o lado — faixa mais alta muda
   a posição do palco e o redesenho parcial do pelicano deixa rastro ao arrastar (teste `rastros`).
   `.pptx` lê gráficos (`pptx::Leitor::grafico`: tipo, agrupamento, título e os valores do cache de `c:numRef`/`c:strRef`

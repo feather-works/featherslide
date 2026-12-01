@@ -80,6 +80,24 @@ mod testes {
     }
 
     #[test]
+    fn com_o_mestre_aberto_localizar_e_substituir_agem_nele() {
+        let mut s = Sessao::default();
+        let id = s.slide().elementos[0].id;
+        s.texto_definir(id, "Empresa no slide").unwrap();
+        s.mestre_abrir();
+        s.elemento_inserir(Tipo::Texto, None, None).unwrap();
+        let mid = s.selecao[0];
+        s.texto_definir(mid, "Empresa no rodapé").unwrap();
+        let r = s.busca_definir("Empresa", Default::default());
+        assert_eq!((r.total, r.elemento), (1, Some(mid)), "só o texto do mestre");
+        s.busca_substituir_tudo("Firma").unwrap();
+        assert_eq!(s.slide().elementos.iter().find(|e| e.id == mid).unwrap().texto, "Firma no rodapé");
+        s.mestre_fechar();
+        assert_eq!(s.slide().elementos[0].texto, "Empresa no slide", "o slide não muda");
+        assert_eq!(s.busca_definir("Empresa", Default::default()).total, 1);
+    }
+
+    #[test]
     fn desfazer_ate_antes_do_mestre_volta_aos_slides() {
         let mut s = Sessao::default();
         s.elemento_inserir(Tipo::Retangulo, None, None).unwrap();
