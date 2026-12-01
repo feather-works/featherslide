@@ -419,7 +419,7 @@ fn pptx_grava_empilhado_dispersao_e_radar() {
     let mut z = zip::ZipArchive::new(Cursor::new(g.bytes)).unwrap();
     let mut ler = |nome: &str| { let mut c = String::new(); std::io::Read::read_to_string(&mut z.by_name(nome).unwrap(), &mut c).unwrap(); c };
     let c1 = ler("ppt/charts/chart1.xml");
-    assert!(c1.contains(r#"<c:grouping val="percentStacked"/>"#) && c1.contains(r#"<c:overlap val="100"/>"#), "{c1}");
+    assert!(c1.contains(r#"<c:grouping val="percentStacked"/>"#) && c1.contains(r#"<c:overlap val="100"/>"#) && c1.contains(r#"formatCode="0%""#), "{c1}");
     assert!(ler("ppt/charts/chart2.xml").contains(r#"<c:areaChart><c:grouping val="stacked"/>"#));
     let c3 = ler("ppt/charts/chart3.xml");
     assert!(c3.contains("<c:scatterChart>") && c3.contains("<c:xVal>") && c3.contains("<c:yVal>") && !c3.contains("<c:catAx>"), "{c3}");
