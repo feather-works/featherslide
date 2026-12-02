@@ -64,7 +64,7 @@ fn marcador(p: &No, niveis: &[&No]) -> Option<Marcador> {
             return c.attr("char").filter(|c| !c.trim_matches(|x: char| x.is_whitespace() || x == '\u{200b}').is_empty()).map(|_| Marcador::Sinal);
         }
         if let Some(n) = pp.filho("a:buAutoNum") {
-            let inicio = n.num("startAt").map_or(1, |v| v.clamp(1.0, 32767.0) as u32);
+            let inicio = n.num("startAt").map_or(1, |v| v.clamp(1.0, 1000.0) as u32);
             return Some(Marcador::Numero(n.attr("type").unwrap_or("arabicPeriod").to_string(), inicio));
         }
     }
@@ -105,7 +105,8 @@ fn numerar(tipo: &str, n: u32) -> String {
         s
     };
     // a, b … z, aa, bb … como no PowerPoint.
-    let letra = |n: u32| ((((n - 1) % 26) as u8 + b'a') as char).to_string().repeat(((n - 1) / 26 + 1) as usize);
+    // Teto: a letra se repete n/26 vezes; um arquivo com milhares de itens pedia gigabytes de texto.
+    let letra = |n: u32| { let n = n.min(1000); ((((n - 1) % 26) as u8 + b'a') as char).to_string().repeat(((n - 1) / 26 + 1) as usize) };
     let num = if tipo.starts_with("alphaLc") {
         letra(n)
     } else if tipo.starts_with("alphaUc") {
@@ -260,6 +261,7 @@ mod testes {
     fn numeracao_automatica_por_tipo_e_por_nivel() {
         assert_eq!((numerar("arabicPeriod", 3), numerar("alphaLcParenR", 2), numerar("romanUcPeriod", 4), numerar("arabicParenBoth", 1)), ("3.".into(), "b)".into(), "IV.".into(), "(1)".into()));
         assert_eq!(numerar("alphaUcPeriod", 27), "AA.");
+        assert!(numerar("alphaLcPeriod", u32::MAX).len() < 50, "letras com teto");
         let par = |lvl: u8, num: &str, t: &str| format!(r#"<a:p><a:pPr lvl="{lvl}">{num}</a:pPr><a:r><a:t>{t}</a:t></a:r></a:p>"#);
         let auto = r#"<a:buAutoNum type="arabicPeriod"/>"#;
         let sub = r#"<a:buAutoNum type="alphaLcParenR"/>"#;
