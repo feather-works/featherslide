@@ -25,10 +25,15 @@ fn rels(itens: &[(&str, &str)]) -> String {
 }
 
 fn pptx_minimo() -> Vec<u8> {
+    pptx_minimo_com("")
+}
+
+/// O mínimo, com `extra` no `p:spPr` do título do layout (depois do `a:xfrm`).
+fn pptx_minimo_com(extra: &str) -> Vec<u8> {
     let pres = format!(r#"<p:presentation {NS}><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst><p:sldSz cx="9144000" cy="5143500"/></p:presentation>"#);
     let tema = r#"<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements><a:clrScheme name="x"><a:dk1><a:srgbClr val="111111"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:accent1><a:srgbClr val="FF0000"/></a:accent1></a:clrScheme><a:fontScheme name="f"><a:majorFont><a:latin typeface="Georgia"/></a:majorFont><a:minorFont><a:latin typeface="Verdana"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>"#;
     let mestre = format!(r#"<p:sldMaster {NS}><p:cSld><p:bg><p:bgPr><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></p:bgPr></p:bg><p:spTree/></p:cSld><p:clrMap bg1="lt1" tx1="dk1"/><p:txStyles><p:titleStyle><a:lvl1pPr algn="ctr"><a:defRPr sz="4400" b="1"><a:latin typeface="+mj-lt"/></a:defRPr></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr><a:buChar char="•"/><a:defRPr sz="2400"/></a:lvl1pPr></p:bodyStyle><p:otherStyle/></p:txStyles></p:sldMaster>"#);
-    let layout = format!(r#"<p:sldLayout {NS} type="obj"><p:cSld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id="2" name="t"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="457200" y="228600"/><a:ext cx="8229600" cy="857250"/></a:xfrm></p:spPr></p:sp></p:spTree></p:cSld></p:sldLayout>"#);
+    let layout = format!(r#"<p:sldLayout {NS} type="obj"><p:cSld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id="2" name="t"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="457200" y="228600"/><a:ext cx="8229600" cy="857250"/></a:xfrm>{extra}</p:spPr></p:sp></p:spTree></p:cSld></p:sldLayout>"#);
     let slide = format!(
         r#"<p:sld {NS}><p:cSld><p:spTree>
 <p:sp><p:nvSpPr><p:cNvPr id="2" name="t"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:p><a:r><a:rPr lang="pt-BR"/><a:t>Título herdado</a:t></a:r></a:p></p:txBody></p:sp>
@@ -75,6 +80,16 @@ fn pptx_herda_posicao_cor_fonte_e_lista() {
     let elipse = s.elementos.iter().find(|e| e.tipo == Tipo::Elipse).expect("elipse do grupo");
     assert_eq!(elipse.preenchimento, "#00ff00");
     assert!((elipse.largura - 2_000_000.0 / 12_700.0 * 4.0 / 3.0).abs() < 0.5, "grupo escala os filhos: {}", elipse.largura);
+}
+
+#[test]
+fn pptx_titulo_herda_a_forma_livre_do_layout_e_continua_com_texto() {
+    let livre = r#"<a:custGeom><a:pathLst><a:path w="100" h="100"><a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="100" y="0"/></a:lnTo><a:lnTo><a:pt x="50" y="100"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom><a:solidFill><a:srgbClr val="0000FF"/></a:solidFill>"#;
+    let s = &pptx::ler(&pptx_minimo_com(livre)).unwrap().slides[0];
+    let caminho = s.elementos.iter().find(|e| e.tipo == Tipo::Caminho).expect("o desenho do layout");
+    assert_eq!((caminho.preenchimento.as_str(), caminho.texto.as_str()), ("#0000ff", ""));
+    let titulo = s.elementos.iter().find(|e| e.papel == Papel::Titulo).expect("título");
+    assert_eq!((titulo.tipo, titulo.texto.as_str(), titulo.preenchimento.as_str()), (Tipo::Texto, "Título herdado", ""));
 }
 
 #[test]

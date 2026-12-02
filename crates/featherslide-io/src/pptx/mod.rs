@@ -482,7 +482,7 @@ impl Leitor<'_> {
             let antes = saida.len();
             match f.nome.as_str() {
                 "p:sp" if f.caminho(&["p:spPr", "a:blipFill", "a:blip"]).is_some() => saida.extend(self.imagem(f, t, ctx, o)?),
-                "p:sp" | "p:cxnSp" => saida.extend(self.forma(f, t, ctx, o)),
+                "p:sp" | "p:cxnSp" => saida.extend(self.forma(f, t, ctx, o).into_iter().flatten()),
                 "p:pic" => saida.extend(self.imagem(f, t, ctx, o)?),
                 "p:graphicFrame" if !o.fundo => {
                     let el = match self.tabela(f, t, ctx) {
@@ -532,25 +532,31 @@ impl Leitor<'_> {
     }
 
     /// Uma forma (caixa de texto, forma pronta, linha), com a herança do layout e do mestre.
-    fn forma(&mut self, f: &No, t: Transformacao, ctx: &Contexto, o: Origem) -> Option<Elemento> {
+    /// Forma livre com texto vira duas: o caminho e, por cima, a caixa de texto (o caminho não desenha texto).
+    fn forma(&mut self, f: &No, t: Transformacao, ctx: &Contexto, o: Origem) -> Option<Vec<Elemento>> {
         let ph = ph_de(f);
         let (tipo_ph, idx) = ph.clone().map_or((None, None), |(a, b)| (Some(a), b));
         let no_layout = tipo_ph.as_deref().and_then(|tp| ctx.layout.as_deref().and_then(|l| caixa_equivalente(l, tp, idx.as_deref())));
         let no_mestre = tipo_ph.as_deref().and_then(|tp| ctx.mestre.as_deref().and_then(|m| caixa_equivalente(m, tp, None)));
-        let sp_pr = f.filho("p:spPr");
         let xfrm = [Some(f), no_layout, no_mestre].into_iter().flatten().find_map(|n| n.caminho(&["p:spPr", "a:xfrm"]).filter(|x| x.filho("a:off").is_some()))?;
         let [mut x, mut y, mut w, mut h] = t.retangulo(xfrm)?;
         let tema = &ctx.tema;
-        let gradiente = sp_pr.and_then(|s| tema.gradiente(s));
+        // Espaço reservado com `p:spPr` vazio herda do layout/mestre a cor, o contorno, a geometria e a sombra
+        // (a "caixa de vidro" do layout sumia no slide), cada um do primeiro da cadeia que o define.
+        let cadeia: Vec<&No> = [Some(f), no_layout, no_mestre].into_iter().flatten().filter_map(|n| n.filho("p:spPr")).collect();
+        let com = |filhos: &[&str]| cadeia.iter().copied().find(|s| filhos.iter().any(|c| s.filho(c).is_some()));
+        let sp_cor = com(&["a:solidFill", "a:gradFill", "a:noFill", "a:blipFill", "a:pattFill", "a:grpFill"]);
+        let sp_geom = com(&["a:prstGeom", "a:custGeom"]);
+        let gradiente = sp_cor.and_then(|s| tema.gradiente(s));
         // A cor sólida fica com a primeira do degradê (miniatura, PDF e quem não pinta degradê).
-        let preenchimento = sp_pr.and_then(|s| tema.preenchimento(s)).or_else(|| gradiente.as_ref().map(|g| g.pontos[0].cor.clone())).or_else(|| f.caminho(&["p:style", "a:fillRef"]).filter(|r| r.attr("idx") != Some("0")).and_then(|r| tema.cor(r))).unwrap_or_default();
-        let ln = sp_pr.and_then(|s| s.filho("a:ln"));
+        let preenchimento = sp_cor.and_then(|s| tema.preenchimento(s)).or_else(|| gradiente.as_ref().map(|g| g.pontos[0].cor.clone())).or_else(|| f.caminho(&["p:style", "a:fillRef"]).filter(|r| r.attr("idx") != Some("0")).and_then(|r| tema.cor(r))).unwrap_or_default();
+        let ln = com(&["a:ln"]).and_then(|s| s.filho("a:ln"));
         let contorno = ln.and_then(|l| tema.preenchimento(l)).or_else(|| f.caminho(&["p:style", "a:lnRef"]).filter(|r| r.attr("idx") != Some("0")).and_then(|r| tema.cor(r))).unwrap_or_default();
         let espessura = ln.and_then(|l| l.num("w")).map_or(1.0, |e| (e / EMU_POR_PT) as f32 * self.escala).max(0.25);
-        let geom = sp_pr.and_then(|s| s.filho("a:prstGeom"));
+        let geom = sp_geom.and_then(|s| s.filho("a:prstGeom"));
         let prst = geom.and_then(|g| g.attr("prst")).unwrap_or("rect");
         // Forma livre (`a:custGeom`): o caminho vetorial dela, não um retângulo cheio.
-        let livre = sp_pr.and_then(|s| s.filho("a:custGeom")).and_then(|c| caminho_livre(c, xfrm, (xfrm.attr("flipH") == Some("1")) != t.espelhada(), xfrm.attr("flipV") == Some("1")));
+        let livre = sp_geom.and_then(|s| s.filho("a:custGeom")).and_then(|c| caminho_livre(c, xfrm, (xfrm.attr("flipH") == Some("1")) != t.espelhada(), xfrm.attr("flipV") == Some("1")));
         let preenchimento = if livre.as_ref().is_some_and(|l| !l.1) { String::new() } else { preenchimento };
         let tipo = if livre.is_some() { Tipo::Caminho } else { tipo_da_forma(prst, !preenchimento.is_empty() || !contorno.is_empty()) };
         if tipo == Tipo::Linha {
@@ -586,7 +592,7 @@ impl Leitor<'_> {
         let margem = [margem_de("lIns", 91_440.0), margem_de("tIns", 45_720.0), margem_de("rIns", 91_440.0), margem_de("bIns", 45_720.0)];
         let padrao = [MARGEM_X, MARGEM_Y, MARGEM_X, MARGEM_Y];
         let margem = margem.iter().zip(padrao).any(|(m, p)| (m - p).abs() > 0.01).then_some(margem);
-        Some(Elemento {
+        let el = Elemento {
             id: self.novo_id(),
             tipo,
             papel,
@@ -604,9 +610,15 @@ impl Leitor<'_> {
             dados: livre.map(|l| l.0).unwrap_or_default(),
             estilo: texto::estilo(corpo, &heranca, tema, self.escala),
             ajustes: ajustes_da_forma(prst, geom, xfrm),
-            sombra: self.sombra(sp_pr, tema),
+            sombra: self.sombra(com(&["a:effectLst"]), tema),
             ..Elemento::default()
-        })
+        };
+        if el.tipo != Tipo::Caminho || el.texto.is_empty() {
+            return Some(vec![el]);
+        }
+        let caixa = Elemento { id: self.novo_id(), tipo: Tipo::Texto, preenchimento: String::new(), gradiente: None, contorno: String::new(), dados: String::new(), sombra: Default::default(), ..el.clone() };
+        let papel = if o.fundo { Papel::Fundo } else { Papel::Livre };
+        Some(vec![Elemento { texto: String::new(), papel, ..el }, caixa])
     }
 
     /// Uma tabela (`p:graphicFrame` com `a:tbl`): os textos das células (célula mesclada fica vazia), a cor

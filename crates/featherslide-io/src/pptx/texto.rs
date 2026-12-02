@@ -2,7 +2,7 @@
 //! trecho → o estilo da própria forma → o da caixa equivalente no layout → no mestre → os
 //! estilos de texto do mestre (`p:txStyles`). O que nenhum nível diz fica com o padrão.
 //!
-//! O FeatherSlide guarda **um** estilo por caixa: vale o predominante (o que cobre mais letras). Os
+//! O FeatherSlide guarda **um** estilo por caixa: vale o predominante (o que cobre mais área: letras × tamanho). Os
 //! marcadores viram o caractere "•" no começo do parágrafo (o motor ainda não tem lista).
 
 use featherslide_core::modelo::{Alinhamento, EstiloDoTexto, Vertical};
@@ -191,7 +191,7 @@ fn estilo_do_trecho(trecho: Option<&No>, niveis: &[&No], h: &Heranca, tema: &Tem
     }
 }
 
-/// O estilo da caixa, já com a herança resolvida: o **predominante** (o que cobre mais letras),
+/// O estilo da caixa, já com a herança resolvida: o **predominante** (o que cobre mais área: letras × tamanho),
 /// porque a caixa guarda um estilo só — um rótulo em negrito no começo não deixa tudo em negrito.
 /// `escala` converte pontos do `.pptx` para os do slide.
 pub fn estilo(corpo: Option<&No>, h: &Heranca, tema: &Tema, escala: f32) -> EstiloDoTexto {
@@ -204,9 +204,11 @@ pub fn estilo(corpo: Option<&No>, h: &Heranca, tema: &Tema, escala: f32) -> Esti
                 continue;
             }
             let e = estilo_do_trecho(r.filho("a:rPr"), &niveis, h, tema, escala);
+            // Peso = letras × tamanho: o "000" de 140 pt vale mais que o " mil bpd" de 54 pt ao lado.
+            let peso = letras * e.tamanho.max(1.0) as usize;
             match contagem.iter_mut().find(|(x, _)| *x == e) {
-                Some((_, n)) => *n += letras,
-                None => contagem.push((e, letras)),
+                Some((_, n)) => *n += peso,
+                None => contagem.push((e, peso)),
             }
         }
     }
@@ -265,5 +267,14 @@ mod testes {
         let corpo = crate::xml::ler(xml.as_bytes(), "t").unwrap();
         let h = Heranca { proprio: Some(&corpo), layout: None, mestre: None, estilo_mestre: None, numero: 1 };
         assert_eq!(texto(&corpo, &h), "1. um\n    a) a\n    b) b\n2. dois\n    a) de novo");
+    }
+
+    #[test]
+    fn numero_grande_vale_mais_que_a_unidade_pequena_ao_lado() {
+        let xml = r#"<p:txBody><a:p><a:r><a:rPr sz="14000" b="1"/><a:t>000</a:t></a:r><a:r><a:rPr sz="5400"/><a:t> mil bpd</a:t></a:r></a:p></p:txBody>"#;
+        let corpo = crate::xml::ler(xml.as_bytes(), "t").unwrap();
+        let h = Heranca { proprio: Some(&corpo), layout: None, mestre: None, estilo_mestre: None, numero: 1 };
+        let e = estilo(Some(&corpo), &h, &Tema::default(), 1.0);
+        assert_eq!((e.tamanho, e.negrito), (140.0, true));
     }
 }

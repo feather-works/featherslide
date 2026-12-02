@@ -481,7 +481,7 @@ impl Pagina<'_> {
                 self.ret(l.x, l.y - el.tamanho * 0.88, l.largura, el.tamanho * 1.2, &el.realce, "", 0.0);
             }
             if l.glifos.is_empty() { self.texto(&l.texto, l.x, l.y, el.tamanho, &el.cor, el.negrito, el.italico, l.largura); }
-            else { for g in &l.glifos {self.texto(&g.texto,g.x,g.y,g.tamanho,&el.cor,el.negrito,el.italico,0.0);} }
+            else { for g in &l.glifos {self.texto(&g.texto,g.x,g.y,g.tamanho,&el.cor,el.negrito,el.italico,g.largura);} }
             let grossura = (el.tamanho / 16.0).max(0.5);
             let tracos = |base: f32, duplo: bool| if duplo { vec![base - grossura, base + grossura] } else { vec![base] };
             if el.sublinhado {

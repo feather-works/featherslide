@@ -17,6 +17,8 @@ pub struct Glifo {
     pub x: f32,
     pub y: f32,
     pub tamanho: f32,
+    /// A largura medida (na fonte do elemento): o PDF, que desenha em Helvetica, aperta o glifo até ela.
+    pub largura: f32,
 }
 pub fn nivel(e: &Elemento, byte: usize) -> i8 {
     e.indices_texto

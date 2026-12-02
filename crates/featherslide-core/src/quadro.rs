@@ -190,7 +190,7 @@ fn linhas_de(e: &Elemento, texto: &str) -> Vec<LinhaDeTexto> {
                 if vao > 0.0 && vao < est.tamanho * 2.0 {
                     let mut gx = x;
                     for p in &palavras {
-                        glifos.push(crate::texto_formato::Glifo { texto: p.to_string(), x: gx, y, tamanho: est.tamanho });
+                        glifos.push(crate::texto_formato::Glifo { texto: p.to_string(), x: gx, y, tamanho: est.tamanho, largura: medir(p) });
                         gx += medir(p) + vao;
                     }
                     largura = larg_col;
@@ -202,8 +202,9 @@ fn linhas_de(e: &Elemento, texto: &str) -> Vec<LinhaDeTexto> {
                     let nivel=crate::texto_formato::nivel(e,inicio+i);
                     let tamanho=est.tamanho*if nivel==0{1.0}else{0.65};
                     let gy=y+if nivel>0{-est.tamanho*0.35}else if nivel<0{est.tamanho*0.2}else{0.0};
-                    glifos.push(crate::texto_formato::Glifo{texto:c.to_string(),x:gx,y:gy,tamanho});
-                    gx+=crate::texto_formato::avancar(e,inicio+i,c);
+                    let largura=crate::texto_formato::avancar(e,inicio+i,c);
+                    glifos.push(crate::texto_formato::Glifo{texto:c.to_string(),x:gx,y:gy,tamanho,largura});
+                    gx+=largura;
                 }
             }
             LinhaDeTexto { texto, x, y, largura, glifos, paragrafo }
@@ -411,7 +412,7 @@ pub fn escalar(el: &mut ElementoDesenhado, f: f32, origem: (f32, f32)) {
     for l in &mut el.linhas {
         (l.x, l.y, l.largura) = (px(l.x), py(l.y), l.largura * f);
         for g in &mut l.glifos {
-            (g.x, g.y, g.tamanho) = (px(g.x), py(g.y), g.tamanho * f);
+            (g.x, g.y, g.tamanho, g.largura) = (px(g.x), py(g.y), g.tamanho * f, g.largura * f);
         }
     }
     el.divisas.iter_mut().for_each(|x| *x = px(*x));

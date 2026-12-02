@@ -104,6 +104,9 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   `largura` = coluna, menos a última linha do parágrafo; `.pptx` `algn="just"` lia como esquerda); data/rodapé/número usam o
   `otherStyle` (o número saía "• 5"); o PDF aperta com `Tz` a linha que na Helvetica passaria da largura medida (fonte embutida
   estreita, como a Minion, vazava da caixa). Foto de um slide: `FEATHERSLIDE_CAPTURAR_SLIDE=5`. `buAutoNum` vira número (`texto::numerar`: tipo e `startAt`, contagem por nível).
+  Espaço reservado com `p:spPr` vazio herda do layout/mestre cor, contorno, geometria e sombra (`forma`: `com(...)` na cadeia);
+  forma livre com texto vira dois elementos (o caminho e a caixa de texto por cima). Estilo predominante da caixa pesa
+  letras × tamanho. `Glifo::largura` (medida): o PDF aperta cada palavra justificada até ela (palavras grudavam com fonte estreita).
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
   desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não

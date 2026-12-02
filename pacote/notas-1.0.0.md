@@ -32,6 +32,7 @@
 - Abre `.pptx` gerados por outras ferramentas com nomes internos diferentes (antes aparecia só o primeiro slide).
 - Listas numeradas do PowerPoint aparecem com os números (1., a), I.…) em vez de "•".
 - Texto justificado aparece justificado (antes ficava alinhado à esquerda) e o número do slide não ganha mais um "•" na frente.
+- Caixas de texto com fundo vindo do layout (o "vidro" atrás do texto, a camada colorida da capa) aparecem; forma livre com texto mostra o texto; um número grande ao lado de uma unidade pequena ("000 mil bpd") fica com o tamanho do número.
 - No PDF, texto com fonte que o PDF não tem não passa mais da caixa.
 - Abre também `.ppsx`, `.potx`, `.pptm` e `.otp` (macros nunca rodam).
 - Recuos e espaço entre parágrafos vão e voltam; a entrelinha não cresce mais a cada vez que o arquivo vai e volta.
