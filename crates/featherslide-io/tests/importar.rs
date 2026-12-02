@@ -33,6 +33,7 @@ fn pptx_minimo() -> Vec<u8> {
         r#"<p:sld {NS}><p:cSld><p:spTree>
 <p:sp><p:nvSpPr><p:cNvPr id="2" name="t"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:p><a:r><a:rPr lang="pt-BR"/><a:t>Título herdado</a:t></a:r></a:p></p:txBody></p:sp>
 <p:sp><p:nvSpPr><p:cNvPr id="3" name="c"/><p:cNvSpPr/><p:nvPr><p:ph idx="1"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="457200" y="1200000"/><a:ext cx="8229600" cy="3000000"/></a:xfrm></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:t>primeiro</a:t></a:r></a:p><a:p><a:r><a:t>segundo</a:t></a:r></a:p></p:txBody></p:sp>
+<p:sp><p:nvSpPr><p:cNvPr id="5" name="n"/><p:cNvSpPr/><p:nvPr><p:ph type="sldNum" idx="12"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="8000000" y="100000"/><a:ext cx="600000" cy="300000"/></a:xfrm></p:spPr><p:txBody><a:bodyPr/><a:p><a:fld type="slidenum"><a:t>‹nº›</a:t></a:fld></a:p></p:txBody></p:sp>
 <p:grpSp><p:grpSpPr><a:xfrm><a:off x="1000000" y="1000000"/><a:ext cx="2000000" cy="1000000"/><a:chOff x="0" y="0"/><a:chExt cx="4000000" cy="2000000"/></a:xfrm></p:grpSpPr>
 <p:sp><p:nvSpPr><p:cNvPr id="4" name="e"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="4000000" cy="2000000"/></a:xfrm><a:prstGeom prst="ellipse"/><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill></p:spPr></p:sp>
 </p:grpSp>
@@ -70,6 +71,7 @@ fn pptx_herda_posicao_cor_fonte_e_lista() {
     assert_eq!(titulo.estilo.cor, "#111111", "tx1 → dk1");
     let corpo = s.elementos.iter().find(|e| e.papel == Papel::Corpo).expect("corpo");
     assert_eq!(corpo.texto, "• primeiro\n• segundo", "marcador do bodyStyle do mestre");
+    assert!(s.elementos.iter().any(|e| e.texto == "1"), "número do slide sem o marcador do corpo: {:?}", s.elementos.iter().map(|e| &e.texto).collect::<Vec<_>>());
     let elipse = s.elementos.iter().find(|e| e.tipo == Tipo::Elipse).expect("elipse do grupo");
     assert_eq!(elipse.preenchimento, "#00ff00");
     assert!((elipse.largura - 2_000_000.0 / 12_700.0 * 4.0 / 3.0).abs() < 0.5, "grupo escala os filhos: {}", elipse.largura);

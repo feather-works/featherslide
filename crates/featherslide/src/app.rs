@@ -1174,6 +1174,10 @@ impl FeatherSlideApp {
                         self.slides_sel = [0, 2].into();
                         let _ = self.tratar_faixa(FaixaMensagem::Imprimir);
                     }
+                    // `FEATHERSLIDE_CAPTURAR_SLIDE=5`: fotografa o 5º slide (contando de 1).
+                    if let Some(n) = std::env::var("FEATHERSLIDE_CAPTURAR_SLIDE").ok().and_then(|n| n.parse::<usize>().ok()) {
+                        let _ = self.sessao.slide_ir(n.saturating_sub(1));
+                    }
                     // `FEATHERSLIDE_CAPTURAR_TELA=slide`: o slide do arquivo aberto, sem a caixa de exemplo.
                     let exemplo = std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() != Ok("slide");
                     if exemplo && self.sessao.elemento_inserir(Tipo::Texto, None, None).is_ok() {

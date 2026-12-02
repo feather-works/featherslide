@@ -154,6 +154,8 @@ fn linhas_de(e: &Elemento, texto: &str) -> Vec<LinhaDeTexto> {
     };
     let mut byte = 0;
     let mut paragrafo = 0;
+    // A última linha de cada parágrafo não se justifica.
+    let fecha: Vec<bool> = (0..quebradas.len()).map(|i| quebradas.get(i + 1).is_none_or(|(_, abre)| *abre)).collect();
     quebradas
         .into_iter()
         .enumerate()
@@ -168,7 +170,7 @@ fn linhas_de(e: &Elemento, texto: &str) -> Vec<LinhaDeTexto> {
             let larg_col = (larg_col - recuo - par.recuo_direito).max(0.0);
             let inicio = e.texto.get(byte..).and_then(|s|s.find(&texto)).map_or(byte,|p|byte+p);
             byte = inicio + texto.len();
-            let largura = if personalizado { texto.char_indices().map(|(i,c)|crate::texto_formato::avancar(e,inicio+i,c)).sum::<f32>() - if texto.is_empty(){0.0}else{e.espacamento_letras} } else { medida::largura_na_fonte(&texto, est.tamanho, est.negrito, est.italico, &est.fonte) };
+            let mut largura = if personalizado { texto.char_indices().map(|(i,c)|crate::texto_formato::avancar(e,inicio+i,c)).sum::<f32>() - if texto.is_empty(){0.0}else{e.espacamento_letras} } else { medida::largura_na_fonte(&texto, est.tamanho, est.negrito, est.italico, &est.fonte) };
             let x = match est.alinhamento {
                 Alinhamento::Esquerda | Alinhamento::Justificado => base_x,
                 Alinhamento::Centro => base_x + (larg_col - largura) / 2.0,
@@ -176,6 +178,24 @@ fn linhas_de(e: &Elemento, texto: &str) -> Vec<LinhaDeTexto> {
             };
             let y = topo + ys[i] + (passo - est.tamanho) / 2.0 + est.tamanho * ASCENDENTE;
             let mut glifos = Vec::new();
+            // Justificado: as palavras espalhadas até a borda, cada uma no seu glifo (a tela e o PDF
+            // desenham os glifos); `largura` passa a ser a da coluna, para o sublinhado ir junto.
+            // shortcut: só sem sobrescrito/espaçamento de letras (`personalizado`), justificar esses quando pedirem.
+            if est.alinhamento == Alinhamento::Justificado && !personalizado && !fecha[i] {
+                let palavras: Vec<&str> = texto.split(' ').filter(|p| !p.is_empty()).collect();
+                let medir = |p: &str| medida::largura_na_fonte(p, est.tamanho, est.negrito, est.italico, &est.fonte);
+                let soma: f32 = palavras.iter().map(|p| medir(p)).sum();
+                let vao = if palavras.len() > 1 { (larg_col - soma) / (palavras.len() - 1) as f32 } else { 0.0 };
+                // Vão enorme (linha com duas palavras numa coluna larga) fica feio: essa linha não estica.
+                if vao > 0.0 && vao < est.tamanho * 2.0 {
+                    let mut gx = x;
+                    for p in &palavras {
+                        glifos.push(crate::texto_formato::Glifo { texto: p.to_string(), x: gx, y, tamanho: est.tamanho });
+                        gx += medir(p) + vao;
+                    }
+                    largura = larg_col;
+                }
+            }
             if personalizado {
                 let mut gx=x;
                 for (i,c) in texto.char_indices() {
@@ -491,6 +511,23 @@ mod testes {
         let mut e = Elemento { papel, largura: 400.0, altura: 100.0, texto: texto.into(), ..Default::default() };
         e.estilo.tamanho = 32.0;
         e
+    }
+
+    #[test]
+    fn justificado_estica_ate_a_borda_menos_a_ultima_linha() {
+        let mut e = caixa(Papel::Livre, "um dois três quatro cinco seis sete oito nove dez onze doze treze\nfim");
+        e.estilo.tamanho = 18.0;
+        e.estilo.alinhamento = Alinhamento::Justificado;
+        let ls = linhas_de(&e, &e.texto.clone());
+        assert!(ls.len() >= 3);
+        let [m_esq, _, m_dir, _] = e.margens();
+        let coluna = e.largura - m_esq - m_dir;
+        assert!(ls[0].glifos.len() > 1 && (ls[0].largura - coluna).abs() < 0.01, "1ª linha esticada");
+        let ultimo = ls[0].glifos.last().unwrap();
+        let fim = ultimo.x + medida::largura_na_fonte(&ultimo.texto, 18.0, false, false, &e.estilo.fonte);
+        assert!((fim - (ls[0].x + coluna)).abs() < 0.1, "a última palavra encosta na borda");
+        let ult_do_par = ls.len() - 2;
+        assert!(ls[ult_do_par].glifos.is_empty() && ls[ls.len() - 1].glifos.is_empty(), "fecho do parágrafo e 'fim' ficam como estão");
     }
 
     #[test]

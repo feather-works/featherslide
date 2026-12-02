@@ -564,8 +564,9 @@ impl Leitor<'_> {
         let corpo = f.filho("p:txBody");
         let estilo_mestre = ctx.mestre.as_deref().and_then(|m| m.filho("p:txStyles")).and_then(|ts| match tipo_ph.as_deref() {
             Some("title" | "ctrTitle") => ts.filho("p:titleStyle"),
+            // Data, rodapé, número e cabeçalho seguem o "outro" estilo (sem os marcadores do corpo).
+            Some("dt" | "ftr" | "sldNum" | "hdr") | None => ts.filho("p:otherStyle"),
             Some(_) => ts.filho("p:bodyStyle"),
-            None => ts.filho("p:otherStyle"),
         });
         let heranca = Heranca { proprio: corpo, layout: no_layout.and_then(|n| n.filho("p:txBody")), mestre: no_mestre.and_then(|n| n.filho("p:txBody")), estilo_mestre, numero: ctx.numero };
         let texto = corpo.map(|c| texto::texto(c, &heranca)).unwrap_or_default();

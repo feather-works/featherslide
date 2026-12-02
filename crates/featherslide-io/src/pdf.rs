@@ -337,8 +337,10 @@ impl Pagina<'_> {
         self.tracar(&c, contorno, espessura);
     }
 
-    /// Uma linha de texto com a linha de base em (x, y).
-    fn texto(&mut self, t: &str, x: f32, y: f32, tamanho: f32, cor_s: &str, negrito: bool, italico: bool) {
+    /// Uma linha de texto com a linha de base em (x, y). `cabe` > 0 é a largura com que a linha foi
+    /// medida: a Helvetica (o PDF não embute a fonte da caixa) mais larga que isso é apertada na
+    /// horizontal, para não passar da caixa.
+    fn texto(&mut self, t: &str, x: f32, y: f32, tamanho: f32, cor_s: &str, negrito: bool, italico: bool, cabe: f32) {
         if t.is_empty() {
             return;
         }
@@ -347,6 +349,10 @@ impl Pagina<'_> {
             self.c.push_str("0.125 0.129 0.141 rg\n");
         }
         let _ = writeln!(self.c, "BT /F{} {} Tf 1 0 0 -1 {} {} Tm", fonte_n(negrito, italico), f(tamanho), f(x), f(y));
+        let helvetica = featherslide_core::medida::largura_na_fonte(t, tamanho, negrito, italico, "Helvetica");
+        if cabe > 0.0 && helvetica > cabe * 1.01 {
+            let _ = writeln!(self.c, "{} Tz", f((cabe / helvetica * 100.0).max(50.0)));
+        }
         // O conteúdo da página é UTF-8 só nos números; o texto vai em bytes WinAnsi.
         self.c.push_str(&texto_como_latin1(&texto_winansi(t)));
         self.c.push_str(" Tj ET\nQ\n");
@@ -416,7 +422,7 @@ impl Pagina<'_> {
                         _ => px(*x),
                     };
                     // `y` é o meio da linha: a linha de base fica ~0,35 do corpo abaixo.
-                    self.texto(texto, x0, py(*y) + tamanho * 0.35, *tamanho, cor, *negrito, false);
+                    self.texto(texto, x0, py(*y) + tamanho * 0.35, *tamanho, cor, *negrito, false, 0.0);
                 }
             }
         }
@@ -474,8 +480,8 @@ impl Pagina<'_> {
             if !el.realce.is_empty() {
                 self.ret(l.x, l.y - el.tamanho * 0.88, l.largura, el.tamanho * 1.2, &el.realce, "", 0.0);
             }
-            if l.glifos.is_empty() { self.texto(&l.texto, l.x, l.y, el.tamanho, &el.cor, el.negrito, el.italico); }
-            else { for g in &l.glifos {self.texto(&g.texto,g.x,g.y,g.tamanho,&el.cor,el.negrito,el.italico);} }
+            if l.glifos.is_empty() { self.texto(&l.texto, l.x, l.y, el.tamanho, &el.cor, el.negrito, el.italico, l.largura); }
+            else { for g in &l.glifos {self.texto(&g.texto,g.x,g.y,g.tamanho,&el.cor,el.negrito,el.italico,0.0);} }
             let grossura = (el.tamanho / 16.0).max(0.5);
             let tracos = |base: f32, duplo: bool| if duplo { vec![base - grossura, base + grossura] } else { vec![base] };
             if el.sublinhado {
@@ -598,6 +604,19 @@ mod testes {
     #[test]
     fn winansi_escapa_e_troca() {
         assert_eq!(texto_winansi("a(b)\\ção – ✓"), b"(a\\(b\\)\\\\\xe7\xe3o \x96 ?)".to_vec());
+    }
+
+    #[test]
+    fn linha_medida_mais_estreita_que_a_helvetica_e_apertada() {
+        let mut doc = Documento::default();
+        let mut p = Pagina { doc: &mut doc, rec: Recursos::default(), c: String::new(), altura: 100.0 };
+        let t = "uma linha medida com uma fonte estreita";
+        let w = featherslide_core::medida::largura_na_fonte(t, 12.0, false, false, "Helvetica");
+        p.texto(t, 0.0, 10.0, 12.0, "#000000", false, false, w * 0.8);
+        assert!(p.c.contains(" Tz"), "{}", p.c);
+        p.c.clear();
+        p.texto(t, 0.0, 10.0, 12.0, "#000000", false, false, w);
+        assert!(!p.c.contains(" Tz"), "a que cabe fica como está");
     }
 
     #[test]

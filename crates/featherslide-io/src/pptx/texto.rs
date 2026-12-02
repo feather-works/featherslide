@@ -179,6 +179,7 @@ pub fn estilo(corpo: Option<&No>, h: &Heranca, tema: &Tema, escala: f32) -> Esti
         alinhamento: match alinhar {
             Some("ctr") => Alinhamento::Centro,
             Some("r") => Alinhamento::Direita,
+            Some("just" | "dist" | "justLow" | "thaiDist") => Alinhamento::Justificado,
             _ => Alinhamento::Esquerda,
         },
         vertical: match ancora {
