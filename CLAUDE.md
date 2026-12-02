@@ -103,7 +103,7 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   (`ns0:`/`ns1:`) abria com 1 slide (agora 13; nem o LibreOffice abre esse arquivo). Os 19 `.pptx` reais da máquina abrem em ≤ 122 ms. Comparando com o LibreOffice: justificado de verdade (`quadro`: palavras em `glifos`,
   `largura` = coluna, menos a última linha do parágrafo; `.pptx` `algn="just"` lia como esquerda); data/rodapé/número usam o
   `otherStyle` (o número saía "• 5"); o PDF aperta com `Tz` a linha que na Helvetica passaria da largura medida (fonte embutida
-  estreita, como a Minion, vazava da caixa). Foto de um slide: `FEATHERSLIDE_CAPTURAR_SLIDE=5`.
+  estreita, como a Minion, vazava da caixa). Foto de um slide: `FEATHERSLIDE_CAPTURAR_SLIDE=5`. `buAutoNum` vira número (`texto::numerar`: tipo e `startAt`, contagem por nível).
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
   desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não

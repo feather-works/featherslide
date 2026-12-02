@@ -46,8 +46,14 @@ fn nivel_de(p: &No) -> usize {
     p.filho("a:pPr").and_then(|pp| pp.num("lvl")).map_or(0, |n| n.max(0.0) as usize).min(8)
 }
 
-/// O marcador do parágrafo (`Some` com o caractere), olhando o próprio `a:pPr` e depois os níveis.
-fn marcador(p: &No, niveis: &[&No]) -> Option<String> {
+/// O marcador de um parágrafo: um sinal ou a numeração automática (`a:buAutoNum`: o `type` e o `startAt`).
+enum Marcador {
+    Sinal,
+    Numero(String, u32),
+}
+
+/// O marcador do parágrafo, olhando o próprio `a:pPr` e depois os níveis.
+fn marcador(p: &No, niveis: &[&No]) -> Option<Marcador> {
     let proprio = p.filho("a:pPr");
     for pp in proprio.into_iter().chain(niveis.iter().copied()) {
         if pp.filho("a:buNone").is_some() {
@@ -55,10 +61,11 @@ fn marcador(p: &No, niveis: &[&No]) -> Option<String> {
         }
         if let Some(c) = pp.filho("a:buChar") {
             // Marcador invisível (espaço de largura zero) é o jeito de um modelo não mostrar marcador.
-            return c.attr("char").filter(|c| !c.trim_matches(|x: char| x.is_whitespace() || x == '\u{200b}').is_empty()).map(|_| "•".to_string());
+            return c.attr("char").filter(|c| !c.trim_matches(|x: char| x.is_whitespace() || x == '\u{200b}').is_empty()).map(|_| Marcador::Sinal);
         }
-        if pp.filho("a:buAutoNum").is_some() {
-            return Some("•".to_string());
+        if let Some(n) = pp.filho("a:buAutoNum") {
+            let inicio = n.num("startAt").map_or(1, |v| v.clamp(1.0, 32767.0) as u32);
+            return Some(Marcador::Numero(n.attr("type").unwrap_or("arabicPeriod").to_string(), inicio));
         }
     }
     None
@@ -84,16 +91,68 @@ fn texto_do_paragrafo(p: &No, niveis: &[&No], numero: usize) -> String {
     s
 }
 
+/// O número `n` no estilo do `buAutoNum` (`arabicPeriod` = "1.", `alphaLcParenR` = "a)",
+/// `romanUcPeriod` = "I."…).
+fn numerar(tipo: &str, n: u32) -> String {
+    let romano = |mut n: u32| {
+        let mut s = String::new();
+        for (v, r) in [(1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"), (50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i")] {
+            while n >= v {
+                s.push_str(r);
+                n -= v;
+            }
+        }
+        s
+    };
+    // a, b … z, aa, bb … como no PowerPoint.
+    let letra = |n: u32| ((((n - 1) % 26) as u8 + b'a') as char).to_string().repeat(((n - 1) / 26 + 1) as usize);
+    let num = if tipo.starts_with("alphaLc") {
+        letra(n)
+    } else if tipo.starts_with("alphaUc") {
+        letra(n).to_uppercase()
+    } else if tipo.starts_with("romanLc") {
+        romano(n)
+    } else if tipo.starts_with("romanUc") {
+        romano(n).to_uppercase()
+    } else {
+        n.to_string()
+    };
+    if tipo.ends_with("ParenBoth") {
+        format!("({num})")
+    } else if tipo.ends_with("ParenR") {
+        format!("{num})")
+    } else if tipo.ends_with("Plain") {
+        num
+    } else {
+        format!("{num}.")
+    }
+}
+
 /// O texto inteiro da caixa, um parágrafo por linha, com os marcadores.
 pub fn texto(corpo: &No, h: &Heranca) -> String {
+    // A numeração conta por nível: um parágrafo sem número no mesmo nível recomeça; um nível acima zera os de baixo.
+    let mut contagem = [0u32; 9];
     let mut linhas: Vec<String> = corpo
         .filhos("a:p")
         .map(|p| {
-            let niveis = h.niveis(nivel_de(p));
+            let nivel = nivel_de(p);
+            let niveis = h.niveis(nivel);
             let t = texto_do_paragrafo(p, &niveis, h.numero);
+            if t.is_empty() {
+                return t;
+            }
+            contagem[nivel + 1..].iter_mut().for_each(|c| *c = 0);
+            let recuo = "    ".repeat(nivel);
             match marcador(p, &niveis) {
-                Some(m) if !t.is_empty() => format!("{}{m} {t}", "    ".repeat(nivel_de(p))),
-                _ => t,
+                Some(Marcador::Sinal) => format!("{recuo}• {t}"),
+                Some(Marcador::Numero(tipo, inicio)) => {
+                    contagem[nivel] = if contagem[nivel] == 0 { inicio } else { contagem[nivel] + 1 };
+                    format!("{recuo}{} {t}", numerar(&tipo, contagem[nivel]))
+                }
+                None => {
+                    contagem[nivel] = 0;
+                    t
+                }
             }
         })
         .collect();
@@ -188,5 +247,23 @@ pub fn estilo(corpo: Option<&No>, h: &Heranca, tema: &Tema, escala: f32) -> Esti
             _ => Vertical::Topo,
         },
         ..base
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn numeracao_automatica_por_tipo_e_por_nivel() {
+        assert_eq!((numerar("arabicPeriod", 3), numerar("alphaLcParenR", 2), numerar("romanUcPeriod", 4), numerar("arabicParenBoth", 1)), ("3.".into(), "b)".into(), "IV.".into(), "(1)".into()));
+        assert_eq!(numerar("alphaUcPeriod", 27), "AA.");
+        let par = |lvl: u8, num: &str, t: &str| format!(r#"<a:p><a:pPr lvl="{lvl}">{num}</a:pPr><a:r><a:t>{t}</a:t></a:r></a:p>"#);
+        let auto = r#"<a:buAutoNum type="arabicPeriod"/>"#;
+        let sub = r#"<a:buAutoNum type="alphaLcParenR"/>"#;
+        let xml = format!("<p:txBody>{}{}{}{}{}</p:txBody>", par(0, auto, "um"), par(1, sub, "a"), par(1, sub, "b"), par(0, auto, "dois"), par(1, sub, "de novo"));
+        let corpo = crate::xml::ler(xml.as_bytes(), "t").unwrap();
+        let h = Heranca { proprio: Some(&corpo), layout: None, mestre: None, estilo_mestre: None, numero: 1 };
+        assert_eq!(texto(&corpo, &h), "1. um\n    a) a\n    b) b\n2. dois\n    a) de novo");
     }
 }

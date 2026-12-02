@@ -30,6 +30,7 @@
 - As animações dos slides do PowerPoint vêm junto (entrada, saída e ênfase, por parágrafo, ao clicar/com a anterior/após a anterior).
 - Ao exportar para `.pptx`, as animações de entrada e saída vão junto (como esmaecer), com a ordem, os cliques e os tempos.
 - Abre `.pptx` gerados por outras ferramentas com nomes internos diferentes (antes aparecia só o primeiro slide).
+- Listas numeradas do PowerPoint aparecem com os números (1., a), I.…) em vez de "•".
 - Texto justificado aparece justificado (antes ficava alinhado à esquerda) e o número do slide não ganha mais um "•" na frente.
 - No PDF, texto com fonte que o PDF não tem não passa mais da caixa.
 - Abre também `.ppsx`, `.potx`, `.pptm` e `.otp` (macros nunca rodam).
