@@ -855,11 +855,15 @@ pub struct Animacao {
     /// Texto: cada parágrafo entra no seu passo (os marcadores um a um), em vez da caixa inteira.
     #[serde(default)]
     pub por_paragrafo: bool,
+    /// Lugar na sequência do slide (1, 2…), separado da pilha: um `.pptx` pode animar antes o que está
+    /// na frente. 0 = sem lugar próprio; empates seguem a ordem dos elementos.
+    #[serde(default)]
+    pub ordem: u32,
 }
 
 impl Default for Animacao {
     fn default() -> Self {
-        Self { tipo: TipoAnimacao::Nenhuma, inicio: InicioAnimacao::AoClicar, direcao: Direcao::Esquerda, duracao: 0.5, atraso: 0.0, saida: false, por_paragrafo: false }
+        Self { tipo: TipoAnimacao::Nenhuma, inicio: InicioAnimacao::AoClicar, direcao: Direcao::Esquerda, duracao: 0.5, atraso: 0.0, saida: false, por_paragrafo: false, ordem: 0 }
     }
 }
 

@@ -1,7 +1,7 @@
 //! As animações do slide no `.pptx` (`p:timing`), só na leitura. Cada efeito do PowerPoint é um
 //! `p:cTn` com `presetClass` (entr/exit/emph) e `presetID`, o alvo em `p:spTgt spid` e o começo em
 //! `nodeType` (clickEffect/withEffect/afterEffect). Efeito por parágrafo aparece como um efeito por
-//! parágrafo (`p:txEl`) ou como `p:bldP build="p"`.
+//! parágrafo (`p:txEl`) ou como `p:bldP build="p"`. A sequência vai em `Animacao::ordem`.
 //! shortcut: um efeito por forma (o 1º); trajetórias e efeitos sem par aqui viram Esmaecer — ler mais quando pedirem.
 //! Na gravação, toda entrada e saída vai como Esmaecer (Aparecer, como Aparecer) e ênfase fica de fora:
 //! a ordem, os cliques, os tempos e o "por parágrafo" vão certos. shortcut: gravar os outros efeitos quando pedirem.
@@ -46,7 +46,7 @@ fn direcao_de(sub: u32) -> Direcao {
 }
 
 /// Lê o `p:timing` de `slide` e põe as animações nos elementos: `spids` liga o `id` da forma no
-/// `.pptx` aos elementos que ela virou. Os animados ficam, entre si, na ordem da sequência do arquivo.
+/// `.pptx` aos elementos que ela virou. A sequência do arquivo vai em `Animacao::ordem`.
 pub fn ler(slide: &No, spids: &HashMap<String, Vec<u64>>, elementos: &mut [Elemento]) {
     let Some(timing) = slide.filho("p:timing") else { return };
     let mut ctns = Vec::new();
@@ -89,6 +89,7 @@ pub fn ler(slide: &No, spids: &HashMap<String, Vec<u64>>, elementos: &mut [Eleme
             atraso: (atraso / 1000.0).clamp(0.0, 60.0) as f32,
             saida: classe == "exit",
             por_paragrafo: false,
+            ordem: 0,
         };
         for e in elementos.iter_mut().filter(|e| ids.contains(&e.id)) {
             e.animacao = a.clone();
@@ -105,12 +106,11 @@ pub fn ler(slide: &No, spids: &HashMap<String, Vec<u64>>, elementos: &mut [Eleme
             }
         }
     }
-    // A ordem de tocar é a dos elementos no slide: os animados trocam de lugar entre si.
-    let lugares: Vec<usize> = elementos.iter().enumerate().filter(|(_, e)| ordem.contains(&e.id)).map(|(i, _)| i).collect();
-    let mut animados: Vec<Elemento> = lugares.iter().map(|&i| elementos[i].clone()).collect();
-    animados.sort_by_key(|e| ordem.iter().position(|id| *id == e.id));
-    for (i, e) in lugares.into_iter().zip(animados) {
-        elementos[i] = e;
+    // A ordem de tocar vai em `Animacao::ordem`; a pilha (quem fica na frente) não muda.
+    for e in elementos.iter_mut() {
+        if let Some(n) = ordem.iter().position(|id| *id == e.id) {
+            e.animacao.ordem = n as u32 + 1;
+        }
     }
 }
 
@@ -231,7 +231,10 @@ mod testes {
         let spids: HashMap<String, Vec<u64>> = [("2".into(), vec![2]), ("3".into(), vec![3]), ("4".into(), vec![4])].into();
         ler(&no, &spids, &mut els);
         let ids: Vec<u64> = els.iter().map(|e| e.id).collect();
-        assert_eq!(ids, vec![1, 3, 2, 4], "o 3 toca antes do 2");
+        assert_eq!(ids, vec![1, 2, 3, 4], "a pilha não muda");
+        let ordens: Vec<u32> = els.iter().map(|e| e.animacao.ordem).collect();
+        assert_eq!(ordens, vec![0, 2, 1, 3], "o 3 toca antes do 2");
+        let els = [els[0].clone(), els[2].clone(), els[1].clone(), els[3].clone()];
         let voar = &els[1].animacao;
         assert_eq!((voar.tipo, voar.direcao, voar.duracao, voar.atraso), (TipoAnimacao::Voar, Direcao::Baixo, 0.75, 0.25));
         let texto = &els[2].animacao;

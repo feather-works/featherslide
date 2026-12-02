@@ -71,33 +71,56 @@ impl Sessao {
             return Err("Duração ou atraso fora do limite.".into());
         }
         self.editar(|s| {
+            // A ordem fica com o elemento; quem passa a ser animado num slide já ordenado vai para o fim.
+            let mut ultima = s.slide().elementos.iter().map(|e| e.animacao.ordem).max().unwrap_or(0);
             for e in s.selecionados_mut() {
-                e.animacao = a.clone();
+                let ordem = match e.animacao.ordem {
+                    0 if ultima > 0 => {
+                        ultima += 1;
+                        ultima
+                    }
+                    o => o,
+                };
+                e.animacao = Animacao { ordem, ..a.clone() };
             }
             Ok((vec![s.atual], false))
         })
     }
 
-    /// Troca a ordem da animação do elemento `id` com a do vizinho animado (`-1` antes, `1` depois).
-    /// A ordem da animação é a ordem dos elementos no slide (a mesma da pilha).
+    /// Troca a ordem da animação do elemento `id` com a do vizinho na sequência (`-1` antes, `1` depois).
+    /// Só a sequência muda (`Animacao::ordem`, todos os animados renumerados); a pilha fica como está.
     pub fn animacao_ordem(&mut self, id: u64, delta: i32) -> Result<Mudanca, String> {
         self.editar(|s| {
-            let animados: Vec<usize> = s.slide().elementos.iter().enumerate().filter(|(_, e)| e.animacao.tipo != TipoAnimacao::Nenhuma).map(|(i, _)| i).collect();
-            let pos = animados.iter().position(|&i| s.slide().elementos[i].id == id).ok_or("Esse elemento não tem animação.")?;
+            let mut fila: Vec<u64> = Self::animados_em_ordem(s.slide());
+            let pos = fila.iter().position(|&i| i == id).ok_or("Esse elemento não tem animação.")?;
             let alvo = pos as i32 + delta.signum();
-            if alvo < 0 || alvo as usize >= animados.len() {
+            if alvo < 0 || alvo as usize >= fila.len() {
                 return Err("Já está no limite da ordem.".into());
             }
-            s.slide_mut().elementos.swap(animados[pos], animados[alvo as usize]);
+            fila.swap(pos, alvo as usize);
+            for e in &mut s.slide_mut().elementos {
+                if let Some(n) = fila.iter().position(|&i| i == e.id) {
+                    e.animacao.ordem = n as u32 + 1;
+                }
+            }
             Ok((vec![s.atual], false))
         })
+    }
+
+    /// Os ids dos elementos animados do slide, na ordem em que tocam.
+    fn animados_em_ordem(s: &crate::modelo::Slide) -> Vec<u64> {
+        let mut v: Vec<&crate::modelo::Elemento> = s.elementos.iter().filter(|e| e.papel != Papel::Fundo && e.animacao.tipo != TipoAnimacao::Nenhuma).collect();
+        v.sort_by_key(|e| e.animacao.ordem);
+        v.into_iter().map(|e| e.id).collect()
     }
 
     /// Os elementos do slide `indice` com animação, na ordem em que acontecem.
     pub fn animacoes_do_slide(&self, indice: usize) -> Vec<(u64, Animacao)> {
         let Some(s) = self.ap.slides.get(indice) else { return Vec::new() };
         let mut v = Vec::new();
-        for e in s.elementos.iter().filter(|e| e.papel != Papel::Fundo && e.animacao.tipo != TipoAnimacao::Nenhuma) {
+        let mut animados: Vec<&crate::modelo::Elemento> = s.elementos.iter().filter(|e| e.papel != Papel::Fundo && e.animacao.tipo != TipoAnimacao::Nenhuma).collect();
+        animados.sort_by_key(|e| e.animacao.ordem);
+        for e in animados {
             v.push((e.id, e.animacao.clone()));
             // Por parágrafo: os seguintes entram cada um no seu passo ("com a anterior" vira "após a anterior").
             let mut seguinte = e.animacao.clone();
@@ -219,6 +242,29 @@ mod testes {
         assert!(partes[1].preenchimento.is_empty() && partes[1].primitivas.is_empty());
         // No editor a caixa continua uma só.
         assert_eq!(s.quadro(i, None, true).unwrap().unwrap().elementos.iter().filter(|e| e.id & ((1 << 40) - 1) == id).count(), 1);
+    }
+
+    #[test]
+    fn mudar_a_ordem_da_animacao_nao_mexe_em_quem_fica_na_frente() {
+        use crate::modelo::{Animacao, TipoAnimacao};
+        let mut s = Sessao::default();
+        s.slide_novo("em_branco").unwrap();
+        for _ in 0..3 {
+            s.elemento_inserir(crate::modelo::Tipo::Retangulo, None, None).unwrap();
+            s.animacao_definir(Animacao { tipo: TipoAnimacao::Esmaecer, ..Animacao::default() }).unwrap();
+        }
+        let pilha: Vec<u64> = s.slide().elementos.iter().map(|e| e.id).collect();
+        let ultimo = pilha[2];
+        s.animacao_ordem(ultimo, -1).unwrap();
+        s.animacao_ordem(ultimo, -1).unwrap();
+        assert_eq!(s.slide().elementos.iter().map(|e| e.id).collect::<Vec<_>>(), pilha, "a pilha fica");
+        let tocam: Vec<u64> = s.animacoes_do_slide(s.atual()).into_iter().map(|(id, _)| id).collect();
+        assert_eq!(tocam, vec![pilha[2], pilha[0], pilha[1]]);
+        // Animar outro depois de ordenar põe ele no fim da sequência.
+        s.elemento_inserir(crate::modelo::Tipo::Retangulo, None, None).unwrap();
+        s.animacao_definir(Animacao { tipo: TipoAnimacao::Aparecer, ..Animacao::default() }).unwrap();
+        let novo = s.slide().elementos.last().unwrap().id;
+        assert_eq!(s.animacoes_do_slide(s.atual()).last().unwrap().0, novo);
     }
 
     #[test]

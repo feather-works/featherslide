@@ -107,6 +107,12 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   Espaço reservado com `p:spPr` vazio herda do layout/mestre cor, contorno, geometria e sombra (`forma`: `com(...)` na cadeia);
   forma livre com texto vira dois elementos (o caminho e a caixa de texto por cima). Estilo predominante da caixa pesa
   letras × tamanho. `Glifo::largura` (medida): o PDF aperta cada palavra justificada até ela (palavras grudavam com fonte estreita).
+  Auditoria de 02/12 (corrigido): recuo deslocado com espaços no começo repetia/perdia texto (`quebrar_caixa`); com o mestre
+  aberto `editar` recusa qualquer mudança em `ap.slides`; `Animacao::ordem` (coluna `anim_ordem`) é a sequência, separada da
+  pilha — o `.pptx` lia a ordem trocando os elementos de lugar e a forma de trás cobria o texto; `animacao_ordem` renumera;
+  `numerar` com teto (startAt ≤ 1000); `.odp` mesclagens sobrepostas com teto de área; `grafico_definir` aceita todos os tipos
+  (a janela de dados não salvava área/rosca/empilhados/dispersão/radar); nome de série `c:tx/c:v`; notas longas encolhem
+  (caixa `Papel::Corpo`); PDF: `PedidoPdf` resolvido depois do diálogo; mídia tocada em pasta 0700, limpa após 12 h.
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
   desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não

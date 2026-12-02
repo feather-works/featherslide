@@ -33,6 +33,10 @@
 - Listas numeradas do PowerPoint aparecem com os números (1., a), I.…) em vez de "•".
 - Texto justificado aparece justificado (antes ficava alinhado à esquerda) e o número do slide não ganha mais um "•" na frente.
 - Caixas de texto com fundo vindo do layout (o "vidro" atrás do texto, a camada colorida da capa) aparecem; forma livre com texto mostra o texto; um número grande ao lado de uma unidade pequena ("000 mil bpd") fica com o tamanho do número.
+- Tópicos aninhados com recuo deslocado não repetem nem perdem texto; animações de um `.pptx` tocam na ordem do arquivo sem mudar o que fica na frente.
+- A janela de dados salva todos os tipos de gráfico (área, rosca, empilhados, dispersão e radar não salvavam); nomes de série voltam iguais do `.pptx`.
+- Notas longas cabem na página de anotações; um PDF de folheto cancelado não muda a próxima exportação.
+- Arquivos `.pptx`/`.odp` feitos para travar (listas numeradas gigantes, mesclagens sobrepostas) abrem rápido.
 - No PDF, texto com fonte que o PDF não tem não passa mais da caixa.
 - Abre também `.ppsx`, `.potx`, `.pptm` e `.otp` (macros nunca rodam).
 - Recuos e espaço entre parágrafos vão e voltam; a entrelinha não cresce mais a cada vez que o arquivo vai e volta.

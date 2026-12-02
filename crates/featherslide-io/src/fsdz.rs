@@ -397,6 +397,7 @@ struct Colunas {
     oculto: Vec<bool>,
     anim_saida: Vec<bool>,
     anim_paragrafo: Vec<bool>,
+    anim_ordem: Vec<u32>,
     grupo: Vec<u32>,
     opacidade: Vec<f32>,
     fundo_removido: Vec<f32>,
@@ -451,6 +452,7 @@ impl Colunas {
         self.oculto.push(e.oculto);
         self.anim_saida.push(e.animacao.saida);
         self.anim_paragrafo.push(e.animacao.por_paragrafo);
+        self.anim_ordem.push(e.animacao.ordem);
         self.grupo.push(e.grupo);
         self.opacidade.push(e.opacidade);
         self.fundo_removido.push(e.fundo_removido);
@@ -533,6 +535,7 @@ impl Colunas {
             ("oculto", Arc::new(BooleanArray::from(self.oculto))),
             ("anim_saida", Arc::new(BooleanArray::from(self.anim_saida))),
             ("anim_paragrafo", Arc::new(BooleanArray::from(self.anim_paragrafo))),
+            ("anim_ordem", Arc::new(arrow::array::UInt32Array::from(self.anim_ordem))),
             ("grupo", Arc::new(arrow::array::UInt32Array::from(self.grupo))),
             ("opacidade", f(self.opacidade)),
             ("fundo_removido", f(self.fundo_removido)),
@@ -809,6 +812,7 @@ fn ler_elemento(t: &Lida, i: usize) -> Result<Elemento, String> {
             atraso: t.ou("anim_atraso", 0.0, |t| t.f32("anim_atraso", i))?,
             saida: t.ou("anim_saida", false, |t| t.bool("anim_saida", i))?,
             por_paragrafo: t.ou("anim_paragrafo", false, |t| t.bool("anim_paragrafo", i))?,
+            ordem: t.ou("anim_ordem", 0, |t| Ok(t.col::<arrow::array::UInt32Array>("anim_ordem")?.value(i)))?,
         },
     })
 }

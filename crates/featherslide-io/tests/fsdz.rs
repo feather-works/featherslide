@@ -171,7 +171,12 @@ fn ida_e_volta_com_tabela_grafico_tema_transicao_e_animacao() {
     s.formatar(Formatacao::Contorno("#ff6600".into())).unwrap();
     s.formatar(Formatacao::Espessura(3.5)).unwrap();
     s.grafico_inserir("pizza").unwrap();
-    s.animacao_definir(Animacao { tipo: TipoAnimacao::Voar, inicio: InicioAnimacao::AposAnterior, direcao: Direcao::Baixo, duracao: 1.5, atraso: 0.25, saida: true, por_paragrafo: true }).unwrap();
+    s.animacao_definir(Animacao { tipo: TipoAnimacao::Voar, inicio: InicioAnimacao::AposAnterior, direcao: Direcao::Baixo, duracao: 1.5, atraso: 0.25, saida: true, por_paragrafo: true, ordem: 0 }).unwrap();
+    // A sequência própria (a tabela, atrás, toca depois do gráfico) também volta.
+    s.selecionar_por_id(tabela);
+    s.animacao_definir(Animacao { tipo: TipoAnimacao::Esmaecer, ..Animacao::default() }).unwrap();
+    s.animacao_ordem(tabela, 1).unwrap();
+    assert!(s.apresentacao().slides[0].elementos.iter().any(|e| e.animacao.ordem == 2));
     s.transicao_definir(Transicao { tipo: TipoTransicao::Cortina, direcao: Direcao::Cima, duracao: 1.2, apos: 4.0 }, true).unwrap();
     s.tema_aplicar("oceano").unwrap();
     let lida = fsdz::ler(&fsdz::gravar(s.apresentacao()).unwrap()).unwrap();
