@@ -428,6 +428,23 @@ type Midia = Vec<(String, Vec<u8>)>;
 /// Os gráficos gravados: (número do gráfico no pacote, XML).
 type Graficos = Vec<(usize, String)>;
 
+/// Põe a foto na mídia do pacote e a ligação no slide; devolve o `rId`.
+fn guardar_foto(mime: &str, bytes: Vec<u8>, n: usize, ligacoes: &mut Vec<(String, &'static str, String)>, midia: &mut Midia) -> String {
+    let ext = match mime {
+        "image/jpeg" => "jpeg",
+        "image/gif" => "gif",
+        "image/bmp" => "bmp",
+        "image/svg+xml" => "svg",
+        "image/webp" => "webp",
+        _ => "png",
+    };
+    let nome = format!("imagem{}_{}.{ext}", n, midia.len() + 1);
+    let rid = format!("rId{}", ligacoes.len() + 1);
+    ligacoes.push((rid.clone(), R_IMAGEM, format!("../media/{nome}")));
+    midia.push((nome, bytes));
+    rid
+}
+
 /// O XML de um slide, as ligações dele e as fotos que ele leva.
 fn slide(sl: &Slide, n: usize, total: usize, midia: &mut Midia, graficos: &mut Graficos, de_fora: &mut usize) -> (String, String) {
     let mut ligacoes: Vec<(String, &str, String)> = vec![("rId1".into(), R_LAYOUT, "../slideLayouts/slideLayout1.xml".into())];
@@ -460,7 +477,14 @@ fn slide(sl: &Slide, n: usize, total: usize, midia: &mut Midia, graficos: &mut G
             }
         }
     }
-    let fundo = hex(&sl.fundo).map_or(String::new(), |c| format!(r#"<p:bg><p:bgPr><a:solidFill><a:srgbClr val="{c}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>"#));
+    let foto_de_fundo = de_data_url(&sl.fundo_config.imagem).filter(|_| sl.fundo_config.tipo == "imagem");
+    let fundo = match foto_de_fundo {
+        Some((mime, bytes)) => {
+            let rid = guardar_foto(&mime, bytes, n, &mut ligacoes, midia);
+            format!(r#"<p:bg><p:bgPr><a:blipFill><a:blip r:embed="{rid}"/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>"#)
+        }
+        None => hex(&sl.fundo).map_or(String::new(), |c| format!(r#"<p:bg><p:bgPr><a:solidFill><a:srgbClr val="{c}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>"#)),
+    };
     let oculto = if sl.oculto { r#" show="0""# } else { "" };
     animados.sort_by_key(|(_, e)| e.animacao.ordem);
     let transicao = super::transicao::gravar(&sl.transicao) + &super::animacao::gravar(&animados);
@@ -479,18 +503,7 @@ fn elemento(e: &Elemento, id: usize, n: usize, ligacoes: &mut Vec<(String, &'sta
     if e.tipo == Tipo::Imagem {
         match de_data_url(&e.imagem) {
             Some((mime, bytes)) => {
-                let ext = match mime.as_str() {
-                    "image/jpeg" => "jpeg",
-                    "image/gif" => "gif",
-                    "image/bmp" => "bmp",
-                    "image/svg+xml" => "svg",
-                    "image/webp" => "webp",
-                    _ => "png",
-                };
-                let nome = format!("imagem{}_{}.{ext}", n, midia.len() + 1);
-                let rid = format!("rId{}", ligacoes.len() + 1);
-                ligacoes.push((rid.clone(), R_IMAGEM, format!("../media/{nome}")));
-                midia.push((nome, bytes));
+                let rid = guardar_foto(&mime, bytes, n, ligacoes, midia);
                 arvore.push_str(&foto(e, id, &rid));
             }
             None => *de_fora += 1,

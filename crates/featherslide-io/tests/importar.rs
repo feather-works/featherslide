@@ -398,6 +398,8 @@ fn pptx_gravado_le_de_volta_igual() {
     s.formatar(Formatacao::Preenchimento("#34a853".into())).unwrap();
     const PNG: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
     s.elemento_inserir(Tipo::Imagem, Some([400.0, 300.0, 120.0, 90.0]), Some(PNG.into())).unwrap();
+    let foto_de_fundo = featherslide_core::configuracao_slide::Fundo { tipo: "imagem".into(), imagem: PNG.to_string().into(), ..Default::default() };
+    s.fundo_configurar("#ffffff", foto_de_fundo, false, false).unwrap();
     let g = pptx::gravar::gravar(s.apresentacao(), "").unwrap();
     assert_eq!(g.de_fora, 0);
     let lida = pptx::ler(&g.bytes).unwrap();
@@ -409,6 +411,8 @@ fn pptx_gravado_le_de_volta_igual() {
     assert_eq!((elipse.x, elipse.y, elipse.largura, elipse.altura), (100.0, 50.0, 200.0, 100.0));
     assert_eq!(elipse.preenchimento, "#34a853");
     assert!(lida.slides[1].elementos.iter().any(|e| e.tipo == Tipo::Imagem && (e.x - 400.0).abs() < 0.01));
+    assert_eq!(lida.slides[1].fundo_config.tipo, "imagem", "a foto de fundo vai e volta");
+    assert_eq!(lida.slides[0].fundo_config.tipo, "solido");
 }
 
 #[test]
@@ -709,4 +713,24 @@ fn pptx_gravado_leva_o_texto_encolhido_para_caber() {
     let lida = pptx::ler(&g.bytes).unwrap();
     let titulo = lida.slides[0].elementos.iter().find(|e| e.texto == longo).expect("título");
     assert!((titulo.estilo.tamanho - antes.estilo.tamanho * f).abs() < 0.2, "{} vs {}", titulo.estilo.tamanho, antes.estilo.tamanho * f);
+}
+
+#[test]
+fn pptx_foto_com_cantos_arredondados_nao_sai_deslocada() {
+    let pres = format!(r#"<p:presentation {NS}><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst><p:sldSz cx="9144000" cy="5143500"/></p:presentation>"#);
+    let slide = format!(
+        r#"<p:sld {NS}><p:cSld><p:spTree><p:pic><p:nvPicPr><p:cNvPr id="6" name="f"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId9"/><a:stretch/></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="4064000" cy="2540000"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 5000"/></a:avLst></a:prstGeom></p:spPr></p:pic></p:spTree></p:cSld></p:sld>"#
+    );
+    let arq = zip(&[
+        ("ppt/presentation.xml", &pres),
+        ("ppt/_rels/presentation.xml.rels", &rels(&[("rId2", "slides/slide1.xml")])),
+        ("ppt/slides/slide1.xml", &slide),
+        ("ppt/slides/_rels/slide1.xml.rels", &rels(&[("rId9", "../media/f.png")])),
+        ("ppt/media/f.png", "png"),
+    ]);
+    let ap = pptx::ler(&arq).unwrap();
+    let foto = ap.slides[0].elementos.iter().find(|e| e.tipo == Tipo::Imagem).expect("a foto");
+    assert_eq!(foto.recorte, Tipo::RetanguloArredondado);
+    // [deslocar x, deslocar y, zoom, raio]: o adj da forma é o raio, não um deslocamento.
+    assert_eq!(foto.ajustes, vec![0.0, 0.0, 1.0, 0.05]);
 }

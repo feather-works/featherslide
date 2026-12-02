@@ -113,6 +113,10 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   `numerar` com teto (startAt ≤ 1000); `.odp` mesclagens sobrepostas com teto de área; `grafico_definir` aceita todos os tipos
   (a janela de dados não salvava área/rosca/empilhados/dispersão/radar); nome de série `c:tx/c:v`; notas longas encolhem
   (caixa `Papel::Corpo`); PDF: `PedidoPdf` resolvido depois do diálogo; mídia tocada em pasta 0700, limpa após 12 h.
+  Depois (arquivo "De Mãos com o Futuro"): fundo com foto (`p:bg/a:blipFill`, do slide, layout ou mestre) vira
+  `fundo_config` tipo `imagem` e o `.pptx` exportado o grava; foto com `roundRect` punha o `adj` em `ajustes[0..1]`
+  (na imagem = deslocamento): agora `[0, 0, 1, raio]`. Limites vistos: cor/negrito por trecho (uma caixa = um estilo),
+  `spc` (espaçamento entre letras) e transparência misturada em espaço linear pelo pelicano (8 % parece ~20 % sobre escuro; o PDF sai certo).
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
   desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não

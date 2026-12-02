@@ -457,7 +457,7 @@ impl Leitor<'_> {
             id: self.novo_id(),
             layout: nome_do_layout(ctx.layout.as_deref()).into(),
             fundo: fundo(&[Some(&arvore), ctx.layout.as_deref(), ctx.mestre.as_deref()], &ctx.tema),
-            fundo_config: Default::default(),
+            fundo_config: self.fundo_com_imagem(&arvore, caminho, &ctx),
             ocultar_mestre: false,
             elementos,
             notas,
@@ -782,6 +782,17 @@ impl Leitor<'_> {
         })
     }
 
+    /// O fundo com foto (`p:bg/p:bgPr/a:blipFill`) do primeiro da cadeia slide → layout → mestre que tem fundo.
+    fn fundo_com_imagem(&mut self, arvore: &No, caminho: &str, ctx: &Contexto) -> featherslide_core::configuracao_slide::Fundo {
+        let cadeia = [(Some(arvore), Some(caminho)), (ctx.layout.as_deref(), ctx.layout_c.as_deref()), (ctx.mestre.as_deref(), ctx.mestre_c.as_deref())];
+        let Some((bg, c)) = cadeia.into_iter().find_map(|(a, c)| Some((a?.caminho(&["p:cSld", "p:bg"])?, c?))) else { return Default::default() };
+        let Some(id) = bg.caminho(&["p:bgPr", "a:blipFill", "a:blip"]).and_then(|b| b.attr("r:embed")) else { return Default::default() };
+        let Some(alvo) = self.pac.ligacoes(c).get(id).cloned().filter(|a| self.pac.tem(a)) else { return Default::default() };
+        let Ok(bytes) = self.pac.parte(&alvo) else { return Default::default() };
+        let tipo = if alvo.to_ascii_lowercase().ends_with(".png") { "image/png" } else { "image/jpeg" };
+        featherslide_core::configuracao_slide::Fundo { tipo: "imagem".into(), imagem: base64::para_data_url(tipo, &bytes).into(), ..Default::default() }
+    }
+
     /// Uma imagem (`p:pic`, ou `p:sp` preenchida com imagem): os bytes vêm da ligação e vão
     /// para a apresentação como `data:`. A geometria da forma recorta a imagem.
     fn imagem(&mut self, f: &No, t: Transformacao, ctx: &Contexto, o: Origem) -> Result<Option<Elemento>, String> {
@@ -822,7 +833,11 @@ impl Leitor<'_> {
             rotacao: t.rotacao(xfrm),
             imagem: base64::para_data_url(tipo, &bytes).into(),
             recorte: recorte_da_imagem(prst),
-            ajustes: ajustes_da_forma(prst, geom, xfrm),
+            // Na imagem os ajustes são [deslocar x, deslocar y, zoom, raio do canto…]: o ajuste da forma vai no raio.
+            ajustes: match recorte_da_imagem(prst) {
+                Tipo::RetanguloArredondado => vec![0.0, 0.0, 1.0, ajustes_da_forma("roundRect", geom, xfrm)[0]],
+                _ => Vec::new(),
+            },
             sombra: self.sombra(sp_pr, &ctx.tema),
             // `a:alphaModFix amt="27000"`: a foto a 27 % (fundo esmaecido atrás do texto).
             opacidade: blip.and_then(|b| b.filho("a:alphaModFix")).and_then(|a| a.num("amt")).map_or(1.0, |v| (v / 100_000.0).clamp(0.0, 1.0) as f32),
