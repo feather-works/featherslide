@@ -43,6 +43,11 @@ impl Sessao {
                     self.restaurar(antes);
                     return Err("Feche o slide mestre para mexer na lista de slides.".into());
                 }
+                // Com o mestre aberto só ele muda: fundo, layout, transição ou ocultar iam para o slide escondido atrás.
+                if self.no_mestre && self.ap.slides != antes.ap.slides {
+                    self.restaurar(antes);
+                    return Err("Feche o slide mestre para mudar os slides.".into());
+                }
                 // O mestre aparece em todos: mudou ele, mudaram todos os slides.
                 let slides = if self.no_mestre { (0..self.ap.slides.len()).collect() } else { slides };
                 if lista {

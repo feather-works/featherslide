@@ -108,4 +108,14 @@ mod testes {
         s.elemento_inserir(Tipo::Elipse, None, None).unwrap();
         assert_eq!(s.slide().elementos.len(), n + 1);
     }
+
+    #[test]
+    fn com_o_mestre_aberto_comandos_de_slide_nao_mexem_no_slide_escondido() {
+        let mut s = Sessao::default();
+        s.mestre_abrir();
+        let antes = s.apresentacao().slides.clone();
+        assert!(s.slide_fundo("#ff0000", false).is_err());
+        assert!(s.slide_ocultar().is_err());
+        assert_eq!(s.apresentacao().slides, antes);
+    }
 }
