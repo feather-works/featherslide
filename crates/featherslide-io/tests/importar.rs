@@ -499,6 +499,19 @@ fn pptx_animacoes_vao_e_voltam() {
 }
 
 #[test]
+fn pptx_forma_animada_do_mestre_nao_anima_em_cada_slide() {
+    use featherslide_core::modelo::{Animacao, TipoAnimacao};
+    let mut ap = featherslide_core::sessao::Sessao::default().apresentacao().clone();
+    let mut mestre = ap.slides[0].clone();
+    mestre.elementos = vec![featherslide_core::modelo::Elemento { id: 999, tipo: Tipo::Retangulo, largura: 50.0, altura: 50.0, preenchimento: "#ff0000".into(), animacao: Animacao { tipo: TipoAnimacao::Esmaecer, ..Animacao::default() }, ..Default::default() }];
+    ap.mestre = Some(mestre);
+    let lido = pptx::ler(&pptx::gravar::gravar(&ap, "").unwrap().bytes).unwrap();
+    let els = &lido.slides[0].elementos;
+    assert!(els.iter().any(|e| e.preenchimento == "#ff0000"), "a forma do mestre vai");
+    assert!(els.iter().all(|e| e.animacao.tipo == TipoAnimacao::Nenhuma));
+}
+
+#[test]
 fn pptx_recuos_espaco_e_entrelinha_voltam_iguais() {
     use featherslide_core::sessao::Sessao;
     let mut s = Sessao::default();
