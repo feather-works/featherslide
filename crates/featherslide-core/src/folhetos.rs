@@ -94,7 +94,10 @@ impl Sessao {
                         celulas.extend(slide_na_celula(self, i, [MARGEM, MARGEM, util.0, altura]));
                         let notas = &self.apresentacao().slides[i].notas;
                         id += 1;
-                        elementos.push(texto(id, [MARGEM, MARGEM + altura + VAO, util.0, util.1 - altura - VAO], notas, 12.0));
+                        // Como corpo de layout a letra encolhe até caber (até 40 %): notas longas não saem da folha.
+                        let mut caixa = texto(id, [MARGEM, MARGEM + altura + VAO, util.0, util.1 - altura - VAO], notas, 12.0);
+                        caixa.papel = crate::modelo::Papel::Corpo;
+                        elementos.push(caixa);
                     }
                     _ => {
                         let (c, l) = (k % cols, k / cols);
@@ -160,5 +163,15 @@ mod testes {
         s.notas_definir("Falar do orçamento").unwrap();
         let p = &s.paginas_de_papel(&[0], Modo::Anotacoes)[0];
         assert!(p.elementos.iter().any(|e| e.linhas.iter().any(|l| l.texto.contains("orçamento"))));
+    }
+
+    #[test]
+    fn notas_longas_encolhem_e_ficam_na_folha() {
+        let mut s = Sessao::default();
+        let notas: Vec<String> = (1..=45).map(|i| format!("linha {i}")).collect();
+        s.notas_definir(&notas.join("\n")).unwrap();
+        let p = &s.paginas_de_papel(&[0], Modo::Anotacoes)[0];
+        let ultima = p.elementos.iter().flat_map(|e| &e.linhas).find(|l| l.texto == "linha 45").expect("a última linha");
+        assert!(ultima.y < p.altura, "{} cabe na folha de {}", ultima.y, p.altura);
     }
 }

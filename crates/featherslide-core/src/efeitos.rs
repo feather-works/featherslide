@@ -136,16 +136,17 @@ impl Sessao {
 
 /// O id da parte `k` (k ≥ 1) de um elemento animado por parágrafo; a parte 0 é o próprio elemento.
 pub fn parte_id(id: u64, k: usize) -> u64 {
-    id + ((k as u64) << 40)
+    id.wrapping_add((k as u64) << 40)
 }
 
 /// Em quantos passos o texto do elemento entra: um por parágrafo com texto quando animado por
 /// parágrafo, senão um.
 pub fn paragrafos_animados(e: &crate::modelo::Elemento) -> usize {
-    if !e.animacao.por_paragrafo || !e.tipo.aceita_texto() {
+    // Id enorme (arquivo forjado) não divide: `parte_id` passaria do u64 ou cairia no id de outro.
+    if !e.animacao.por_paragrafo || !e.tipo.aceita_texto() || e.id >= 1 << 40 {
         return 1;
     }
-    e.texto.split('\n').filter(|p| !p.trim().is_empty()).count().max(1)
+    e.texto.split('\n').filter(|p| !p.trim().is_empty()).count().clamp(1, 1 << 20)
 }
 
 /// Na apresentação, cada elemento animado por parágrafo vira uma parte por parágrafo: a 0 leva a
@@ -218,6 +219,13 @@ mod testes {
         assert!(partes[1].preenchimento.is_empty() && partes[1].primitivas.is_empty());
         // No editor a caixa continua uma só.
         assert_eq!(s.quadro(i, None, true).unwrap().unwrap().elementos.iter().filter(|e| e.id & ((1 << 40) - 1) == id).count(), 1);
+    }
+
+    #[test]
+    fn id_enorme_nao_se_divide_por_paragrafo() {
+        use crate::modelo::{Animacao, Elemento, TipoAnimacao};
+        let e = Elemento { id: u64::MAX - 1, texto: "a\nb\nc".into(), animacao: Animacao { tipo: TipoAnimacao::Esmaecer, por_paragrafo: true, ..Animacao::default() }, ..Elemento::default() };
+        assert_eq!(super::paragrafos_animados(&e), 1);
     }
 
     #[test]
