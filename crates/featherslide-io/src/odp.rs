@@ -477,12 +477,19 @@ impl Leitor<'_> {
             for l in &mut grade {
                 l.resize(colunas, String::new());
             }
-            // Um arquivo de fora com milhares de mesclagens sobrepostas não prende a abertura.
+            // Teto de área somada e nada de mesclar começando numa célula já coberta: 2000 mesclagens da tabela
+            // inteira percorriam 64 mil células cada uma (minutos com a janela parada).
+            let mut area = 0usize;
             for [r, c, rs, cs] in mescladas.into_iter().take(2000) {
-                let fim = ((r + rs - 1).min(grade.len().saturating_sub(1)), (c + cs - 1).min(colunas.saturating_sub(1)));
-                if r < grade.len() && c < colunas {
-                    featherslide_core::dados::mesclar(&mut grade, (r, c), fim);
+                if r >= grade.len() || c >= colunas || featherslide_core::dados::coberta(&grade[r][c]) {
+                    continue;
                 }
+                let fim = ((r + rs - 1).min(grade.len() - 1), (c + cs - 1).min(colunas - 1));
+                area += (fim.0 - r + 1) * (fim.1 - c + 1);
+                if area > 200_000 {
+                    break;
+                }
+                featherslide_core::dados::mesclar(&mut grade, (r, c), fim);
             }
             if grade.is_empty() {
                 return Ok(None);
