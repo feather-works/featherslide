@@ -508,7 +508,8 @@ impl Sessao {
 
     /// Troca os dados do gráfico `id` (tipo, título e grade) de uma vez.
     pub fn grafico_definir(&mut self, id: u64, g: crate::dados::Grafico) -> Result<Mudanca, String> {
-        if !["colunas", "barras", "linhas", "pizza"].contains(&g.tipo.as_str()) {
+        // Os tipos da galeria, com os sufixos de empilhar (antes só os quatro primeiros: a janela de dados não salvava os outros).
+        if !matches!(crate::dados::modo_do_tipo(&g.tipo).0, "colunas" | "barras" | "linhas" | "area" | "pizza" | "rosca" | "dispersao" | "radar") {
             return Err("Tipo de gráfico desconhecido.".into());
         }
         let dados = crate::dados::gravar_grafico(&g);

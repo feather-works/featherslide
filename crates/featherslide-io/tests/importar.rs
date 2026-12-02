@@ -454,6 +454,14 @@ fn pptx_graficos_voltam_com_tipo_titulo_e_valores() {
     let mut s = Sessao::default();
     for t in tipos {
         s.grafico_inserir(t).unwrap();
+        // Nome de série próprio e categoria em branco também voltam (antes viravam "Série 1" e "Categoria 1").
+        let id = s.slide().elementos.last().unwrap().id;
+        let mut g = s.grafico_dados(id).unwrap();
+        g.grade[0][1] = "Vendas".into();
+        if t != "dispersao" {
+            g.grade[1][0] = String::new();
+        }
+        s.grafico_definir(id, g).unwrap();
     }
     let antes: Vec<dados::Grafico> = s.slide().elementos.iter().filter(|e| e.tipo == Tipo::Grafico).map(dados::ler_grafico).collect();
     let ap = pptx::ler(&pptx::gravar::gravar(s.apresentacao(), "").unwrap().bytes).unwrap();
@@ -464,7 +472,7 @@ fn pptx_graficos_voltam_com_tipo_titulo_e_valores() {
         assert_eq!(a.grade.len(), d.grade.len(), "{}", a.tipo);
         for (la, ld) in a.grade.iter().zip(&d.grade) {
             for (va, vd) in la.iter().zip(ld) {
-                assert!(va == vd || dados::numero(va) == dados::numero(vd), "{}: {va} ≠ {vd}", a.tipo);
+                assert!(va == vd || (va.trim().parse::<f32>().is_ok() && dados::numero(va) == dados::numero(vd)), "{}: {va} ≠ {vd}", a.tipo);
             }
         }
     }

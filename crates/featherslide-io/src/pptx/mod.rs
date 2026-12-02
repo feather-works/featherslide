@@ -751,11 +751,12 @@ impl Leitor<'_> {
         let cats = pontos(series[0].filho(tag_cat));
         let valores: Vec<Vec<String>> = series.iter().map(|s| pontos(s.filho(tag_val))).collect();
         let linhas = valores.iter().map(Vec::len).chain([cats.len()]).max().unwrap_or(0).min(LINHAS_MAX - 1);
-        let mut grade = vec![std::iter::once(String::new()).chain(series.iter().enumerate().map(|(i, s)| {
-            s.filho("c:tx").map(|t| pontos(Some(t)).into_iter().next().unwrap_or_else(|| texto_rico(t))).filter(|t| !t.is_empty()).unwrap_or_else(|| format!("Série {}", i + 1))
+        // Na dispersão o canto é o nome da coluna x (não vai no .pptx; o padrão da galeria é "x").
+        let mut grade = vec![std::iter::once(if dispersao { "x".to_string() } else { String::new() }).chain(series.iter().enumerate().map(|(i, s)| {
+            s.filho("c:tx").map(|t| pontos(Some(t)).into_iter().next().or_else(|| t.filho("c:v").map(|v| v.texto.clone())).unwrap_or_else(|| texto_rico(t))).filter(|t| !t.is_empty()).unwrap_or_else(|| format!("Série {}", i + 1))
         })).collect::<Vec<_>>()];
         for c in 0..linhas {
-            let mut l = vec![cats.get(c).cloned().filter(|t| !t.is_empty()).unwrap_or_else(|| if dispersao { (c + 1).to_string() } else { format!("Categoria {}", c + 1) })];
+            let mut l = vec![cats.get(c).cloned().unwrap_or_else(|| if dispersao { (c + 1).to_string() } else { format!("Categoria {}", c + 1) })];
             l.extend(valores.iter().map(|v| v.get(c).cloned().unwrap_or_default()));
             grade.push(l);
         }
