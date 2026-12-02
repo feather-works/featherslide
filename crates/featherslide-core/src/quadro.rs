@@ -249,7 +249,9 @@ fn quebrar_caixa(e: &Elemento, texto: &str) -> Quebra {
             let mut ls = quebrar(p, primeira);
             if ls.len() > 1 && primeira != resto {
                 // Só a 1ª linha usa a largura dela; o resto do parágrafo quebra de novo na outra.
-                let depois = p.get(ls[0].len()..).unwrap_or("").trim_start_matches(' ');
+                // A quebra tira os espaços do começo: conta a partir do texto sem eles.
+                let ini = p.len() - p.trim_start_matches(' ').len();
+                let depois = p.get(ini + ls[0].len()..).unwrap_or("").trim_start_matches(' ');
                 ls.truncate(1);
                 ls.extend(quebrar(depois, resto));
             }
@@ -529,6 +531,17 @@ mod testes {
         assert!((fim - (ls[0].x + coluna)).abs() < 0.1, "a última palavra encosta na borda");
         let ult_do_par = ls.len() - 2;
         assert!(ls[ult_do_par].glifos.is_empty() && ls[ls.len() - 1].glifos.is_empty(), "fecho do parágrafo e 'fim' ficam como estão");
+    }
+
+    #[test]
+    fn recuo_deslocado_com_espacos_no_comeco_nao_repete_nem_perde_texto() {
+        let texto = "    • ação ação ação ação ação ação ação ação ação ação ação ação ação ação fim";
+        let mut e = caixa(Papel::Livre, texto);
+        e.estilo.tamanho = 18.0;
+        e.estilo.paragrafo = crate::modelo::Paragrafo { recuo: 36.0, primeira_linha: -36.0, ..Default::default() };
+        let ls = linhas_de(&e, texto);
+        let junto: Vec<&str> = ls.iter().flat_map(|l| l.texto.split_whitespace()).collect();
+        assert_eq!(junto, texto.split_whitespace().collect::<Vec<_>>(), "{:?}", ls.iter().map(|l| &l.texto).collect::<Vec<_>>());
     }
 
     #[test]
