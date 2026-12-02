@@ -1,5 +1,6 @@
 {
  "// Português → espanhol. Seções (ferramentas_texto, ajuda, dicas) espelham pt-BR.json; o resto é o texto em português do código (tr(\"…\")) e a tradução.": "",
+ "Feche o slide mestre para exportar um slide.": "Cierre el patrón de diapositivas para exportar una diapositiva.",
  "ferramentas_texto": {
   "config_revisao": "Texto y revisión",
   "config_integracoes": "Integraciones",

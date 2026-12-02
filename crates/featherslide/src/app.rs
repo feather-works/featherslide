@@ -140,10 +140,9 @@ pub struct FeatherSlideApp {
     pub corretor_carregando: bool,
     /// A caixa de impressão (Ctrl+P), quando aberta.
     pub impressao: Option<crate::imprimir::Impressao>,
-    /// Os slides do próximo "Salvar PDF" (o atual, os do Imprimir); `None` = os visíveis.
-    pub pdf_indices: Option<Vec<usize>>,
-    /// Folheto ou anotações escolhidos no Imprimir para o próximo "Salvar PDF".
-    pub pdf_modo: Option<featherslide_core::folhetos::Modo>,
+    /// O que o próximo "Salvar PDF" leva; `None` = os slides visíveis. Os índices só saem depois do
+    /// diálogo (o agente ao vivo pode mexer nos slides com ele aberto).
+    pub pdf_pedido: Option<PedidoPdf>,
     /// A palavra errada sob o botão direito, à espera da escolha no menu.
     pub erro_do_menu: Option<featherslide_ortografia::Erro>,
     /// A chave do aviso de gramática sob o botão direito (para "Ignorar este aviso").
@@ -501,8 +500,7 @@ impl Default for FeatherSlideApp {
             corretor: None,
             corretor_carregando: false,
             impressao: None,
-            pdf_indices: None,
-            pdf_modo: None,
+            pdf_pedido: None,
             erro_do_menu: None,
             chave_gramatica_do_menu: None,
             n_monitores: 0,
@@ -1936,14 +1934,18 @@ impl FeatherSlideApp {
                 if p.extension().map_or(true, |e| !e.eq_ignore_ascii_case("pdf")) {
                     p.set_extension("pdf");
                 }
-                let indices = self.pdf_indices.take().unwrap_or_else(|| self.indices_a_imprimir(false, false, false));
-                let modo = self.pdf_modo.take();
+                let pedido = self.pdf_pedido.take().unwrap_or_default();
+                let indices = match pedido.slide {
+                    Some(id) => self.sessao.apresentacao().slides.iter().position(|s| s.id == id).into_iter().collect(),
+                    None => self.indices_a_imprimir(pedido.quais.0, pedido.quais.1, pedido.quais.2),
+                };
+                let modo = pedido.modo;
                 self.status = match self.exportar_pdf(&p, &indices, modo) {
                     Ok(paginas) => crate::localidade::trf("PDF exportado: {} páginas em {}", &[&paginas, &(p.file_name().unwrap_or_default().to_string_lossy())]),
                     Err(e) => crate::localidade::trf("Não consegui exportar o PDF: {}", &[&e]),
                 };
             }
-            Mensagem::PdfEscolhido(None) => {}
+            Mensagem::PdfEscolhido(None) => self.pdf_pedido = None,
             Mensagem::PptxEscolhido(Some(mut p)) => {
                 if p.extension().map_or(true, |e| !e.eq_ignore_ascii_case("pptx")) {
                     p.set_extension("pptx");
@@ -3654,7 +3656,7 @@ impl FeatherSlideApp {
                 );
             }
             FaixaMensagem::ExportarPdf => {
-                self.pdf_indices = None;
+                self.pdf_pedido = None;
                 return self.dialogo_salvar_pdf();
             }
             FaixaMensagem::SalvarCopia => return self.abrir_dialogo_copia(),
@@ -3739,7 +3741,13 @@ impl FeatherSlideApp {
             }
             FaixaMensagem::SlidesImportarTodos => return self.tratar(Mensagem::Arquivos(crate::arquivos::Acao::Importar)),
             FaixaMensagem::SlideExportarPdf => {
-                self.pdf_indices = Some(vec![self.sessao.atual()]);
+                // Com o mestre aberto o "slide atual" da tela é o mestre, que não sai sozinho no PDF.
+                if self.sessao.no_mestre() {
+                    self.status = crate::localidade::tr("Feche o slide mestre para exportar um slide.").to_string();
+                    return Task::none();
+                }
+                let id = self.sessao.apresentacao().slides.get(self.sessao.atual()).map(|s| s.id);
+                self.pdf_pedido = Some(PedidoPdf { slide: id, ..PedidoPdf::default() });
                 return self.dialogo_salvar_pdf();
             }
             FaixaMensagem::IrParaNumero => {
@@ -5094,9 +5102,7 @@ impl FeatherSlideApp {
             I::Cancelar => self.impressao = None,
             I::Confirmar if i.pdf => {
                 // "Salvar como PDF": o mesmo diálogo de Exportar, valendo só para o que foi escolhido.
-                let (quais, modo) = ((i.so_atual, i.selecionados, i.ocultos), i.modo);
-                self.pdf_indices = Some(self.indices_a_imprimir(quais.0, quais.1, quais.2));
-                self.pdf_modo = modo;
+                self.pdf_pedido = Some(PedidoPdf { quais: (i.so_atual, i.selecionados, i.ocultos), modo: i.modo, slide: None });
                 self.impressao = None;
                 return self.dialogo_salvar_pdf();
             }
@@ -6043,6 +6049,15 @@ fn resumo(texto: &str) -> u64 {
 
 /// A data e a hora de agora, no fuso do sistema (`dd/mm/aaaa HH:MM`).
 
+/// O pedido do próximo "Salvar PDF": os slides (só o atual, os marcados, com ocultos) ou um slide pelo id,
+/// e o folheto ou as anotações.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PedidoPdf {
+    pub quais: (bool, bool, bool),
+    pub slide: Option<u64>,
+    pub modo: Option<featherslide_core::folhetos::Modo>,
+}
+
 #[cfg(test)]
 #[test]
 fn ui011_alinhamento_horizontal_slide_tem_estado_e_undo() {
@@ -6694,7 +6709,11 @@ fn tocar_midia(e: &featherslide_core::modelo::Elemento) -> Result<(), String> {
         let base = std::env::temp_dir();
         for k in 0..100u32 {
             let p = base.join(format!("featherslide-midia-{}-{k}", std::process::id()));
-            if std::fs::create_dir(&p).is_ok() {
+            let mut criar = std::fs::DirBuilder::new();
+            // Só o dono lê: a mídia de um documento particular não fica aberta aos outros usuários.
+            #[cfg(unix)]
+            std::os::unix::fs::DirBuilderExt::mode(&mut criar, 0o700);
+            if criar.create(&p).is_ok() {
                 return Ok(p);
             }
         }
@@ -6703,11 +6722,24 @@ fn tocar_midia(e: &featherslide_core::modelo::Elemento) -> Result<(), String> {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     bytes.hash(&mut h);
-    let arquivo = pasta.join(format!("{:016x}.{ext}", h.finish()));
+    // O id do elemento no nome: duas mídias diferentes com o mesmo resumo (forjado) não dividem o arquivo.
+    let arquivo = pasta.join(format!("{}-{:016x}.{ext}", e.id, h.finish()));
     if !arquivo.exists() {
         std::fs::write(&arquivo, &bytes).map_err(|e| e.to_string())?;
     }
     abrir_endereco(&arquivo.to_string_lossy()).map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// Apaga as pastas de mídia tocada (`featherslide-midia-…`) de mais de 12 horas: o processo que as criou
+/// não as apaga ao sair (o reprodutor pode estar com o arquivo aberto).
+pub fn limpar_midia_antiga() {
+    let Ok(itens) = std::fs::read_dir(std::env::temp_dir()) else { return };
+    for item in itens.flatten() {
+        let velha = item.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|d| d.as_secs() > 12 * 3600);
+        if velha && item.file_name().to_string_lossy().starts_with("featherslide-midia-") && item.file_type().is_ok_and(|t| t.is_dir()) {
+            let _ = std::fs::remove_dir_all(item.path());
+        }
+    }
 }
 
 /// Abre o endereço no navegador ou no cliente de e-mail do sistema.
