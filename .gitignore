@@ -21,3 +21,4 @@ pacote/saida/
 
 # Snap gerado pelo snapcraft pack
 *.snap
+crates/*/examples/zz_*_tmp.rs
