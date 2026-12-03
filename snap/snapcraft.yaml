@@ -1,7 +1,7 @@
 name: featherslide
 title: FeatherSlide
 base: core26 # mesma base e mesma placa de vídeo (gpu-2604) dos snaps do FeatherSheet e do FeatherPDF
-version: '0.3.0' # trocar junto com a tag em `source:` a cada versão
+version: '0.5.0' # trocar junto com a tag em `source:` a cada versão
 summary: Local presentation editor, opens .pptx and .odp
 description: |
   A presentation editor written in Rust with a native interface. Opens
@@ -56,7 +56,7 @@ parts:
   featherslide:
     # Reaproveita o .deb da release (feito pelo pacote/gerar.sh), sem recompilar.
     plugin: dump
-    source: https://github.com/feather-works/featherslide/releases/download/v0.3.0/featherslide-linux-amd64.deb
+    source: https://github.com/feather-works/featherslide/releases/download/v0.5.0/featherslide-linux-amd64.deb
     source-type: deb
     # Bibliotecas que o winit/wgpu e as fontes abrem por dlopen; lp/lpstat (impressão) e xrandr (monitores ao apresentar).
     stage-packages:
