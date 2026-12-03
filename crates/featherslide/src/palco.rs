@@ -105,6 +105,8 @@ pub enum PalcoMensagem {
     Girou { id: u64, graus: f32 },
     /// Mover a tela com zoom: o deslocamento novo, em pixels.
     Pan { x: f32, y: f32 },
+    /// Roda do mouse sem zoom: +1 = próximo slide, -1 = anterior.
+    TrocarSlide(i32),
     /// Terminou de puxar a alça de um canto: os quatro raios novos (fração do menor lado).
     Cantos { raios: [f32; 4] },
     SoltouSlide { slide: usize, x: f32, y: f32 },
@@ -135,6 +137,8 @@ pub struct PalcoEstado {
     girando: Option<(u64, Point)>,
     /// Arrastando a tela com o botão do meio: onde o cursor estava (janela) e o `pan` de então.
     pan_arrasto: Option<(Point, (f32, f32))>,
+    /// A roda somada desde a última troca de slide (o touchpad manda passos pequenos).
+    roda: f32,
     /// Puxando a alça de um canto arredondado: o elemento, o canto (0 a 3) e os raios de antes.
     canto_arrasto: Option<(u64, usize, [f32; 4])>,
     /// Arrastando o enquadramento/recorte da imagem (foto dentro da máscara).
@@ -532,6 +536,16 @@ impl PalcoPrograma {
                     let (dx, dy) = if state.somar { (pixels.1 + pixels.0, 0.0) } else { (pixels.0, pixels.1) };
                     let (x, y) = self.pan_limitado(bounds.size(), quadro, self.pan.0 + dx, self.pan.1 + dy);
                     return (Captured::Yes, Some(PalcoMensagem::Pan { x, y }));
+                }
+                // Sem zoom, a roda passa de slide (como no PowerPoint): um passo inteiro troca um slide.
+                if cursor.position_in(bounds).is_some() && dy != 0.0 {
+                    state.roda += dy;
+                    if state.roda.abs() >= 48.0 {
+                        let rumo = if state.roda > 0.0 { -1 } else { 1 };
+                        state.roda = 0.0;
+                        return (Captured::Yes, Some(PalcoMensagem::TrocarSlide(rumo)));
+                    }
+                    return (Captured::Yes, None);
                 }
             }
             Event::MousePressed(MouseButton::Middle) => {

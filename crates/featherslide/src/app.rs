@@ -1580,6 +1580,7 @@ impl FeatherSlideApp {
                         }
                     }
                     PalcoMensagem::Pan { x, y } => self.pan = (x, y),
+                    PalcoMensagem::TrocarSlide(rumo) => self.trocar_slide(rumo),
                     PalcoMensagem::Divisa { id, divisa, pos, linha } => {
                         if let Err(e) = self.sessao.tabela_divisa_mover(id, divisa, pos, linha) {
                             self.status = e;
@@ -2416,6 +2417,24 @@ impl FeatherSlideApp {
                                 let _ = self.sessao.selecao_excluir();
                             }
                         }
+                        // Page Up/Down sempre passam de slide; as setas, quando nada está selecionado
+                        // (com um objeto selecionado elas o empurram 1 pt, 10 pt com Shift).
+                        Key::Named(NamedKey::PageDown) => self.trocar_slide(1),
+                        Key::Named(NamedKey::PageUp) => self.trocar_slide(-1),
+                        Key::Named(seta @ (NamedKey::ArrowDown | NamedKey::ArrowRight | NamedKey::ArrowUp | NamedKey::ArrowLeft)) if self.editando_id.is_none() => {
+                            if self.sessao.estado().selecao.is_empty() {
+                                self.trocar_slide(if matches!(seta, NamedKey::ArrowDown | NamedKey::ArrowRight) { 1 } else { -1 });
+                            } else {
+                                let p = if modifiers.shift_key() { 10.0 } else { 1.0 };
+                                let (dx, dy) = match seta {
+                                    NamedKey::ArrowLeft => (-p, 0.0),
+                                    NamedKey::ArrowRight => (p, 0.0),
+                                    NamedKey::ArrowUp => (0.0, -p),
+                                    _ => (0.0, p),
+                                };
+                                let _ = self.sessao.selecao_mover(dx, dy);
+                            }
+                        }
                         Key::Named(NamedKey::Escape) => {
                             if self.editando_id.is_some() {
                                 self.editando_id = None;
@@ -2696,6 +2715,19 @@ impl FeatherSlideApp {
     }
 
     /// Clique numa miniatura: Ctrl marca/desmarca, Shift marca o intervalo, sem tecla vai só a ele.
+    /// O slide de cima (`-1`) ou de baixo (`+1`) na lista, pela roda do mouse ou pelas setas.
+    fn trocar_slide(&mut self, rumo: i32) {
+        if self.editando_id.is_some() || self.em_apresentacao {
+            return;
+        }
+        let total = self.sessao.apresentacao().slides.len();
+        let i = (self.sessao.atual() as i64 + i64::from(rumo)).clamp(0, total.saturating_sub(1) as i64) as usize;
+        if i != self.sessao.atual() {
+            self.slides_sel = [i].into();
+            let _ = self.sessao.slide_ir(i);
+        }
+    }
+
     fn clicar_slide(&mut self, i: usize) {
         let atual = self.sessao.atual();
         if self.modificadores.control_key() {
@@ -6490,6 +6522,35 @@ mod testes_do_app {
     fn tecla(app: &mut FeatherSlideApp, key: Key, texto: Option<&str>, ctrl: bool) {
         let modifiers = if ctrl { Modifiers::CONTROL } else { Modifiers::default() };
         let _ = app.update(Mensagem::Teclado(Event::Key { key, text: texto.map(Into::into), modifiers, pressed: true }));
+    }
+
+    #[test]
+    fn roda_e_setas_passam_de_slide_no_editor() {
+        use pelicano::Key::Named as N;
+        use pelicano::NamedKey::{ArrowDown, ArrowRight, ArrowUp, PageDown};
+        let mut app = FeatherSlideApp::default();
+        app.sessao.slide_novo("em_branco").unwrap();
+        app.sessao.slide_novo("em_branco").unwrap();
+        app.sessao.slide_ir(0).unwrap();
+        app.sessao.desmarcar();
+        tecla(&mut app, N(ArrowDown), None, false);
+        assert_eq!(app.sessao.atual(), 1);
+        tecla(&mut app, N(PageDown), None, false);
+        tecla(&mut app, N(PageDown), None, false);
+        assert_eq!(app.sessao.atual(), 2, "no último slide fica");
+        tecla(&mut app, N(ArrowUp), None, false);
+        let _ = app.update(Mensagem::Palco(PalcoMensagem::TrocarSlide(-1)));
+        assert_eq!(app.sessao.atual(), 0);
+        // Escrevendo numa caixa, a roda não troca o slide debaixo do cursor.
+        app.editando_id = Some(1);
+        let _ = app.update(Mensagem::Palco(PalcoMensagem::TrocarSlide(1)));
+        assert_eq!(app.sessao.atual(), 0);
+        app.editando_id = None;
+        // Com um objeto selecionado, a seta o empurra em vez de passar de slide.
+        app.sessao.elemento_inserir(featherslide_core::modelo::Tipo::Retangulo, Some([100.0, 100.0, 50.0, 50.0]), None).unwrap();
+        tecla(&mut app, N(ArrowRight), None, false);
+        assert_eq!(app.sessao.atual(), 0);
+        assert_eq!(app.sessao.slide().elementos.last().unwrap().x, 101.0);
     }
 
     #[test]
