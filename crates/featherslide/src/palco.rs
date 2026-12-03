@@ -891,7 +891,9 @@ impl PalcoPrograma {
         // As guias de alinhamento acendem enquanto o arrasto encaixa em algo.
         for (vertical, pos) in guias {
             let cor = Color::rgb8(0xff, 0x2d, 0x95);
-            let linha = if *vertical { Path::line(Point::new(ox + pos * escala, oy - 6.0), Point::new(ox + pos * escala, oy + sh + 6.0)) } else { Path::line(Point::new(ox - 6.0, oy + pos * escala), Point::new(ox + sw + 6.0, oy + pos * escala)) };
+            // Pontas em pixel inteiro: a ponta pela metade saía misturada com o quadro anterior no redesenho parcial (teste `rastros`).
+            let (de, ate) = if *vertical { ((oy - 6.0).floor(), (oy + sh + 6.0).ceil()) } else { ((ox - 6.0).floor(), (ox + sw + 6.0).ceil()) };
+            let linha = if *vertical { Path::line(Point::new(ox + pos * escala, de), Point::new(ox + pos * escala, ate)) } else { Path::line(Point::new(de, oy + pos * escala), Point::new(ate, oy + pos * escala)) };
             riscar(frame, linha, (1.0, cor));
         }
         // O que sangra para fora do slide (círculos de enfeite dos modelos) é coberto com a cor da mesa.
