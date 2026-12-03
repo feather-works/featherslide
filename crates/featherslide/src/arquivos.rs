@@ -621,6 +621,7 @@ impl FeatherSlideApp {
                         // O rascunho com as alterações fica para a Recuperação; a versão revertida
                         // ganha outro (senão o próximo salvamento apagava o que prometemos guardar).
                         self.rascunho = crate::configuracao::novo_rascunho();
+                        crate::desenho::medir_fontes_do_sistema(&ap);
                         self.sessao = Sessao::nova(ap);
                         self.aplicar_dicas();
                         self.limpar_interface_documento();

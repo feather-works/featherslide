@@ -2679,6 +2679,7 @@ impl FeatherSlideApp {
     /// o que estava guardado das miniaturas da anterior não vale mais.
     pub(crate) fn trocar_sessao(&mut self, nova: Sessao) {
         self.guardar_documento();
+        crate::desenho::medir_fontes_do_sistema(nova.apresentacao());
         self.sessao = nova;
         self.personalizadas = None;
         self.roteiro_personalizado = None;

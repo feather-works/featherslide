@@ -1153,16 +1153,58 @@ thread_local! {
     static EMBUTIDAS: RefCell<std::collections::HashSet<String>> = RefCell::default();
 }
 
-/// As famílias instaladas no sistema, em minúsculas (lidas uma vez, na primeira fonte pedida).
+/// As fontes do sistema (lidas uma vez, na primeira fonte pedida).
+fn sistema() -> &'static fontdb::Database {
+    static DB: std::sync::OnceLock<fontdb::Database> = std::sync::OnceLock::new();
+    DB.get_or_init(|| {
+        let mut db = fontdb::Database::new();
+        db.load_system_fonts();
+        db
+    })
+}
+
+/// As famílias instaladas no sistema, em minúsculas.
 fn instalada(nome: &str) -> bool {
-    static SISTEMA: std::sync::OnceLock<std::collections::HashSet<String>> = std::sync::OnceLock::new();
-    SISTEMA
-        .get_or_init(|| {
-            let mut db = fontdb::Database::new();
-            db.load_system_fonts();
-            db.faces().flat_map(|f| f.families.iter().map(|(n, _)| n.to_lowercase())).collect()
-        })
-        .contains(&nome.to_lowercase())
+    static NOMES: std::sync::OnceLock<std::collections::HashSet<String>> = std::sync::OnceLock::new();
+    NOMES.get_or_init(|| sistema().faces().flat_map(|f| f.families.iter().map(|(n, _)| n.to_lowercase())).collect()).contains(&nome.to_lowercase())
+}
+
+/// As fontes do documento que não vieram nele mas estão instaladas (Young Serif num `.pptx`)
+/// passam a ser medidas pelas próprias larguras, como as embutidas: medidas como Arial/Times,
+/// o título quebrava noutro lugar do que a tela desenha. Chamar antes do primeiro quadro.
+pub fn medir_fontes_do_sistema(ap: &featherslide_core::modelo::Apresentacao) {
+    use featherslide_core::modelo::FonteEmbutida;
+    static FEITAS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    let mut feitas = FEITAS.lock().unwrap_or_else(|e| e.into_inner());
+    let todos = ap.slides.iter().chain(ap.mestre.as_ref()).flat_map(|s| &s.elementos);
+    let mut familias: Vec<&str> = todos.map(|e| e.estilo.fonte.trim()).filter(|f| !f.is_empty()).collect();
+    familias.sort_unstable();
+    familias.dedup();
+    // As das tabelas AFM já são medidas exatas; as embutidas já se registram sozinhas.
+    let afm = ["arial", "helvetica", "liberation sans", "times new roman", "times", "liberation serif", "courier new", "liberation mono"];
+    let mut novas = Vec::new();
+    for nome in familias {
+        let minusc = nome.to_lowercase();
+        if afm.contains(&minusc.as_str()) || feitas.contains(&minusc) || ap.fontes.iter().any(|f| f.nome.eq_ignore_ascii_case(nome)) || !instalada(nome) {
+            continue;
+        }
+        feitas.push(minusc);
+        let face = |peso: fontdb::Weight, estilo: fontdb::Style| -> Option<std::sync::Arc<[u8]>> {
+            let q = fontdb::Query { families: &[fontdb::Family::Name(nome)], weight: peso, style: estilo, ..Default::default() };
+            let id = sistema().query(&q)?;
+            // A consulta devolve a mais próxima: só vale a variante que existe de verdade.
+            let f = sistema().face(id)?;
+            if (f.weight.0 >= 600) != (peso.0 >= 600) || (f.style != fontdb::Style::Normal) != (estilo != fontdb::Style::Normal) {
+                return None;
+            }
+            sistema().with_face_data(id, |dados, _| std::sync::Arc::from(dados))
+        };
+        let (n, b, i) = (fontdb::Weight::NORMAL, fontdb::Weight::BOLD, fontdb::Style::Italic);
+        let regular = face(n, fontdb::Style::Normal);
+        let negrito = face(b, fontdb::Style::Normal).or_else(|| regular.clone());
+        novas.push(FonteEmbutida { nome: nome.to_string(), italico: face(n, i).or_else(|| regular.clone()), negrito_italico: face(b, i).or_else(|| negrito.clone()), negrito, regular });
+    }
+    featherslide_core::medida::registrar_embutidas(&novas);
 }
 
 /// O nome com que o pelicano desenha `fonte`: ela mesma se existe (no sistema ou no arquivo);

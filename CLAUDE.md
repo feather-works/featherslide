@@ -117,6 +117,10 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   `fundo_config` tipo `imagem` e o `.pptx` exportado o grava; foto com `roundRect` punha o `adj` em `ajustes[0..1]`
   (na imagem = deslocamento): agora `[0, 0, 1, raio]`. Limites vistos: cor/negrito por trecho (uma caixa = um estilo),
   `spc` (espaçamento entre letras) e transparência misturada em espaço linear pelo pelicano (8 % parece ~20 % sobre escuro; o PDF sai certo).
+  Fonte do documento instalada no sistema (não embutida, fora das AFM) é medida pelas larguras dela:
+  `desenho::medir_fontes_do_sistema` (em `trocar_sessao` e Reverter) passa os bytes do fontdb a `medida::registrar_embutidas`.
+  Limite: acento de maiúscula some em rótulo pequeno em negrito com Atkinson Hyperlegible ("TERRITÓRIO" a 12 pt) — cache de glifos do pelicano.
+  **Lançamento sai como v0.5.0** (o usuário vetou 1.0.0 em 02/12); notas em `pacote/notas-0.5.0.md`.
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
   desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não

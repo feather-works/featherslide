@@ -1,4 +1,4 @@
-## FeatherSlide 1.0.0
+## FeatherSlide 0.5.0
 
 **Tabelas**
 - Mesclar e dividir células: dê dois cliques numa célula, marque até a outra ponta com Shift+clique (ou Shift+setas) e use Inserir ▸ Tabela selecionada ▸ Mesclar. Vai e volta do PowerPoint e abre do Impress.
@@ -38,6 +38,9 @@
 - Notas longas cabem na página de anotações; um PDF de folheto cancelado não muda a próxima exportação.
 - Arquivos `.pptx`/`.odp` feitos para travar (listas numeradas gigantes, mesclagens sobrepostas) abrem rápido.
 - No PDF, texto com fonte que o PDF não tem não passa mais da caixa.
+- Fundo com imagem do `.pptx` (do slide ou do layout) aparece, e vai junto ao exportar para `.pptx`.
+- Fotos com cantos arredondados não saem mais deslocadas nem cortadas.
+- Fonte do `.pptx` instalada no computador (mesmo sem vir dentro do arquivo) é medida pelas larguras dela: o texto quebra onde o PowerPoint quebra.
 - Abre também `.ppsx`, `.potx`, `.pptm` e `.otp` (macros nunca rodam).
 - Recuos e espaço entre parágrafos vão e voltam; a entrelinha não cresce mais a cada vez que o arquivo vai e volta.
 
@@ -47,6 +50,12 @@
 - As abas Inserir e Design cabem em qualquer largura (rolam para o lado).
 
 **Atenção:** arquivos salvos nesta versão (formato 13) não abrem nas versões anteriores.
+
+**Limites conhecidos ao abrir `.pptx`**
+- Cor ou negrito só numa parte da linha sai com o estilo do resto da caixa.
+- O espaçamento entre letras (letras afastadas nos rótulos em maiúsculas) não é aplicado.
+- Formas transparentes aparecem um pouco mais fortes na tela (o PDF sai certo).
+- Fonte que não está no computador nem dentro do arquivo é trocada por uma parecida.
 
 ### Baixar
 
