@@ -782,21 +782,25 @@ impl Sessao {
         if d.sim.is_empty() || d.nao.is_empty() { ler(texto) } else { ler_com(texto, (&d.sim, &d.nao)) }
     }
 
-    /// O passo do fluxograma que a forma `id` é: grupo, texto guardado, deitado, área e índice.
-    /// A área segue o desenho: se a pessoa o arrastou, o 1º passo não está onde o layout o pôs e a
-    /// área anda junto (senão o próximo "+" o puxava de volta).
+    /// O passo do fluxograma que a forma `id` é: grupo, texto guardado, deitado, área guardada e índice.
+    /// Barato (o palco pergunta a cada desenho); a área de quem vai redesenhar vem de [`Sessao::fluxograma_area_atual`].
     fn fluxograma_do_passo(&self, id: u64) -> Option<(u32, String, bool, [f32; 4], usize)> {
         let e = self.slide().elementos.iter().find(|e| e.id == id && e.grupo != 0)?;
         let k = passo_de(e)?;
         let (texto, deitado, area) = self.slide().elementos.iter().filter(|x| x.grupo == e.grupo).find_map(fonte_do_elemento)?;
-        let mut area = area?;
-        let agora = self.slide().elementos.iter().find(|x| x.grupo == e.grupo && passo_de(x) == Some(0));
-        let antes = self.fluxograma_ler(&texto).ok().and_then(|f| elementos(&f, Opcoes { area, deitado }, ("", "", ""), "").into_iter().next());
+        Some((e.grupo, texto, deitado, area?, k))
+    }
+
+    /// A área para redesenhar: segue o desenho. Se a pessoa o arrastou, o 1º passo não está onde o
+    /// layout o pôs e a área anda junto (senão o próximo "+" o puxava de volta).
+    fn fluxograma_area_atual(&self, grupo: u32, texto: &str, deitado: bool, mut area: [f32; 4]) -> [f32; 4] {
+        let agora = self.slide().elementos.iter().find(|x| x.grupo == grupo && passo_de(x) == Some(0));
+        let antes = self.fluxograma_ler(texto).ok().and_then(|f| elementos(&f, Opcoes { area, deitado }, ("", "", ""), "").into_iter().next());
         if let (Some(a), Some(b)) = (agora, antes) {
             area[0] += a.x - b.x;
             area[1] += a.y - b.y;
         }
-        Some((e.grupo, texto, deitado, area, k))
+        area
     }
 
     /// A forma selecionada, se for um passo de fluxograma (e o sentido dele): é onde o palco põe os "+".
@@ -815,6 +819,7 @@ impl Sessao {
     /// do desfazer. `novos`: os textos do passo, da pergunta e do "Não". Devolve a forma nova, que fica selecionada.
     pub fn fluxograma_acrescentar(&mut self, id: u64, decisao: bool, novos: (&str, &str, &str)) -> Result<u64, String> {
         let (grupo, texto, deitado, area, k) = self.fluxograma_do_passo(id).ok_or("Selecione uma forma do fluxograma.")?;
+        let area = self.fluxograma_area_atual(grupo, &texto, deitado, area);
         let texto = self.fluxograma_texto_atual(grupo, &texto, &[])?;
         let (novo, k_novo) = acrescentar(&texto, k, decisao, novos)?;
         self.fluxograma_previa(&novo, deitado, Some(grupo), None, area)?;
@@ -828,6 +833,7 @@ impl Sessao {
     /// num passo do desfazer; a forma continua selecionada.
     pub fn fluxograma_virar(&mut self, id: u64) -> Result<(), String> {
         let (grupo, texto, deitado, area, k) = self.fluxograma_do_passo(id).ok_or("Selecione uma forma do fluxograma.")?;
+        let area = self.fluxograma_area_atual(grupo, &texto, deitado, area);
         let texto = self.fluxograma_texto_atual(grupo, &texto, &[])?;
         self.fluxograma_previa(&texto, !deitado, Some(grupo), None, area)?;
         self.confirmar_previa();
@@ -852,6 +858,7 @@ impl Sessao {
             return None;
         }
         let removidos: Vec<usize> = passos.iter().map(|p| p.4).collect();
+        let area = self.fluxograma_area_atual(grupo, &texto, deitado, area);
         let r = (|| {
             let novo = self.fluxograma_texto_atual(grupo, &texto, &removidos)?;
             if ler(&novo).is_err() {
