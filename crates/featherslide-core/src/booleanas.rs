@@ -164,6 +164,22 @@ mod testes {
     }
 
     #[test]
+    fn forma_espelhada_entra_na_uniao_pelo_que_se_ve() {
+        let mut s = Sessao::default();
+        s.slide_novo("em_branco").unwrap();
+        s.elemento_inserir(Tipo::Retangulo, Some([0.0, 0.0, 100.0, 100.0]), None).unwrap();
+        let id = s.estado().selecao[0];
+        s.selecao_espelhar(true).unwrap();
+        s.selecao_espelhar(false).unwrap();
+        s.elemento_inserir(Tipo::Retangulo, Some([50.0, 0.0, 100.0, 100.0]), None).unwrap();
+        s.alternar_selecao(id);
+        s.formas_booleanas(OperacaoBooleana::Uniao).unwrap();
+        let e = s.slide().elementos.last().unwrap();
+        let p = poligono_de(e).unwrap();
+        assert!((superficie(&p) - 15000.0).abs() < 1.0, "{}", superficie(&p));
+    }
+
+    #[test]
     fn furos_e_geometria_persistente() {
         let a = ret(0.0, 0.0, 100.0, 100.0);
         let b = ret(25.0, 25.0, 50.0, 50.0);

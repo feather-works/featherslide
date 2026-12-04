@@ -18,9 +18,9 @@ format and runs entirely on your machine.
 |---|---|
 | **Slides** | slide and element editing with undo, layouts with drawn backgrounds, formatted text |
 | **Presenting** | full screen, presenter view on a second screen, reading mode in a window, rehearse timings |
-| **Shapes** | shape catalog, icons, SmartArt, WordArt and flowcharts built right on the slide (a + under a step adds the next one, the one beside it a decision) through the shared [`feather-shapes`](https://github.com/feather-works/feather-shapes) engine |
+| **Shapes** | shape catalog, icons, SmartArt, WordArt and flowcharts built right on the slide (a + under a step adds the next one, the one beside it a decision; long ones continue in a second column), shapes flip horizontally or vertically (Arrange ▸ Flip), through the shared [`feather-shapes`](https://github.com/feather-works/feather-shapes) engine |
 | **Charts and tables** | charts through [`feather-charts`](https://github.com/feather-works/feather-charts), tables with editable structure, chart export as SVG |
-| **Files** | opens `.pptx` and `.odp` at their own slide size and with their embedded fonts; saves `.fsdz`; exports `.pptx` (slides, text, shapes, photos, tables, native charts, notes), PDF and image. Autosave and recovery points are written off the window thread |
+| **Files** | opens `.pptx` and `.odp` at their own slide size and with their embedded fonts; saves `.fsdz`; exports `.pptx` (slides, text, shapes, connectors and freehand paths, photos, tables, native charts, notes, comments), PDF and image. Slide comments (with author and date) come in from `.pptx` — including PowerPoint 365 replies — and `.odp`. Autosave and recovery points are written off the window thread |
 | **Spelling** | Hunspell dictionaries read from disk, all local |
 | **Languages** | interface, messages and F1 help in Portuguese (Brazil), English and Spanish; follows the system language or the choice in Settings ▸ Appearance |
 | **Local AI** | MCP server (`featherslide-mcp`) so an AI can view, edit and create presentations, over stdio or live in the open app |
@@ -35,6 +35,9 @@ On `main`, not released yet:
 - **Spanish and English interface.** Menus, ribbon, messages, dialogs and the F1 help in
   Portuguese, English and Spanish. Settings ▸ Appearance ▸ Interface language switches right
   away; with nothing chosen, the app follows the system language.
+- **Flowcharts on the slide.** Insert ▸ Flowchart; the + buttons around a selected step add the
+  next step or a decision; right-click a step to turn the chart or select all of it.
+- **Flip shapes** (Arrange ▸ Flip), and comments that travel with `.pptx`/`.odp`.
 
 ## The `.fsdz` format
 
