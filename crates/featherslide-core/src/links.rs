@@ -71,8 +71,13 @@ impl Sessao {
         }
         let autor = if autor.trim().is_empty() { "Autor" } else { autor.trim() }.to_string();
         let texto = texto.to_string();
+        // `Dicas::hoje` vem como dd/mm/aaaa; o comentário guarda aaaa-mm-dd.
+        let data = match self.dicas.hoje.split('/').collect::<Vec<_>>()[..] {
+            [d, m, a] if a.len() == 4 => format!("{a}-{m:0>2}-{d:0>2}"),
+            _ => String::new(),
+        };
         self.editar(|s| {
-            s.slide_mut().comentarios.push(Comentario { autor, texto, resolvido: false });
+            s.slide_mut().comentarios.push(Comentario { autor, texto, data, resolvido: false });
             Ok((vec![s.atual], false))
         })
     }

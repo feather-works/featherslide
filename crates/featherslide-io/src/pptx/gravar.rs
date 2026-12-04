@@ -628,7 +628,12 @@ pub fn gravar(ap: &Apresentacao, hoje: &str) -> Result<Gravado, String> {
                     autores.len() - 1
                 });
                 autores[a].1 += 1;
-                let _ = write!(xml, r#"<p:cm authorId="{a}" idx="{}"><p:pos x="10" y="{}"/><p:text>{}</p:text></p:cm>"#, autores[a].1, 10 + 100 * j, esc(&c.texto));
+                let dt = match c.data.len() {
+                    10 => format!(r#" dt="{}T00:00:00.000""#, esc(&c.data)),
+                    19 => format!(r#" dt="{}.000""#, esc(&c.data)),
+                    _ => String::new(),
+                };
+                let _ = write!(xml, r#"<p:cm authorId="{a}"{dt} idx="{}"><p:pos x="10" y="{}"/><p:text>{}</p:text></p:cm>"#, autores[a].1, 10 + 100 * j, esc(&c.texto));
             }
             xml.push_str("</p:cmLst>");
             partes.push((format!("ppt/comments/comment{k}.xml"), xml.into_bytes()));

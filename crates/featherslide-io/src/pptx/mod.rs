@@ -868,19 +868,21 @@ impl Leitor<'_> {
                 autores.extend(a.filhos(no).filter_map(|n| Some((n.attr("id")?.to_string(), n.attr("name").unwrap_or("").to_string()))));
             }
         }
+        // Data e hora, sem os milésimos e o fuso ("2026-12-01T10:00:00.000" → "2026-12-01T10:00:00").
+        let data = |n: &No, attr: &str| n.attr(attr).map(|d| d.chars().take(19).collect()).unwrap_or_default();
         let autor = |n: &No| n.attr("authorId").and_then(|id| autores.get(id)).cloned().unwrap_or_default();
         let mut saida = Vec::new();
         for parte in partes {
             let Ok(arvore) = self.pac.xml(parte) else { continue };
             for cm in arvore.filhos.iter() {
                 match cm.nome.as_str() {
-                    "p:cm" => saida.push(Comentario { autor: autor(cm), texto: cm.filho("p:text").map(texto_corrido).unwrap_or_default(), resolvido: false }),
+                    "p:cm" => saida.push(Comentario { autor: autor(cm), texto: cm.filho("p:text").map(texto_corrido).unwrap_or_default(), data: data(cm, "dt"), resolvido: false }),
                     "p188:cm" => {
                         let resolvido = cm.attr("status") == Some("resolved");
                         let texto = |n: &No| n.filho("p188:txBody").map(paragrafos).unwrap_or_default();
-                        saida.push(Comentario { autor: autor(cm), texto: texto(cm), resolvido });
+                        saida.push(Comentario { autor: autor(cm), texto: texto(cm), data: data(cm, "created"), resolvido });
                         for r in cm.filho("p188:replyLst").into_iter().flat_map(|l| l.filhos("p188:reply")) {
-                            saida.push(Comentario { autor: autor(r), texto: texto(r), resolvido });
+                            saida.push(Comentario { autor: autor(r), texto: texto(r), data: data(r, "created"), resolvido });
                         }
                     }
                     _ => {}

@@ -315,17 +315,18 @@ fn mapa_ler(dados: &str) -> Result<std::collections::BTreeMap<String, String>, S
     Ok(mapa)
 }
 
-/// Os comentários numa célula só: registros separados por U+001E, campos (autor, resolvido, texto) por U+001F.
+/// Os comentários numa célula só: registros separados por U+001E, campos (autor, resolvido, texto, data)
+/// por U+001F. A data entrou depois, no fim: arquivo antigo não a tem.
 fn comentarios_em_texto(c: &[Comentario]) -> String {
-    c.iter().map(|c| format!("{}\u{1f}{}\u{1f}{}", c.autor, u8::from(c.resolvido), c.texto)).collect::<Vec<_>>().join("\u{1e}")
+    c.iter().map(|c| format!("{}\u{1f}{}\u{1f}{}\u{1f}{}", c.autor, u8::from(c.resolvido), c.texto, c.data)).collect::<Vec<_>>().join("\u{1e}")
 }
 
 fn comentarios_do_texto(t: &str) -> Vec<Comentario> {
     t.split('\u{1e}')
         .filter(|r| !r.is_empty())
         .filter_map(|r| {
-            let mut campos = r.splitn(3, '\u{1f}');
-            Some(Comentario { autor: campos.next()?.into(), resolvido: campos.next()? == "1", texto: campos.next()?.into() })
+            let mut campos = r.splitn(4, '\u{1f}');
+            Some(Comentario { autor: campos.next()?.into(), resolvido: campos.next()? == "1", texto: campos.next()?.into(), data: campos.next().unwrap_or("").into() })
         })
         .collect()
 }

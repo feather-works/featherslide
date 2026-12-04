@@ -906,10 +906,13 @@ pub struct Slide {
 }
 
 /// Um comentário de revisão num slide.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Comentario {
     pub autor: String,
     pub texto: String,
+    /// Quando foi feito: `aaaa-mm-dd` ou `aaaa-mm-ddThh:mm:ss` (como no `.pptx`/`.odp`); vazia = não se sabe.
+    #[serde(default)]
+    pub data: String,
     /// Resolvido: continua no arquivo, mas a lista o mostra apagado.
     #[serde(default)]
     pub resolvido: bool,

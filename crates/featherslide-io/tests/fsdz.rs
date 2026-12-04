@@ -219,6 +219,7 @@ fn link_e_comentarios_ida_e_volta() {
     s.link_definir("exemplo.com").unwrap();
     let id = s.estado().selecao[0];
     assert_eq!(s.link_do_elemento(0, id).as_deref(), Some("https://exemplo.com"));
+    s.definir_dicas(featherslide_core::quadro::Dicas { hoje: "4/12/2026".into(), ..Default::default() });
     s.comentario_adicionar("Ana", "rever esta frase\ncom quebra").unwrap();
     s.comentario_adicionar("", "segundo").unwrap();
     s.comentario_resolver(0, true).unwrap();
@@ -228,6 +229,7 @@ fn link_e_comentarios_ida_e_volta() {
     assert_eq!(lida.slides[0].comentarios.len(), 2);
     assert!(lida.slides[0].comentarios[0].resolvido);
     assert_eq!(lida.slides[0].comentarios[1].autor, "Autor");
+    assert_eq!(lida.slides[0].comentarios[0].data, "2026-12-04", "a data do comentário vai e volta");
     for _ in 0..3 {
         s.desfazer().unwrap();
     }

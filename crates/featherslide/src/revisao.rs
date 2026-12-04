@@ -70,6 +70,14 @@ fn caixa_link<'a>(texto: &'a str, tem_link: bool) -> Element<'a, RevisaoMsg> {
     )
 }
 
+/// " · dd/mm/aaaa" da data guardada (aaaa-mm-dd…); vazio sem data.
+fn data_curta(data: &str) -> String {
+    match (data.get(0..4), data.get(5..7), data.get(8..10)) {
+        (Some(a), Some(m), Some(d)) => format!(" · {d}/{m}/{a}"),
+        _ => String::new(),
+    }
+}
+
 fn caixa_comentarios<'a>(texto: &'a str, comentarios: &'a [Comentario]) -> Element<'a, RevisaoMsg> {
     let mut lista = column![].spacing(6);
     if comentarios.is_empty() {
@@ -81,7 +89,7 @@ fn caixa_comentarios<'a>(texto: &'a str, comentarios: &'a [Comentario]) -> Eleme
         lista = lista.push(
             container(
                 column![
-                    text(format!("{}{}", c.autor, if c.resolvido { tr(" — resolvido") } else { "" })).size(11).color(COR_TEXTO_MUTED()),
+                    text(format!("{}{}{}", c.autor, data_curta(&c.data), if c.resolvido { tr(" — resolvido") } else { "" })).size(11).color(COR_TEXTO_MUTED()),
                     text(c.texto.as_str()).size(13).color(cor),
                     row![
                         button(text(rotulo).size(11.5)).padding([2, 8]).style(estilo_botao_secundario).on_press(RevisaoMsg::Resolver(i, !c.resolvido)),

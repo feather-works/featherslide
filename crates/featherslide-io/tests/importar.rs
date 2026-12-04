@@ -765,11 +765,13 @@ fn pptx_gravado_leva_o_fluxograma_com_setas() {
 fn pptx_leva_e_traz_os_comentarios() {
     use featherslide_core::modelo::Comentario;
     let mut ap = featherslide_core::sessao::Sessao::default().apresentacao().clone();
-    let c = |autor: &str, texto: &str| Comentario { autor: autor.into(), texto: texto.into(), resolvido: false };
-    ap.slides[0].comentarios = vec![c("Ana Souza", "Trocar a foto <logo> & cor"), c("Bruno", "Ok"), c("Ana Souza", "Linha 1")];
+    let c = |autor: &str, texto: &str, data: &str| Comentario { autor: autor.into(), texto: texto.into(), data: data.into(), resolvido: false };
+    ap.slides[0].comentarios = vec![c("Ana Souza", "Trocar a foto <logo> & cor", "2026-12-04"), c("Bruno", "Ok", "2026-12-01T09:30:00"), c("Ana Souza", "Linha 1", "")];
     let g = pptx::gravar::gravar(&ap, "").unwrap();
     let lida = pptx::ler(&g.bytes).unwrap();
-    assert_eq!(lida.slides[0].comentarios, ap.slides[0].comentarios);
+    let mut esperado = ap.slides[0].comentarios.clone();
+    esperado[0].data = "2026-12-04T00:00:00".into();
+    assert_eq!(lida.slides[0].comentarios, esperado);
 
     // O formato moderno: troca o comentário antigo por um `modernComment` com resposta.
     let mut z = zip::ZipArchive::new(Cursor::new(g.bytes)).unwrap();
@@ -781,7 +783,7 @@ fn pptx_leva_e_traz_os_comentarios() {
         let mut b = Vec::new();
         std::io::Read::read_to_end(&mut f, &mut b).unwrap();
         let (nome, b) = match nome.as_str() {
-            "ppt/comments/comment1.xml" => ("ppt/comments/modernComment_100_1.xml".to_string(), r#"<p188:cmLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p188="http://schemas.microsoft.com/office/powerpoint/2018/8/main"><p188:cm id="{1}" authorId="{A}" status="resolved"><p188:replyLst><p188:reply id="{2}" authorId="{B}"><p188:txBody><a:bodyPr/><a:p><a:r><a:t>Feito</a:t></a:r></a:p></p188:txBody></p188:reply></p188:replyLst><p188:txBody><a:bodyPr/><a:p><a:r><a:t>Rever </a:t></a:r><a:r><a:t>o título</a:t></a:r></a:p><a:p><a:r><a:t>e a data</a:t></a:r></a:p></p188:txBody></p188:cm></p188:cmLst>"#.as_bytes().to_vec()),
+            "ppt/comments/comment1.xml" => ("ppt/comments/modernComment_100_1.xml".to_string(), r#"<p188:cmLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p188="http://schemas.microsoft.com/office/powerpoint/2018/8/main"><p188:cm id="{1}" authorId="{A}" created="2026-11-30T08:00:00.123" status="resolved"><p188:replyLst><p188:reply id="{2}" authorId="{B}"><p188:txBody><a:bodyPr/><a:p><a:r><a:t>Feito</a:t></a:r></a:p></p188:txBody></p188:reply></p188:replyLst><p188:txBody><a:bodyPr/><a:p><a:r><a:t>Rever </a:t></a:r><a:r><a:t>o título</a:t></a:r></a:p><a:p><a:r><a:t>e a data</a:t></a:r></a:p></p188:txBody></p188:cm></p188:cmLst>"#.as_bytes().to_vec()),
             "ppt/slides/_rels/slide1.xml.rels" => (nome, String::from_utf8(b).unwrap().replace("comments/comment1.xml", "comments/modernComment_100_1.xml").into_bytes()),
             _ => (nome, b),
         };
@@ -792,8 +794,8 @@ fn pptx_leva_e_traz_os_comentarios() {
     std::io::Write::write_all(&mut saida, br#"<p188:authorLst xmlns:p188="http://schemas.microsoft.com/office/powerpoint/2018/8/main"><p188:author id="{A}" name="Carla"/><p188:author id="{B}" name="Davi"/></p188:authorLst>"#).unwrap();
     let bytes = saida.finish().unwrap().into_inner();
     let lida = pptx::ler(&bytes).unwrap();
-    let r = |autor: &str, texto: &str| Comentario { autor: autor.into(), texto: texto.into(), resolvido: true };
-    assert_eq!(lida.slides[0].comentarios, vec![r("Carla", "Rever o título\ne a data"), r("Davi", "Feito")]);
+    let r = |autor: &str, texto: &str, data: &str| Comentario { autor: autor.into(), texto: texto.into(), data: data.into(), resolvido: true };
+    assert_eq!(lida.slides[0].comentarios, vec![r("Carla", "Rever o título\ne a data", "2026-11-30T08:00:00"), r("Davi", "Feito", "")]);
 }
 
 /// Comentários do Impress (`officeooo:annotation`, como o LibreOffice grava) viram comentários do slide.
@@ -805,5 +807,5 @@ fn odp_le_os_comentarios() {
     let ap = odp::ler(&zip(&[("mimetype", "application/vnd.oasis.opendocument.presentation"), ("content.xml", conteudo)])).unwrap();
     let c = &ap.slides[0].comentarios;
     assert_eq!(c.len(), 1, "o vazio não entra: {c:?}");
-    assert_eq!((c[0].autor.as_str(), c[0].texto.as_str()), ("Ana Souza", "Trocar a foto\ne o título"));
+    assert_eq!((c[0].autor.as_str(), c[0].texto.as_str(), c[0].data.as_str()), ("Ana Souza", "Trocar a foto\ne o título", "2026-12-01T10:00:00"));
 }

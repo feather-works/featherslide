@@ -318,7 +318,12 @@ impl Leitor<'_> {
         // Comentários do Impress: `officeooo:annotation` na página (autor em `dc:creator`, texto em `text:p`).
         let comentarios = p
             .filhos("officeooo:annotation")
-            .map(|a| Comentario { autor: a.filho("dc:creator").map(|c| c.texto.trim().to_string()).unwrap_or_default(), texto: texto_da_caixa(a), resolvido: false })
+            .map(|a| Comentario {
+                autor: a.filho("dc:creator").map(|c| c.texto.trim().to_string()).unwrap_or_default(),
+                texto: texto_da_caixa(a),
+                data: a.filho("dc:date").map(|d| d.texto.trim().chars().take(19).collect()).unwrap_or_default(),
+                resolvido: false,
+            })
             .filter(|c| !c.texto.trim().is_empty())
             .take(1000)
             .collect();

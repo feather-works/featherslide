@@ -138,6 +138,8 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   (`gravar::caminho`; antes iam para `de_fora`), `#SETA` = `a:tailEnd`. Decisão com um caminho só escrito: ele vai ao lado.
   Comentários dos slides no `.pptx`: lê o formato antigo (`p:cm` + `commentAuthors.xml`) e o do 365 (`p188:cm`, respostas
   viram comentários seguidos, `status="resolved"`, autores em `authors.xml`); grava o antigo (o LibreOffice lê autor e texto).
+  `Comentario::data` (aaaa-mm-dd[Thh:mm:ss]; 4º campo da célula `comentarios` do `.fsdz`, arquivo antigo lê vazia):
+  vem de `Dicas::hoje` ao comentar, do `dt`/`created` do `.pptx` e do `dc:date` do `.odp`; a lista mostra dd/mm/aaaa.
   `.odp` lê os comentários do Impress (`officeooo:annotation`: `dc:creator` e os `text:p`).
   Texto no chevron (Diagramas → Processos) começa depois do recorte: `Elemento::margens_do_texto` (usado pelo `quadro`;
   o `.pptx` grava só `margens`). Foto: `FEATHERSLIDE_CAPTURAR_TELA=diagrama_processos`.
