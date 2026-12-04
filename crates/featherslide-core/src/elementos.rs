@@ -645,16 +645,19 @@ impl Sessao {
         })
     }
 
-    /// Dá ao elemento `id` o retângulo novo (redimensionar pelas alças).
+    /// Dá ao elemento `id` o retângulo novo (redimensionar pelas alças). Fora a linha, o retângulo é a caixa
+    /// visível: a forma espelhada continua espelhada.
     pub fn elemento_geometria(&mut self, id: u64, rect: [f32; 4]) -> Result<Mudanca, String> {
         let [x, y, w, h] = rect;
         self.editar(|s| {
             let e = s.slide_mut().elementos.iter_mut().find(|e| e.id == id).ok_or("Esse elemento não está no slide.")?;
             let linha = e.tipo == Tipo::Linha;
+            let (w, h) = if linha { (w, h) } else { (w.max(MINIMO), h.max(MINIMO)) };
+            let [x, y, w, h] = if linha { [x, y, w, h] } else { crate::escala::com_espelho([e.x, e.y, e.largura, e.altura], [x, y, w, h]) };
             e.x = x;
             e.y = y;
-            e.largura = if linha { w } else { w.max(MINIMO) };
-            e.altura = if linha { h } else { h.max(MINIMO) };
+            e.largura = w;
+            e.altura = h;
             Ok((vec![s.atual], false))
         })
     }
@@ -664,7 +667,7 @@ impl Sessao {
         self.exigir_selecao()?;
         if !self.selecao.contains(&id) { return Err("O elemento não está selecionado.".into()); }
         let e = self.slide().elementos.iter().find(|e| e.id == id).ok_or("Esse elemento não está no slide.")?;
-        let escala = crate::escala::Escala::entre([e.x, e.y, e.largura, e.altura], rect)
+        let escala = crate::escala::Escala::entre(crate::escala::visivel([e.x, e.y, e.largura, e.altura]), rect)
             .ok_or("O tamanho deve ser positivo e finito." )?;
         self.editar(|s| {
             for e in s.selecionados_mut() {

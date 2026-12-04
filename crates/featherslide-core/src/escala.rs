@@ -52,3 +52,16 @@ impl Escala {
         ]
     }
 }
+
+/// A caixa visível (largura e altura positivas) de um retângulo que pode estar espelhado (negativas).
+pub fn visivel([x, y, w, h]: [f32; 4]) -> [f32; 4] {
+    [x.min(x + w), y.min(y + h), w.abs(), h.abs()]
+}
+
+/// A caixa visível `r` (nova, das alças) com o espelho de `antes`: as alças trabalham na caixa visível e o
+/// elemento continua virado como estava.
+pub fn com_espelho(antes: [f32; 4], [x, y, w, h]: [f32; 4]) -> [f32; 4] {
+    let (x, w) = if antes[2] < 0.0 { (x + w, -w) } else { (x, w) };
+    let (y, h) = if antes[3] < 0.0 { (y + h, -h) } else { (y, h) };
+    [x, y, w, h]
+}

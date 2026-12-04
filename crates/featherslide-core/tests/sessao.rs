@@ -829,3 +829,16 @@ fn espelhar_vira_a_forma_e_o_texto_continua_legivel() {
     s.desfazer().unwrap();
     assert_eq!(s.slide().elementos.iter().find(|e| e.id == id).map(|e| e.largura), Some(300.0), "um Ctrl+Z por espelho");
 }
+
+#[test]
+fn redimensionar_forma_espelhada_pelas_alcas_mantem_o_espelho() {
+    let mut s = Sessao::default();
+    s.slide_novo("em_branco").unwrap();
+    s.elemento_inserir(Tipo::Seta, Some([100.0, 100.0, 300.0, 150.0]), None).unwrap();
+    let id = s.estado().selecao[0];
+    s.selecao_espelhar(true).unwrap();
+    // As alças mandam a caixa visível nova: 100,100 → 500 de largura.
+    s.elemento_geometria(id, [100.0, 100.0, 500.0, 150.0]).unwrap();
+    let e = s.slide().elementos.iter().find(|e| e.id == id).unwrap();
+    assert_eq!((e.x, e.largura, e.altura), (600.0, -500.0, 150.0), "maior e ainda espelhada");
+}

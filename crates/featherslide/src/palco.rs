@@ -686,11 +686,13 @@ impl PalcoPrograma {
                         }
                     }
                     // Primeiro as alças dos elementos selecionados.
+                    // Na caixa visível (a forma espelhada tem largura/altura negativa): a alça 0 é sempre a de cima à esquerda.
                     let alca = quadro.elementos.iter().filter(|e| self.selecao.contains(&e.id)).find_map(|e| {
-                        posicoes_alcas_giradas(ox + e.x * escala, oy + e.y * escala, e.largura * escala, e.altura * escala, e.rotacao)
+                        let caixa = if e.tipo == "linha" { [e.x, e.y, e.largura, e.altura] } else { featherslide_core::escala::visivel([e.x, e.y, e.largura, e.altura]) };
+                        posicoes_alcas_giradas(ox + caixa[0] * escala, oy + caixa[1] * escala, caixa[2] * escala, caixa[3] * escala, e.rotacao)
                             .iter()
                             .position(|p| p.distance(pos) <= 7.0)
-                            .map(|i| (e.id, i, [e.x, e.y, e.largura, e.altura]))
+                            .map(|i| (e.id, i, caixa))
                     });
                     state.alca = alca;
                     state.inicio_arrasto = Some(pos);
@@ -910,7 +912,8 @@ impl PalcoPrograma {
                         }
                     }
                 } else if let Some(e) = tmp.elementos.iter_mut().find(|e| e.id == id) {
-                    (e.x, e.y, e.largura, e.altura) = (x, y, w, h);
+                    let r = if e.tipo == "linha" { [x, y, w, h] } else { featherslide_core::escala::com_espelho([e.x, e.y, e.largura, e.altura], [x, y, w, h]) };
+                    [e.x, e.y, e.largura, e.altura] = r;
                 }
                 &tmp
             }
