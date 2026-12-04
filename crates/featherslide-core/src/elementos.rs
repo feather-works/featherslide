@@ -92,6 +92,11 @@ fn molde(tipo: Tipo) -> (f32, f32, String, String, EstiloDoTexto) {
 }
 
 /// O ponto (x, y) cai no elemento? (linha: perto do segmento; o resto: dentro do retângulo)
+/// A caixa que se vê do elemento (largura e altura positivas, mesmo espelhado).
+fn visivel(e: &Elemento) -> [f32; 4] {
+    crate::escala::visivel([e.x, e.y, e.largura, e.altura])
+}
+
 fn acerta(e: &Elemento, x: f32, y: f32) -> bool {
     if e.tipo == Tipo::Caminho {
         return crate::booleanas::contem_ponto(e, x, y);
@@ -1152,13 +1157,15 @@ impl Sessao {
         let como = como.to_string();
         self.editar(move |s| {
             for e in s.selecionados_mut() {
+                // Na caixa visível: a forma espelhada (largura/altura negativa) alinha pelo que se vê.
+                let [vx, vy, vw, vh] = visivel(e);
                 match como.as_str() {
-                    "esquerda" => e.x = 0.0,
-                    "centro" => e.x = (sl - e.largura) / 2.0,
-                    "direita" => e.x = sl - e.largura,
-                    "topo" => e.y = 0.0,
-                    "meio" => e.y = (sa - e.altura) / 2.0,
-                    "base" => e.y = sa - e.altura,
+                    "esquerda" => e.x += -vx,
+                    "centro" => e.x += (sl - vw) / 2.0 - vx,
+                    "direita" => e.x += sl - vw - vx,
+                    "topo" => e.y += -vy,
+                    "meio" => e.y += (sa - vh) / 2.0 - vy,
+                    "base" => e.y += sa - vh - vy,
                     _ => return Err(format!("Alinhamento desconhecido: {como}")),
                 }
             }
@@ -1173,19 +1180,20 @@ impl Sessao {
         }
         let como = como.to_string();
         self.editar(move |s| {
-            let caixas: Vec<[f32; 4]> = s.selecionados_mut().map(|e| [e.x, e.y, e.largura, e.altura]).collect();
+            let caixas: Vec<[f32; 4]> = s.selecionados_mut().map(|e| visivel(e)).collect();
             let minx = caixas.iter().map(|c| c[0]).fold(f32::MAX, f32::min);
             let maxx = caixas.iter().map(|c| c[0] + c[2]).fold(f32::MIN, f32::max);
             let miny = caixas.iter().map(|c| c[1]).fold(f32::MAX, f32::min);
             let maxy = caixas.iter().map(|c| c[1] + c[3]).fold(f32::MIN, f32::max);
             for e in s.selecionados_mut() {
+                let [vx, vy, vw, vh] = visivel(e);
                 match como.as_str() {
-                    "esquerda" => e.x = minx,
-                    "centro" => e.x = (minx + maxx) / 2.0 - e.largura / 2.0,
-                    "direita" => e.x = maxx - e.largura,
-                    "topo" => e.y = miny,
-                    "meio" => e.y = (miny + maxy) / 2.0 - e.altura / 2.0,
-                    "base" => e.y = maxy - e.altura,
+                    "esquerda" => e.x += minx - vx,
+                    "centro" => e.x += (minx + maxx) / 2.0 - vw / 2.0 - vx,
+                    "direita" => e.x += maxx - vw - vx,
+                    "topo" => e.y += miny - vy,
+                    "meio" => e.y += (miny + maxy) / 2.0 - vh / 2.0 - vy,
+                    "base" => e.y += maxy - vh - vy,
                     _ => return Err(format!("Alinhamento desconhecido: {como}")),
                 }
             }
@@ -1205,16 +1213,22 @@ impl Sessao {
             _ => return Err(format!("Eixo desconhecido: {eixo}")),
         };
         self.editar(move |s| {
-            let mut itens: Vec<(u64, f32, f32)> = s.selecionados_mut().map(|e| if horizontal { (e.id, e.x, e.largura) } else { (e.id, e.y, e.altura) }).collect();
+            let mut itens: Vec<(u64, f32, f32)> = s
+                .selecionados_mut()
+                .map(|e| {
+                    let [vx, vy, vw, vh] = visivel(e);
+                    if horizontal { (e.id, vx, vw) } else { (e.id, vy, vh) }
+                })
+                .collect();
             itens.sort_by(|a, b| a.1.total_cmp(&b.1));
             let inicio = itens[0].1;
             let fim = itens.iter().map(|i| i.1 + i.2).fold(f32::MIN, f32::max);
             let soma: f32 = itens.iter().map(|i| i.2).sum();
             let vao = (fim - inicio - soma) / (itens.len() - 1) as f32;
             let mut cursor = inicio;
-            for (id, _, tamanho) in itens {
+            for (id, antes, tamanho) in itens {
                 if let Some(e) = s.selecionados_mut().find(|e| e.id == id) {
-                    if horizontal { e.x = cursor } else { e.y = cursor }
+                    if horizontal { e.x += cursor - antes } else { e.y += cursor - antes }
                 }
                 cursor += tamanho + vao;
             }
@@ -1234,9 +1248,14 @@ impl Sessao {
         };
         let primeiro = self.selecao[0];
         self.editar(move |s| {
-            let alvo = s.slide().elementos.iter().find(|e| e.id == primeiro).map(|e| if largura { e.largura } else { e.altura }).ok_or("Esse elemento não está no slide.")?;
+            let alvo = s.slide().elementos.iter().find(|e| e.id == primeiro).map(|e| if largura { e.largura.abs() } else { e.altura.abs() }).ok_or("Esse elemento não está no slide.")?;
+            // O tamanho visível; quem está espelhado continua espelhado, com o mesmo canto parado.
             for e in s.selecionados_mut() {
-                if largura { e.largura = alvo } else { e.altura = alvo }
+                let [vx, vy, _, _] = visivel(e);
+                [e.x, e.y, e.largura, e.altura] = crate::escala::com_espelho(
+                    [e.x, e.y, e.largura, e.altura],
+                    if largura { [vx, vy, alvo, e.altura.abs()] } else { [vx, vy, e.largura.abs(), alvo] },
+                );
             }
             Ok((vec![s.atual], false))
         })

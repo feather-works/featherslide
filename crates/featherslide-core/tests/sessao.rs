@@ -842,3 +842,26 @@ fn redimensionar_forma_espelhada_pelas_alcas_mantem_o_espelho() {
     let e = s.slide().elementos.iter().find(|e| e.id == id).unwrap();
     assert_eq!((e.x, e.largura, e.altura), (600.0, -500.0, 150.0), "maior e ainda espelhada");
 }
+
+#[test]
+fn alinhar_e_distribuir_usam_o_que_se_ve_da_forma_espelhada() {
+    let mut s = Sessao::default();
+    s.slide_novo("em_branco").unwrap();
+    let mut ids = Vec::new();
+    for x in [100.0, 300.0, 700.0] {
+        s.elemento_inserir(Tipo::Seta, Some([x, 100.0, 100.0, 50.0]), None).unwrap();
+        ids.push(s.estado().selecao[0]);
+    }
+    s.selecionar_por_id(ids[0]);
+    s.selecao_espelhar(true).unwrap();
+    let caixa = |s: &Sessao, id: u64| s.slide().elementos.iter().find(|e| e.id == id).map(|e| (e.x.min(e.x + e.largura), e.largura.abs())).unwrap();
+    s.alinhar_no_slide("esquerda").unwrap();
+    assert_eq!(caixa(&s, ids[0]), (0.0, 100.0), "encosta na borda, sem sair do slide");
+    s.selecionar_tudo();
+    assert_eq!(s.estado().selecao.len(), 3);
+    s.distribuir("h").unwrap();
+    assert_eq!(caixa(&s, ids[1]).0, 350.0, "o do meio fica no meio do vão");
+    s.igualar_tamanho("largura").unwrap();
+    let e = s.slide().elementos.iter().find(|e| e.id == ids[0]).unwrap();
+    assert!(e.largura < 0.0, "continua espelhada");
+}
