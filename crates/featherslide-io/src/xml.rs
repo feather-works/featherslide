@@ -89,6 +89,7 @@ const PREFIXOS: &[(&str, &str)] = &[
     ("http://schemas.openxmlformats.org/drawingml/2006/chart", "c"),
     ("http://schemas.openxmlformats.org/markup-compatibility/2006", "mc"),
     ("http://schemas.microsoft.com/office/powerpoint/2010/main", "p14"),
+    ("http://schemas.microsoft.com/office/powerpoint/2018/8/main", "p188"),
     ("http://schemas.openxmlformats.org/package/2006/relationships", ""),
     ("http://schemas.openxmlformats.org/package/2006/content-types", ""),
     ("http://schemas.openxmlformats.org/package/2006/metadata/core-properties", "cp"),

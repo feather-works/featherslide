@@ -758,3 +758,40 @@ fn pptx_gravado_leva_o_fluxograma_com_setas() {
     let (a, b) = (&caminhos[0], livres[0]);
     assert!((a.x - b.x).abs() < 0.1 && (a.y - b.y).abs() < 0.1 && (a.largura - b.largura).abs() < 0.1, "{a:?}\n{b:?}");
 }
+
+/// Comentários dos slides vão ao `.pptx` (formato `p:cm`) e voltam ao abrir; o formato do
+/// PowerPoint 365 (`p188:cm`, com resposta e "resolvido") também é lido.
+#[test]
+fn pptx_leva_e_traz_os_comentarios() {
+    use featherslide_core::modelo::Comentario;
+    let mut ap = featherslide_core::sessao::Sessao::default().apresentacao().clone();
+    let c = |autor: &str, texto: &str| Comentario { autor: autor.into(), texto: texto.into(), resolvido: false };
+    ap.slides[0].comentarios = vec![c("Ana Souza", "Trocar a foto <logo> & cor"), c("Bruno", "Ok"), c("Ana Souza", "Linha 1")];
+    let g = pptx::gravar::gravar(&ap, "").unwrap();
+    let lida = pptx::ler(&g.bytes).unwrap();
+    assert_eq!(lida.slides[0].comentarios, ap.slides[0].comentarios);
+
+    // O formato moderno: troca o comentário antigo por um `modernComment` com resposta.
+    let mut z = zip::ZipArchive::new(Cursor::new(g.bytes)).unwrap();
+    let mut saida = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let op = zip::write::SimpleFileOptions::default();
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).unwrap();
+        let nome = f.name().to_string();
+        let mut b = Vec::new();
+        std::io::Read::read_to_end(&mut f, &mut b).unwrap();
+        let (nome, b) = match nome.as_str() {
+            "ppt/comments/comment1.xml" => ("ppt/comments/modernComment_100_1.xml".to_string(), r#"<p188:cmLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p188="http://schemas.microsoft.com/office/powerpoint/2018/8/main"><p188:cm id="{1}" authorId="{A}" status="resolved"><p188:replyLst><p188:reply id="{2}" authorId="{B}"><p188:txBody><a:bodyPr/><a:p><a:r><a:t>Feito</a:t></a:r></a:p></p188:txBody></p188:reply></p188:replyLst><p188:txBody><a:bodyPr/><a:p><a:r><a:t>Rever </a:t></a:r><a:r><a:t>o título</a:t></a:r></a:p><a:p><a:r><a:t>e a data</a:t></a:r></a:p></p188:txBody></p188:cm></p188:cmLst>"#.as_bytes().to_vec()),
+            "ppt/slides/_rels/slide1.xml.rels" => (nome, String::from_utf8(b).unwrap().replace("comments/comment1.xml", "comments/modernComment_100_1.xml").into_bytes()),
+            _ => (nome, b),
+        };
+        saida.start_file(nome, op).unwrap();
+        std::io::Write::write_all(&mut saida, &b).unwrap();
+    }
+    saida.start_file("ppt/authors.xml", op).unwrap();
+    std::io::Write::write_all(&mut saida, br#"<p188:authorLst xmlns:p188="http://schemas.microsoft.com/office/powerpoint/2018/8/main"><p188:author id="{A}" name="Carla"/><p188:author id="{B}" name="Davi"/></p188:authorLst>"#).unwrap();
+    let bytes = saida.finish().unwrap().into_inner();
+    let lida = pptx::ler(&bytes).unwrap();
+    let r = |autor: &str, texto: &str| Comentario { autor: autor.into(), texto: texto.into(), resolvido: true };
+    assert_eq!(lida.slides[0].comentarios, vec![r("Carla", "Rever o título\ne a data"), r("Davi", "Feito")]);
+}

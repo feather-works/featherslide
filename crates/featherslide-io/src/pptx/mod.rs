@@ -21,7 +21,7 @@ mod transicao;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use featherslide_core::modelo::{Apresentacao, Elemento, Papel, Proporcao, Slide, Sombra, Tipo};
+use featherslide_core::modelo::{Apresentacao, Comentario, Elemento, Papel, Proporcao, Slide, Sombra, Tipo};
 
 use crate::base64;
 use crate::pacote::Pacote;
@@ -179,6 +179,16 @@ fn ligada(rels: &HashMap<String, String>, pasta: &str) -> Option<String> {
     let mut v: Vec<&String> = rels.values().filter(|c| c.contains(pasta)).collect();
     v.sort();
     v.first().map(|c| (*c).clone())
+}
+
+/// Todo o texto dentro do nó, na ordem do arquivo.
+fn texto_corrido(n: &No) -> String {
+    n.filhos.iter().map(|f| if f.nome == crate::xml::TEXTO { f.texto.clone() } else { texto_corrido(f) }).collect()
+}
+
+/// O texto de um `txBody` simples (comentário): um parágrafo `a:p` por linha.
+fn paragrafos(corpo: &No) -> String {
+    corpo.filhos("a:p").map(texto_corrido).collect::<Vec<_>>().join("\n").trim().to_string()
 }
 
 /// O tipo e o índice de uma caixa de layout (`p:ph`), se a forma é uma.
@@ -453,6 +463,7 @@ impl Leitor<'_> {
         }
         animacao::ler(&arvore, &self.spids, &mut elementos);
         let notas = self.notas(&ctx.ligacoes);
+        let comentarios = self.comentarios(&ctx.ligacoes);
         Ok(Slide {
             id: self.novo_id(),
             layout: nome_do_layout(ctx.layout.as_deref()).into(),
@@ -464,7 +475,7 @@ impl Leitor<'_> {
             oculto: arvore.attr("show") == Some("0"),
             transicao: transicao::ler(&arvore),
             secao: String::new(),
-            comentarios: Vec::new(),
+            comentarios,
         })
     }
 
@@ -844,6 +855,42 @@ impl Leitor<'_> {
             opacidade: blip.and_then(|b| b.filho("a:alphaModFix")).and_then(|a| a.num("amt")).map_or(1.0, |v| (v / 100_000.0).clamp(0.0, 1.0) as f32),
             ..Elemento::default()
         }))
+    }
+
+    /// Os comentários do slide: o formato antigo (`p:cm`, autores em `commentAuthors.xml`) e o do
+    /// PowerPoint 365 (`p188:cm` com respostas e "resolvido", autores em `authors.xml`).
+    fn comentarios(&mut self, ligacoes: &HashMap<String, String>) -> Vec<Comentario> {
+        let mut partes: Vec<&String> = ligacoes.values().filter(|c| c.contains("comments/")).collect();
+        partes.sort();
+        let mut autores: HashMap<String, String> = HashMap::new();
+        for (arquivo, no) in [("ppt/commentAuthors.xml", "p:cmAuthor"), ("ppt/authors.xml", "p188:author")] {
+            if let Ok(a) = self.pac.xml(arquivo) {
+                autores.extend(a.filhos(no).filter_map(|n| Some((n.attr("id")?.to_string(), n.attr("name").unwrap_or("").to_string()))));
+            }
+        }
+        let autor = |n: &No| n.attr("authorId").and_then(|id| autores.get(id)).cloned().unwrap_or_default();
+        let mut saida = Vec::new();
+        for parte in partes {
+            let Ok(arvore) = self.pac.xml(parte) else { continue };
+            for cm in arvore.filhos.iter() {
+                match cm.nome.as_str() {
+                    "p:cm" => saida.push(Comentario { autor: autor(cm), texto: cm.filho("p:text").map(texto_corrido).unwrap_or_default(), resolvido: false }),
+                    "p188:cm" => {
+                        let resolvido = cm.attr("status") == Some("resolved");
+                        let texto = |n: &No| n.filho("p188:txBody").map(paragrafos).unwrap_or_default();
+                        saida.push(Comentario { autor: autor(cm), texto: texto(cm), resolvido });
+                        for r in cm.filho("p188:replyLst").into_iter().flat_map(|l| l.filhos("p188:reply")) {
+                            saida.push(Comentario { autor: autor(r), texto: texto(r), resolvido });
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        saida.retain(|c| !c.texto.trim().is_empty());
+        // Teto como o das outras listas lidas de fora (o .fsdz guarda tudo numa coluna de texto).
+        saida.truncate(1000);
+        saida
     }
 
     /// As anotações do apresentador (a caixa de corpo da página de anotações).

@@ -32,6 +32,7 @@ const R_MESTRE: &str = "http://schemas.openxmlformats.org/officeDocument/2006/re
 const R_TEMA: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme";
 const R_IMAGEM: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
 const R_NOTAS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide";
+const R_COMENTARIOS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments";
 const R_MESTRE_NOTAS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster";
 const R_GRAFICO: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart";
 const R_LINK: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink";
@@ -526,6 +527,9 @@ fn slide(sl: &Slide, n: usize, total: usize, midia: &mut Midia, graficos: &mut G
     if !sl.notas.trim().is_empty() {
         ligacoes.push((format!("rId{}", ligacoes.len() + 1), R_NOTAS, format!("../notesSlides/notesSlide{n}.xml")));
     }
+    if !sl.comentarios.is_empty() {
+        ligacoes.push((format!("rId{}", ligacoes.len() + 1), R_COMENTARIOS, format!("../comments/comment{n}.xml")));
+    }
     (xml, rels(&ligacoes))
 }
 
@@ -588,6 +592,9 @@ pub fn gravar(ap: &Apresentacao, hoje: &str) -> Result<Gravado, String> {
     let mut de_fora = 0;
     let mut tipos = String::from(r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Default Extension="bmp" ContentType="image/bmp"/><Default Extension="svg" ContentType="image/svg+xml"/><Default Extension="webp" ContentType="image/webp"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/ppt/theme/theme2.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>"#);
     let mut lista_slides = String::new();
+    // Comentários no formato antigo (`p:cm`), que o LibreOffice também lê: autor = posição em `autores`,
+    // `idx` único por autor. O "resolvido" não existe nesse formato e fica de fora.
+    let mut autores: Vec<(String, usize)> = Vec::new();
     let mut rels_pres: Vec<(String, &str, String)> = vec![("rId1".into(), R_MESTRE, "slideMasters/slideMaster1.xml".into()), ("rId2".into(), R_TEMA, "theme/theme1.xml".into()), ("rId3".into(), R_MESTRE_NOTAS, "notesMasters/notesMaster1.xml".into())];
     for (i, sl) in ap.slides.iter().enumerate() {
         let k = i + 1;
@@ -613,12 +620,38 @@ pub fn gravar(ap: &Apresentacao, hoje: &str) -> Result<Gravado, String> {
             partes.push((format!("ppt/notesSlides/_rels/notesSlide{k}.xml.rels"), r.into_bytes()));
             let _ = write!(tipos, r#"<Override PartName="/ppt/notesSlides/notesSlide{k}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/>"#);
         }
+        if !sl.comentarios.is_empty() {
+            let mut xml = format!(r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:cmLst {NS}>"#);
+            for (j, c) in sl.comentarios.iter().enumerate() {
+                let a = autores.iter().position(|(nome, _)| *nome == c.autor).unwrap_or_else(|| {
+                    autores.push((c.autor.clone(), 0));
+                    autores.len() - 1
+                });
+                autores[a].1 += 1;
+                let _ = write!(xml, r#"<p:cm authorId="{a}" idx="{}"><p:pos x="10" y="{}"/><p:text>{}</p:text></p:cm>"#, autores[a].1, 10 + 100 * j, esc(&c.texto));
+            }
+            xml.push_str("</p:cmLst>");
+            partes.push((format!("ppt/comments/comment{k}.xml"), xml.into_bytes()));
+            let _ = write!(tipos, r#"<Override PartName="/ppt/comments/comment{k}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.comments+xml"/>"#);
+        }
         let rid = format!("rId{}", rels_pres.len() + 1);
         let _ = write!(lista_slides, r#"<p:sldId id="{}" r:id="{rid}"/>"#, 256 + i);
         rels_pres.push((rid, R_SLIDE, format!("slides/slide{k}.xml")));
     }
     for (k, _) in &graficos {
         let _ = write!(tipos, r#"<Override PartName="/ppt/charts/chart{k}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>"#);
+    }
+    if !autores.is_empty() {
+        let mut xml = format!(r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:cmAuthorLst {NS}>"#);
+        for (i, (nome, ultimo)) in autores.iter().enumerate() {
+            let iniciais: String = nome.split_whitespace().filter_map(|p| p.chars().next()).take(3).collect();
+            let _ = write!(xml, r#"<p:cmAuthor id="{i}" name="{}" initials="{}" lastIdx="{ultimo}" clrIdx="{}"/>"#, esc(nome), esc(&iniciais), i % 8);
+        }
+        xml.push_str("</p:cmAuthorLst>");
+        partes.push(("ppt/commentAuthors.xml".into(), xml.into_bytes()));
+        let _ = write!(tipos, r#"<Override PartName="/ppt/commentAuthors.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.commentAuthors+xml"/>"#);
+        let rid = format!("rId{}", rels_pres.len() + 1);
+        rels_pres.push((rid, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/commentAuthors", "commentAuthors.xml".into()));
     }
     tipos.push_str("</Types>");
     let (cx, cy) = (emu(w), emu(h));

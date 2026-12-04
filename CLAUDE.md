@@ -134,6 +134,8 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   fluxograma" (`Sessao::fluxograma_virar`, menu `TipoMenu::Elemento("fluxograma")`). Fotos: `FEATHERSLIDE_CAPTURAR_TELA=fluxograma|fluxograma_decisao|fluxograma_deitado`.
   `.pptx` exportado leva todo `Tipo::Caminho` (conectores, desenho livre, mesclar formas, SVG) como `a:custGeom`
   (`gravar::caminho`; antes iam para `de_fora`), `#SETA` = `a:tailEnd`. Decisão com um caminho só escrito: ele vai ao lado.
+  Comentários dos slides no `.pptx`: lê o formato antigo (`p:cm` + `commentAuthors.xml`) e o do 365 (`p188:cm`, respostas
+  viram comentários seguidos, `status="resolved"`, autores em `authors.xml`); grava o antigo (o LibreOffice lê autor e texto).
   Pendências do loop em `PENDENCIAS.md`.
   **Lançamento sai como v0.5.0** (o usuário vetou 1.0.0 em 02/12); notas em `pacote/notas-0.5.0.md`.
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
