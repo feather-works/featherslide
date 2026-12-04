@@ -649,8 +649,7 @@ impl Sessao {
     /// Devolve o grupo do desenho.
     /// `area`: onde desenhar (de [`Sessao::fluxograma_area`], calculada uma vez ao abrir o editor).
     pub fn fluxograma_previa(&mut self, texto: &str, deitado: bool, grupo: Option<u32>, substituir: Option<u64>, area: [f32; 4]) -> Result<u32, String> {
-        let d = &self.dicas;
-        let fluxo = if d.sim.is_empty() || d.nao.is_empty() { ler(texto)? } else { ler_com(texto, (&d.sim, &d.nao))? };
+        let fluxo = self.fluxograma_ler(texto)?;
         if self.no_mestre {
             return Err("Feche o slide mestre para inserir um fluxograma.".into());
         }
@@ -729,12 +728,27 @@ impl Sessao {
         )
     }
 
+    /// O texto do fluxograma lido com o "Sim"/"Não" da interface.
+    fn fluxograma_ler(&self, texto: &str) -> Result<Fluxo, String> {
+        let d = &self.dicas;
+        if d.sim.is_empty() || d.nao.is_empty() { ler(texto) } else { ler_com(texto, (&d.sim, &d.nao)) }
+    }
+
     /// O passo do fluxograma que a forma `id` é: grupo, texto guardado, deitado, área e índice.
+    /// A área segue o desenho: se a pessoa o arrastou, o 1º passo não está onde o layout o pôs e a
+    /// área anda junto (senão o próximo "+" o puxava de volta).
     fn fluxograma_do_passo(&self, id: u64) -> Option<(u32, String, bool, [f32; 4], usize)> {
         let e = self.slide().elementos.iter().find(|e| e.id == id && e.grupo != 0)?;
         let k = passo_de(e)?;
         let (texto, deitado, area) = self.slide().elementos.iter().filter(|x| x.grupo == e.grupo).find_map(fonte_do_elemento)?;
-        Some((e.grupo, texto, deitado, area?, k))
+        let mut area = area?;
+        let agora = self.slide().elementos.iter().find(|x| x.grupo == e.grupo && passo_de(x) == Some(0));
+        let antes = self.fluxograma_ler(&texto).ok().and_then(|f| elementos(&f, Opcoes { area, deitado }, ("", "", ""), "").into_iter().next());
+        if let (Some(a), Some(b)) = (agora, antes) {
+            area[0] += a.x - b.x;
+            area[1] += a.y - b.y;
+        }
+        Some((e.grupo, texto, deitado, area, k))
     }
 
     /// A forma selecionada, se for um passo de fluxograma (e o sentido dele): é onde o palco põe os "+".
@@ -977,6 +991,15 @@ mod testes {
         let textos: Vec<String> = s.slide().elementos.iter().filter(|e| passo_de(e).is_some()).map(|e| e.texto.clone()).collect();
         assert_eq!(textos, ["Início", "Conferir", "Novo passo", "Fim"]);
         assert_eq!(s.selecao, vec![novo]);
+        // Arrastar o desenho todo e acrescentar: ele fica onde foi posto.
+        let x0: Vec<f32> = s.slide().elementos.iter().filter(|e| passo_de(e).is_some()).map(|e| e.x + e.largura / 2.0).collect();
+        for e in s.slide_mut().elementos.iter_mut().filter(|e| e.grupo != 0) {
+            e.x += 40.0;
+        }
+        let mais = s.fluxograma_acrescentar(novo, false, ("Outro", "?", "Não")).unwrap();
+        let outro = s.slide().elementos.iter().find(|e| e.id == mais).map(|e| e.x + e.largura / 2.0).unwrap();
+        assert!((outro - (x0[2] + 40.0)).abs() < 1.0, "o passo novo entra no lugar arrastado: {outro} vs {}", x0[2] + 40.0);
+        s.desfazer().unwrap();
         // Virar: o mesmo passo segue selecionado, agora deitado, e um Ctrl+Z volta em pé.
         let y = |s: &Sessao| s.slide().elementos.iter().filter(|e| passo_de(e).is_some()).map(|e| e.y).collect::<Vec<_>>();
         s.fluxograma_virar(novo).unwrap();
