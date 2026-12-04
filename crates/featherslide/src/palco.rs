@@ -975,16 +975,19 @@ impl PalcoPrograma {
                 riscar(frame, traco, (2.0, crate::tema::COR_AZUL_ACENTO()));
             }
         }
-        if let Some(e) = self.unico_selecionado(quadro_pintado).filter(|_| self.fluxo_mais.is_none()) {
+        if let Some(e) = self.unico_selecionado(quadro_pintado) {
             let acento = crate::tema::COR_AZUL_ACENTO();
-            let (c, h) = alca_de_giro(e, ox + desloc.0 * escala, oy + desloc.1 * escala, escala);
-            let r = e.rotacao.to_radians();
-            let borda = Point::new(c.x + (e.altura.abs() / 2.0 * escala) * r.sin(), c.y - (e.altura.abs() / 2.0 * escala) * r.cos());
-            riscar(frame, Path::line(borda, h), (1.0, acento));
-            if let Some(c) = Path::circle(h, 6.0) { frame.fill_path(&c, Color::WHITE, FillRule::NonZero); }
-            if let Some(c) = Path::circle(h, 6.0) { traco(frame, &c, 1.5, acento); };
-            // O arco de seta dentro da bolinha: dá a ideia de "girar".
-            if let Some(c) = Path::circle(h, 2.5) { traco(frame, &c, 1.0, acento); };
+            // A alça de girar; o passo de fluxograma não tem (os "+" ficam no lugar dela).
+            if self.fluxo_mais.is_none() {
+                let (c, h) = alca_de_giro(e, ox + desloc.0 * escala, oy + desloc.1 * escala, escala);
+                let r = e.rotacao.to_radians();
+                let borda = Point::new(c.x + (e.altura.abs() / 2.0 * escala) * r.sin(), c.y - (e.altura.abs() / 2.0 * escala) * r.cos());
+                riscar(frame, Path::line(borda, h), (1.0, acento));
+                if let Some(c) = Path::circle(h, 6.0) { frame.fill_path(&c, Color::WHITE, FillRule::NonZero); }
+                if let Some(c) = Path::circle(h, 6.0) { traco(frame, &c, 1.5, acento); };
+                // O arco de seta dentro da bolinha: dá a ideia de "girar".
+                if let Some(c) = Path::circle(h, 2.5) { traco(frame, &c, 1.0, acento); };
+            }
             // Os "+" do fluxograma: um círculo cheio com + (próximo passo) ou com um losango (decisão).
             if let Some(deitado) = self.fluxo_mais {
                 for (b, decisao) in botoes_fluxo(e, ox + desloc.0 * escala, oy + desloc.1 * escala, escala, deitado) {

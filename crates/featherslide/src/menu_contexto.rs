@@ -16,6 +16,8 @@ const ALTURA_ITEM: f32 = 29.0;
 pub enum TipoMenu {
     /// Sobre um elemento (o tipo dele: `tabela`, `grafico`, `texto`…).
     Elemento(String),
+    /// Sobre um passo de fluxograma: o menu dele e os passos anteriores para onde ele pode voltar.
+    Fluxograma { voltas: Vec<(usize, String)> },
     /// Sobre o vazio do slide.
     Vazio,
     /// Sobre uma miniatura (o slide já foi tornado o atual).
@@ -109,6 +111,14 @@ fn itens(tipo: &TipoMenu) -> Vec<Item> {
             Acao(tr("Novo slide"), "Ctrl+M", F::SlideNovo),
             Acao(tr("Editar formas do fundo"), "", F::FundoLiberar),
         ],
+        TipoMenu::Fluxograma { voltas } => {
+            let mut v = itens(&TipoMenu::Elemento("fluxograma".into()));
+            if !voltas.is_empty() {
+                v.push(Sep);
+                v.extend(voltas.iter().take(8).map(|(k, nome)| Item::Sugestao(crate::localidade::trf("Voltar para: {}", &[nome as &dyn std::fmt::Display]), F::FluxogramaVoltar(*k))));
+            }
+            v
+        }
         TipoMenu::Ortografia { sugestoes, base } => {
             let mut v: Vec<Item> = sugestoes.iter().map(|s| Item::Sugestao(s.clone(), F::OrtografiaTrocar(s.clone()))).collect();
             if v.is_empty() {

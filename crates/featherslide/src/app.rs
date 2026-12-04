@@ -1210,13 +1210,25 @@ impl FeatherSlideApp {
                     // `fluxograma_decisao`: e uma decisão acrescentada pelo losango ao lado de "Passo".
                     // `fluxograma_deitado`: a decisão e o desenho virado pelo menu do botão direito.
                     // `fluxograma_longo`: oito passos novos pelo "+" (continua na coluna ao lado em vez de encolher).
-                    if let Ok(t @ ("fluxograma" | "fluxograma_decisao" | "fluxograma_deitado" | "fluxograma_longo")) = std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() {
+                    // `fluxograma_laco`: e o "Não" da decisão voltando para "Passo" (botão direito → Voltar para).
+                    if let Ok(t @ ("fluxograma" | "fluxograma_decisao" | "fluxograma_deitado" | "fluxograma_longo" | "fluxograma_laco")) = std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() {
                         let _ = self.sessao.slide_novo("em_branco");
                         self.editando_id = None;
                         self.inserir_fluxograma();
                         let passo = self.sessao.slide().elementos.iter().find(|e| e.texto == tr("Passo")).map(|e| e.id);
-                        if let (Some(id), "fluxograma_decisao" | "fluxograma_deitado") = (passo, t) {
+                        if let (Some(id), "fluxograma_decisao" | "fluxograma_deitado" | "fluxograma_laco") = (passo, t) {
                             self.fluxo_mais(id, true);
+                        }
+                        if t == "fluxograma_laco" {
+                            self.editando_id = None;
+                            let nao = self.sessao.slide().elementos.iter().find(|e| e.texto == tr("Novo passo")).map(|e| e.id);
+                            if let Some(nao) = nao {
+                                self.sessao.selecionar_por_id(nao);
+                                let k = self.sessao.fluxograma_voltas(nao).into_iter().find(|(_, n)| n == tr("Passo")).map(|v| v.0);
+                                if let Some(k) = k {
+                                    let _ = self.update(Mensagem::Faixa(FaixaMensagem::FluxogramaVoltar(k)));
+                                }
+                            }
                         }
                         if let (Some(mut id), "fluxograma_longo") = (passo, t) {
                             for i in 0..8 {
@@ -1588,7 +1600,7 @@ impl FeatherSlideApp {
                         self.editando_id = None;
                         self.editando_celula = None;
                         let mut tipo = match sobre.and_then(|id| self.sessao.slide().elementos.iter().find(|e| e.id == id)) {
-                            Some(_) if self.sessao.fluxograma_passo_selecionado().is_some() => TipoMenu::Elemento("fluxograma".into()),
+                            Some(e) if self.sessao.fluxograma_passo_selecionado().is_some() => TipoMenu::Fluxograma { voltas: self.sessao.fluxograma_voltas(e.id) },
                             Some(e) => TipoMenu::Elemento(e.tipo.nome().to_string()),
                             None => TipoMenu::Vazio,
                         };
@@ -4149,6 +4161,13 @@ impl FeatherSlideApp {
             FaixaMensagem::Espelhar(horizontal) => {
                 if let Err(e) = self.sessao.selecao_espelhar(horizontal) {
                     self.status = crate::localidade::tr_se_houver(&e).to_string();
+                }
+            }
+            FaixaMensagem::FluxogramaVoltar(alvo) => {
+                if let Some((id, _)) = self.sessao.fluxograma_passo_selecionado() {
+                    if let Err(e) = self.sessao.fluxograma_voltar(id, alvo) {
+                        self.status = crate::localidade::tr_se_houver(&e).to_string();
+                    }
                 }
             }
             FaixaMensagem::FluxogramaSelecionarTudo => {

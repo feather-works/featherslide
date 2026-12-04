@@ -369,6 +369,37 @@ pub fn acrescentar(texto: &str, k: usize, decisao: bool, novos: (&str, &str, &st
     Ok((novo, k_novo))
 }
 
+/// Faz o passo `k` voltar ao passo `alvo` (um laço): a seta que saía de `k` passa a ir para o `alvo`
+/// (`-> Nome` no fim da linha). Pede um nome que só um passo tem (senão a seta iria para o primeiro).
+pub fn voltar(texto: &str, k: usize, alvo: usize) -> Result<String, String> {
+    let f = ler(texto)?;
+    let no = f.nos.get(k).ok_or("Esse passo não está no fluxograma.")?;
+    let nome = f.nos.get(alvo).ok_or("Esse passo não está no fluxograma.")?.texto.trim().to_string();
+    if no.forma == Forma::Decisao || f.nos.iter().filter(|n| mesmo_passo(&nome, &n.texto)).count() != 1 {
+        return Err("Não dá para voltar a esse passo.".into());
+    }
+    let mut linhas: Vec<String> = texto.lines().map(str::to_string).collect();
+    let resto = salto_da_linha(&linhas[no.origem]).map_or(linhas[no.origem].trim_end().to_string(), |(r, _)| r.to_string());
+    linhas[no.origem] = format!("{resto} -> {nome}");
+    let novo = linhas.join("\n");
+    ler(&novo)?;
+    Ok(novo)
+}
+
+/// Os passos anteriores a `k` para onde ele pode voltar: (índice, texto), nomes que só um passo tem.
+pub fn voltas_possiveis(texto: &str, k: usize) -> Vec<(usize, String)> {
+    let Ok(f) = ler(texto) else { return Vec::new() };
+    if f.nos.get(k).is_none_or(|n| n.forma == Forma::Decisao) {
+        return Vec::new();
+    }
+    f.nos[..k.min(f.nos.len())]
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| f.nos.iter().filter(|m| mesmo_passo(&n.texto, &m.texto)).count() == 1)
+        .map(|(i, n)| (i, n.texto.trim().to_string()))
+        .collect()
+}
+
 /// O texto guardado com o que se escreveu nas formas (`mudados`: passo e texto da forma) e sem os
 /// passos `removidos` (uma decisão sai com os caminhos dela). Quem apontava (`->`) para um passo
 /// renomeado segue o nome novo; para um removido, perde o salto.
@@ -841,6 +872,23 @@ impl Sessao {
         Ok(())
     }
 
+    /// Os passos anteriores para onde o passo `id` pode voltar (o menu do botão direito).
+    pub fn fluxograma_voltas(&self, id: u64) -> Vec<(usize, String)> {
+        let Some((grupo, texto, _, _, k)) = self.fluxograma_do_passo(id) else { return Vec::new() };
+        self.fluxograma_texto_atual(grupo, &texto, &[]).map(|t| voltas_possiveis(&t, k)).unwrap_or_default()
+    }
+
+    /// Faz o passo `id` voltar ao passo `alvo` e redesenha, num passo do desfazer.
+    pub fn fluxograma_voltar(&mut self, id: u64, alvo: usize) -> Result<(), String> {
+        let (grupo, texto, deitado, area, k) = self.fluxograma_do_passo(id).ok_or("Selecione uma forma do fluxograma.")?;
+        let area = self.fluxograma_area_atual(grupo, &texto, deitado, area);
+        let novo = voltar(&self.fluxograma_texto_atual(grupo, &texto, &[])?, k, alvo)?;
+        self.fluxograma_previa(&novo, deitado, Some(grupo), None, area)?;
+        self.confirmar_previa();
+        self.selecao = self.slide().elementos.iter().filter(|e| e.grupo == grupo && passo_de(e) == Some(k)).map(|e| e.id).collect();
+        Ok(())
+    }
+
     /// Seleciona o fluxograma inteiro da forma `id` (formas, setas e rótulos): para arrastar ou copiar o
     /// desenho todo, já que clicar num passo pega só ele.
     pub fn fluxograma_selecionar_tudo(&mut self, id: u64) -> bool {
@@ -1010,6 +1058,21 @@ mod testes {
                 assert!(w[0][0] == w[1][0] || w[0][1] == w[1][1], "só trechos retos");
             }
         }
+    }
+
+    #[test]
+    fn passo_volta_a_um_anterior_pelo_menu() {
+        let texto = "Início\nPreparar\nTestar\nFim";
+        assert_eq!(voltas_possiveis(texto, 2), vec![(0, "Início".into()), (1, "Preparar".into())]);
+        let novo = voltar(texto, 2, 1).unwrap();
+        assert_eq!(novo, "Início\nPreparar\nTestar -> Preparar\nFim");
+        let f = ler(&novo).unwrap();
+        assert!(f.ligacoes.iter().any(|l| l.de == 2 && l.para == 1), "a seta volta: {:?}", f.ligacoes);
+        // Trocar o destino de novo troca o salto, não acumula.
+        assert_eq!(voltar(&novo, 2, 0).unwrap(), "Início\nPreparar\nTestar -> Início\nFim");
+        // Nomes repetidos não aparecem (a seta iria para o primeiro deles).
+        assert_eq!(voltas_possiveis("Início\nPasso\nPasso\nFim", 3), vec![(0, "Início".into())]);
+        assert!(voltar("Início\nPasso\nPasso\nFim", 3, 1).is_err());
     }
 
     #[test]

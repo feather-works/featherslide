@@ -194,6 +194,8 @@ pub enum FaixaMensagem {
     FluxogramaVirar,
     /// Menu do botão direito num passo: seleciona o desenho todo (para arrastar ou copiar).
     FluxogramaSelecionarTudo,
+    /// Menu do botão direito num passo: a seta dele volta ao passo `k` (um laço).
+    FluxogramaVoltar(usize),
     InserirIcone(String),
     /// O texto da busca na galeria de ícones.
     BuscaIcones(String),
