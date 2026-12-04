@@ -283,14 +283,15 @@ fn quebrar_caixa(e: &Elemento, texto: &str) -> Quebra {
 const ENCOLHER_ATE: f32 = 0.4;
 
 /// A fração (≤ 1) a que a letra encolhe para o texto caber na altura da caixa, como o "reduzir o
-/// texto ao ultrapassar" do PowerPoint. Só nas caixas do layout (título, subtítulo, corpo): a
-/// caixa livre fica como a pessoa a fez.
+/// texto ao ultrapassar" do PowerPoint. Nas caixas do layout (título, subtítulo, corpo) e nas formas
+/// de um grupo (diagrama, fluxograma), como o SmartArt; a caixa livre e a forma solta ficam como a pessoa as fez.
 pub fn escala_do_texto(e: &Elemento) -> f32 {
     escala_para(e, &e.texto)
 }
 
 fn escala_para(e: &Elemento, texto: &str) -> f32 {
-    if !e.papel.do_layout() || texto.is_empty() || !e.tipo.aceita_texto() || e.tipo == Tipo::WordArt {
+    let no_grupo = e.grupo != 0 && e.tipo != Tipo::Texto;
+    if !(e.papel.do_layout() || no_grupo) || texto.is_empty() || !e.tipo.aceita_texto() || e.tipo == Tipo::WordArt {
         return 1.0;
     }
     let [_, m_cima, _, m_baixo] = e.margens_do_texto();
@@ -574,6 +575,11 @@ mod testes {
         assert_eq!(d.tamanho, 32.0 * f);
         let ultima = d.linhas.last().unwrap();
         assert!(ultima.y <= longo.y + longo.altura, "a última linha fica dentro da caixa");
+        // Forma de diagrama (num grupo) encolhe; a mesma forma solta, não.
+        let forma = Elemento { tipo: Tipo::Retangulo, grupo: 3, ..caixa(Papel::Livre, &longo.texto) };
+        assert!(escala_do_texto(&forma) < 1.0);
+        assert!(desenhar(&forma, &Dicas::default(), true).tamanho < 32.0, "e o desenho usa a letra menor");
+        assert_eq!(escala_do_texto(&Elemento { grupo: 0, ..forma }), 1.0);
         let livre = caixa(Papel::Livre, &longo.texto);
         assert_eq!(escala_do_texto(&livre), 1.0, "caixa livre não encolhe");
         let h = altura_para_caber(&livre).expect("caixa livre cresce");
