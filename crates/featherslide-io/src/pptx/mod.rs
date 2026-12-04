@@ -607,7 +607,8 @@ impl Leitor<'_> {
             espessura,
             texto,
             margem,
-            dados: livre.map(|l| l.0).unwrap_or_default(),
+            // A ponta no fim do traço (`a:tailEnd`) vira a seta que o caminho desenha (`#SETA`).
+            dados: livre.map(|l| if ln.and_then(|l| l.filho("a:tailEnd")).and_then(|t| t.attr("type")).is_some_and(|t| t != "none") { l.0 + "#SETA\n" } else { l.0 }).unwrap_or_default(),
             estilo: texto::estilo(corpo, &heranca, tema, self.escala),
             ajustes: ajustes_da_forma(prst, geom, xfrm),
             sombra: self.sombra(com(&["a:effectLst"]), tema),

@@ -754,6 +754,7 @@ fn pptx_gravado_leva_o_fluxograma_com_setas() {
     let lida = pptx::ler(&g.bytes).unwrap();
     let livres: Vec<_> = lida.slides[1].elementos.iter().filter(|e| e.tipo == Tipo::Caminho).collect();
     assert_eq!(livres.len(), caminhos.len());
+    assert!(livres.iter().all(|e| e.dados.lines().any(|l| l == "#SETA")), "a ponta volta ao reabrir");
     let (a, b) = (&caminhos[0], livres[0]);
     assert!((a.x - b.x).abs() < 0.1 && (a.y - b.y).abs() < 0.1 && (a.largura - b.largura).abs() < 0.1, "{a:?}\n{b:?}");
 }
