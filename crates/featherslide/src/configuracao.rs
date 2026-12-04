@@ -41,6 +41,8 @@ pub struct Configuracao {
     pub gramatica_automatica: bool,
     pub autocorrecao: bool,
     pub capitalizacao: bool,
+    /// Formatar ao digitar: "* " vira marcador, " - " travessão, "->" seta, aspas curvas, "(c)" ©…
+    pub formatar_ao_digitar: bool,
     pub correcoes: HashMap<String, String>,
     pub sinonimos: HashMap<String, String>,
     /// Chave: idioma origem|idioma destino|expressão. Tradução exata pelo glossário local.
@@ -82,7 +84,7 @@ pub fn combo_de(tecla: &Key, m: Modifiers) -> Option<String> {
 impl Default for Configuracao {
     fn default() -> Self {
         Self { auto_salvar: false, intervalo: 5, painel_slides: true, painel_notas: true, recentes: Vec::new(), favoritos: Vec::new(), escuro: true, tema_auto: false, acento: 0, marca_personalizada: None, atalhos: HashMap::new(), barra_propria: true, dois_monitores: true, ortografia_automatica: true, idiomas_ortografia: vec!["pt_BR".into(), "en_US".into()], gramatica_automatica: true,
-            autocorrecao: false, capitalizacao: false,
+            autocorrecao: false, capitalizacao: false, formatar_ao_digitar: true,
             correcoes: [("nao", "não"), ("voce", "você"), ("tbm", "também")].into_iter().map(|(a,b)| (a.into(),b.into())).collect(),
             sinonimos: [("importante", "relevante;significativo"), ("rápido", "veloz;ligeiro"), ("bonito", "belo;formoso"), ("iniciar", "começar;principiar"), ("finalizar", "concluir;terminar")].into_iter().map(|(a,b)| (a.into(),b.into())).collect(),
             traducoes: HashMap::new(), idioma: String::new() }

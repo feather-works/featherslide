@@ -88,6 +88,7 @@ pub enum Msg {
     OrtAuto(bool),
     Autocorrecao(bool),
     Capitalizacao(bool),
+    FormatarAoDigitar(bool),
     Ferramenta(Modo),
     ConfigurarSlide,
     GramAuto(bool),
@@ -326,6 +327,7 @@ impl Estado {
             Secao::Revisao => (texto("config_revisao"), column![
                 linha(texto("autocorrecao"), texto("config_auto_dica"), toggler("", c.autocorrecao).on_toggle(Msg::Autocorrecao)),
                 linha(texto("capital"), texto("config_capital_dica"), toggler("", c.capitalizacao).on_toggle(Msg::Capitalizacao)),
+                linha(tr("Formatar ao digitar"), tr("\"* \" vira marcador, \" - \" travessão, \"->\" seta, \"(c)\" ©, aspas curvas e Enter continua a lista. Backspace logo depois desfaz."), toggler("", c.formatar_ao_digitar).on_toggle(Msg::FormatarAoDigitar)),
                 linha(texto("config_regras"), &format!("{} {}", c.correcoes.len(), texto("config_registros")), opcao(texto("config_gerenciar"), false, Msg::Ferramenta(Modo::Autocorrecao))),
                 linha(texto("dicionario"), texto("config_dicionario_dica"), opcao(texto("config_gerenciar"), false, Msg::Ferramenta(Modo::Dicionario))),
                 linha(texto("sinonimos"), &format!("{} {}", c.sinonimos.len(), texto("config_registros")), opcao(texto("config_gerenciar"), false, Msg::Ferramenta(Modo::Sinonimos))),

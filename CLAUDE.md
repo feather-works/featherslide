@@ -120,6 +120,10 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   Fonte do documento instalada no sistema (não embutida, fora das AFM) é medida pelas larguras dela:
   `desenho::medir_fontes_do_sistema` (em `trocar_sessao` e Reverter) passa os bytes do fontdb a `medida::registrar_embutidas`.
   Limite: acento de maiúscula some em rótulo pequeno em negrito com Atkinson Hyperlegible ("TERRITÓRIO" a 12 pt) — cache de glifos do pelicano.
+  03/12: formatar ao digitar (`ferramentas_texto::formatar`, chamado no fim de `corrigir`; `config.formatar_ao_digitar`, ligado de fábrica,
+  em Configurações ▸ Revisão): "* " → "• ", "- "/" - " → travessão, "--" → "—", "->"/"<--"/"=>"/"<=>" → setas, "(c)/(r)/(tm)", "..." → "…",
+  ½ ¼ ¾, 1º/2ª, aspas curvas; Enter numa linha "• "/"N. " continua a lista e no item vazio a encerra. Backspace logo depois desfaz
+  (`app.troca_automatica`).
   **Lançamento sai como v0.5.0** (o usuário vetou 1.0.0 em 02/12); notas em `pacote/notas-0.5.0.md`.
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no

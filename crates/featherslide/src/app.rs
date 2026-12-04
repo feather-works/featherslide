@@ -186,6 +186,8 @@ pub struct FeatherSlideApp {
     /// x²/x₂ ligado sem trecho marcado: (posição do cursor, nível) para o que for
     /// digitado ali. Mover o cursor desliga, porque a posição deixa de bater.
     pub indice_digitacao: Option<(usize, i8)>,
+    /// A última troca automática ao digitar (texto e cursor antes, texto e cursor depois): Backspace logo em seguida a desfaz.
+    pub troca_automatica: Option<(String, usize, String, usize)>,
     /// Passo do modo de captura (0 = preparar, 1 = fotografar, 2 = feito).
     pub passo_captura: u8,
     pub texto_cor: String,
@@ -527,6 +529,7 @@ impl Default for FeatherSlideApp {
             seletor_cor: None,
             menu_fonte: None,
             indice_digitacao: None,
+            troca_automatica: None,
             passo_captura: 0,
             texto_cor: String::new(),
             hsva_cor: [0.0, 0.0, 0.0, 1.0],
@@ -2186,6 +2189,13 @@ impl FeatherSlideApp {
                             self.ancora_edicao = None;
                             let _ = self.sessao.texto_definir(id, &self.texto_edicao);
                         }
+                        Key::Named(Named::Backspace) if self.troca_automatica.as_ref().is_some_and(|(_, _, t, c)| *t == self.texto_edicao && *c == self.cursor_edicao) => {
+                            if let Some((t, c, _, _)) = self.troca_automatica.take() {
+                                self.texto_edicao = t;
+                                self.cursor_edicao = c;
+                                let _ = self.sessao.texto_digitar(id, &self.texto_edicao);
+                            }
+                        }
                         Key::Named(Named::Backspace) => {
                             if cursor::apagar_antes(&mut self.texto_edicao, &mut self.cursor_edicao) {
                                 let _ = self.sessao.texto_digitar(id, &self.texto_edicao);
@@ -2198,7 +2208,9 @@ impl FeatherSlideApp {
                         }
                         Key::Named(Named::Enter) => {
                             cursor::substituir(&mut self.texto_edicao, &mut self.cursor_edicao, self.ancora_edicao.take(), "\n");
+                            let cru = (self.texto_edicao.clone(), self.cursor_edicao);
                             crate::ferramentas_texto::corrigir(&mut self.texto_edicao, &mut self.cursor_edicao, &self.config);
+                            self.troca_automatica = (cru.0 != self.texto_edicao).then(|| (cru.0, cru.1, self.texto_edicao.clone(), self.cursor_edicao));
                             let _ = self.sessao.texto_digitar(id, &self.texto_edicao);
                         }
                         _ => {
@@ -2209,7 +2221,9 @@ impl FeatherSlideApp {
                                     // O que se digita herda x²/x₂: o ligado no botão ou o da letra anterior.
                                     let nivel = if self.ancora_edicao.is_some() { 0 } else { self.nivel_da_digitacao() };
                                     cursor::substituir(&mut self.texto_edicao, &mut self.cursor_edicao, self.ancora_edicao.take(), &t);
+                                    let cru = (self.texto_edicao.clone(), self.cursor_edicao);
                                     crate::ferramentas_texto::corrigir(&mut self.texto_edicao, &mut self.cursor_edicao, &self.config);
+                                    self.troca_automatica = (cru.0 != self.texto_edicao).then(|| (cru.0, cru.1, self.texto_edicao.clone(), self.cursor_edicao));
                                     if nivel != 0 && inicio < self.cursor_edicao {
                                         let _ = self.sessao.texto_definir_nivelado(id, &self.texto_edicao, inicio, self.cursor_edicao, nivel);
                                     } else {
@@ -3086,6 +3100,7 @@ impl FeatherSlideApp {
             Msg::OrtAuto(b) => self.config.ortografia_automatica = b,
             Msg::Autocorrecao(b) => self.config.autocorrecao = b,
             Msg::Capitalizacao(b) => self.config.capitalizacao = b,
+            Msg::FormatarAoDigitar(b) => self.config.formatar_ao_digitar = b,
             Msg::Ferramenta(modo) => {
                 let tarefa = self.tratar(Mensagem::Faixa(FaixaMensagem::FerramentasTexto(modo)));
                 let fechar = if self.aberta(Janela::Config) { self.alternar(Janela::Config) } else { Task::none() };

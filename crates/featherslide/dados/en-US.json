@@ -1190,6 +1190,8 @@
  "Renomear apresentação": "Rename presentation",
  "Renomear seção": "Rename section",
  "Renomear…": "Rename…",
+ "Formatar ao digitar": "Format as you type",
+ "\"* \" vira marcador, \" - \" travessão, \"->\" seta, \"(c)\" ©, aspas curvas e Enter continua a lista. Backspace logo depois desfaz.": "\"* \" becomes a bullet, \" - \" an em dash, \"->\" an arrow, \"(c)\" ©, curly quotes, and Enter continues the list. Backspace right after undoes it.",
  "Repetir até Esc": "Loop until Esc",
  "Repor ajustes cromáticos, filtros e efeitos ao padrão": "Reset color adjustments, filters and effects to default",
  "Resolução": "Resolution",

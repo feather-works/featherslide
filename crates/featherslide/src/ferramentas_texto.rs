@@ -122,8 +122,94 @@ pub fn corrigir(texto: &mut String, cursor: &mut usize, c: &Configuracao) {
                 *cursor = i + nova.len();
             }
         }
+    }    if c.formatar_ao_digitar {
+        formatar(texto, cursor);
     }
 }
+/// Formatação ao digitar, como no PowerPoint. Só olha o que acabou de ser digitado (antes do cursor).
+pub fn formatar(texto: &mut String, cursor: &mut usize) {
+    if *cursor > texto.len() || !texto.is_char_boundary(*cursor) {
+        return;
+    }
+    let antes = &texto[..*cursor];
+    let Some(ultimo) = antes.chars().next_back() else { return };
+    let anterior = &antes[..antes.len() - ultimo.len_utf8()];
+    let inicio_linha = anterior.rfind('\n').map_or(0, |i| i + 1);
+    let fim = *cursor;
+    let troca: Option<(usize, String)> = match ultimo {
+        // Enter numa lista continua a lista; Enter num item vazio encerra a lista.
+        '\n' => {
+            let linha = &anterior[inicio_linha..];
+            let sem = linha.trim_start();
+            let recuo = &linha[..linha.len() - sem.len()];
+            let numero = sem.split_once(". ").map(|(n, _)| n).filter(|n| (1..=4).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit()));
+            let (proprio, proximo) = if sem.starts_with("• ") {
+                ("•".to_string(), "• ".to_string())
+            } else if let Some(n) = numero.and_then(|n| n.parse::<u32>().ok()) {
+                (format!("{n}."), format!("{}. ", n + 1))
+            } else {
+                return;
+            };
+            if sem.trim_end() == proprio {
+                Some((inicio_linha + recuo.len(), "".to_string()))
+            } else {
+                Some((fim, format!("{recuo}{proximo}")))
+            }
+        }
+        ' ' => {
+            let linha = &anterior[inicio_linha..];
+            let sem = linha.trim_start();
+            if sem == "*" {
+                Some((fim - 2, "• ".to_string()))
+            } else if sem == "-" || anterior.ends_with(" -") {
+                Some((fim - 2, "— ".to_string()))
+            } else if let Some((f, novo)) = [("1/2", "½"), ("1/4", "¼"), ("3/4", "¾")].into_iter().find(|(f, _)| {
+                anterior.strip_suffix(f).is_some_and(|r| !r.ends_with(|c: char| c.is_alphanumeric() || c == '/'))
+            }) {
+                Some((fim - 1 - f.len(), format!("{novo} ")))
+            } else {
+                // 1o → 1º, 2a → 2ª
+                let palavra = &anterior[anterior.rfind(|c: char| !c.is_alphanumeric()).map_or(0, |i| i + anterior[i..].chars().next().map_or(1, char::len_utf8))..];
+                let (num, letra) = palavra.split_at(palavra.char_indices().next_back().map_or(0, |(i, _)| i));
+                if (1..=3).contains(&num.len()) && num.bytes().all(|b| b.is_ascii_digit()) && (letra == "o" || letra == "a") {
+                    Some((fim - 2, if letra == "o" { "º " } else { "ª " }.to_string()))
+                } else {
+                    None
+                }
+            }
+        }
+        '"' | '\'' => {
+            let abre = anterior.chars().next_back().is_none_or(|p| p.is_whitespace() || "([{“‘—–".contains(p));
+            let novo = match (ultimo, abre) {
+                ('"', true) => "“",
+                ('"', false) => "”",
+                (_, true) => "‘",
+                _ => "’",
+            };
+            Some((anterior.len(), novo.to_string()))
+        }
+        '.' | '-' | '>' | ')' => {
+            const TROCAS: [(&str, &str); 13] = [
+                ("(tm)", "™"), ("(TM)", "™"), ("(c)", "©"), ("(C)", "©"), ("(r)", "®"), ("(R)", "®"),
+                ("<=>", "⇔"), ("...", "…"), ("<--", "←"), ("--", "—"), ("—>", "→"), ("->", "→"), ("=>", "⇒"),
+            ];
+            if let Some((de, novo)) = TROCAS.into_iter().find(|(de, _)| {
+                antes.strip_suffix(de).is_some_and(|r| !de.starts_with('(') || !r.ends_with(char::is_alphanumeric))
+            }) {
+                Some((antes.len() - de.len(), novo.to_string()))
+            } else {
+                None
+            }
+        }
+        _ => None,
+    };
+    if let Some((de, novo)) = troca {
+        texto.replace_range(de..fim, &novo);
+        *cursor = de + novo.len();
+    }
+}
+
+
 fn maiuscula(s: &str) -> String {
     let mut cs = s.chars();
     cs.next().map_or_else(String::new, |ch| {
@@ -479,6 +565,24 @@ pub fn sobrepor<'a>(
 mod tests {
     use super::*;
     #[test]
+    fn backspace_logo_depois_desfaz_a_troca_automatica() {
+        let mut app = crate::app::FeatherSlideApp::default();
+        app.em_tela_inicio = false;
+        app.sessao.colar_sem_formatacao("a-").unwrap();
+        app.editando_id = Some(app.sessao.estado().selecao[0]);
+        app.texto_edicao = "a-".into();
+        app.cursor_edicao = 2;
+        let tecla = |app: &mut crate::app::FeatherSlideApp, key: pelicano::Key, text: Option<&str>| {
+            let _ = app.update(Mensagem::Teclado(pelicano::Event::Key { key, text: text.map(Into::into), modifiers: pelicano::Modifiers::default(), pressed: true }));
+        };
+        tecla(&mut app, pelicano::Key::Character(">".into()), Some(">"));
+        assert_eq!(app.texto_edicao, "a→");
+        tecla(&mut app, pelicano::Key::Named(pelicano::NamedKey::Backspace), None);
+        assert_eq!(app.texto_edicao, "a->");
+        tecla(&mut app, pelicano::Key::Named(pelicano::NamedKey::Backspace), None);
+        assert_eq!(app.texto_edicao, "a-");
+    }
+    #[test]
     fn digitacao_corrige_em_um_passo_desfazivel() {
         let mut app = crate::app::FeatherSlideApp::default();
         app.em_tela_inicio = false;
@@ -637,6 +741,42 @@ mod tests {
             serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
         assert_eq!(recuperada.correcoes, c.correcoes);
         assert_eq!(recuperada.sinonimos, c.sinonimos);
+    }
+    #[test]
+    fn formatar_ao_digitar_como_no_powerpoint() {
+        // Digita letra a letra, como no palco.
+        let digitar = |inicio: &str, teclas: &str| {
+            let (mut s, mut i) = (inicio.to_string(), inicio.len());
+            for ch in teclas.chars() {
+                s.insert(i, ch);
+                i += ch.len_utf8();
+                formatar(&mut s, &mut i);
+                assert!(s.is_char_boundary(i) && i <= s.len());
+            }
+            (s, i)
+        };
+        assert_eq!(digitar("", "* item").0, "• item");
+        assert_eq!(digitar("a\n  ", "* b").0, "a\n  • b");
+        assert_eq!(digitar("", "- fala").0, "— fala");
+        assert_eq!(digitar("", "isto - aquilo").0, "isto — aquilo");
+        assert_eq!(digitar("", "a--b").0, "a—b");
+        assert_eq!(digitar("", "a -> b <-- c => d <=> e").0, "a → b ← c ⇒ d ⇔ e");
+        assert_eq!(digitar("", "(c) (r) (tm) f(c) ...").0, "© ® ™ f(c) …");
+        assert_eq!(digitar("", "1/2 x 11/2 1o 2a 10a ab1o você ").0, "½ x 11/2 1º 2ª 10ª ab1o você ");
+        assert_eq!(digitar("", "\"oi\" d'água 'x'").0, "“oi” d’água ‘x’");
+        assert_eq!(digitar("x-y 1-2 ", "").0, "x-y 1-2 ");
+        // Enter continua a lista; Enter no item vazio a encerra.
+        assert_eq!(digitar("• um", "\ndois").0, "• um\n• dois");
+        assert_eq!(digitar("  • um", "\n").0, "  • um\n  • ");
+        assert_eq!(digitar("• um\n• ", "\n").0, "• um\n");
+        assert_eq!(digitar("9. nove", "\n").0, "9. nove\n10. ");
+        assert_eq!(digitar("1. a\n2. ", "\n"), ("1. a\n".to_string(), 5));
+        assert_eq!(digitar("texto", "\n").0, "texto\n");
+        // Desligado, nada muda.
+        let mut s = "* ".to_string();
+        let mut i = 2;
+        corrigir(&mut s, &mut i, &Configuracao { formatar_ao_digitar: false, ..Configuracao::default() });
+        assert_eq!(s, "* ");
     }
     #[test]
     fn regras_respeitam_utf8_e_preservam_sufixo() {
