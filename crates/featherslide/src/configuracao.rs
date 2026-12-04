@@ -43,6 +43,8 @@ pub struct Configuracao {
     pub capitalizacao: bool,
     /// Formatar ao digitar: "* " vira marcador, " - " travessão, "->" seta, aspas curvas, "(c)" ©…
     pub formatar_ao_digitar: bool,
+    /// As últimas cores escolhidas no seletor (a mais nova primeiro, até 8).
+    pub cores_recentes: Vec<String>,
     pub correcoes: HashMap<String, String>,
     pub sinonimos: HashMap<String, String>,
     /// Chave: idioma origem|idioma destino|expressão. Tradução exata pelo glossário local.
@@ -52,7 +54,7 @@ pub struct Configuracao {
 }
 
 /// Os atalhos que se podem regravar: (id, rótulo, padrão).
-pub const ATALHOS: [(&str, &str, &str); 21] = [
+pub const ATALHOS: [(&str, &str, &str); 25] = [
     ("agrupar", "Agrupar / desagrupar", "Ctrl+G"),
     ("slide_novo", "Novo slide", "Ctrl+M"),
     ("duplicar", "Duplicar", "Ctrl+D"),
@@ -74,6 +76,10 @@ pub const ATALHOS: [(&str, &str, &str); 21] = [
     ("do_inicio", "Apresentar do início", "F5"),
     ("do_atual", "Apresentar do slide atual", "Shift+F5"),
     ("ajuda", "Ajuda", "F1"),
+    ("fonte_maior", "Aumentar tamanho da fonte", "Ctrl+Shift+>"),
+    ("fonte_menor", "Diminuir tamanho da fonte", "Ctrl+Shift+<"),
+    ("copiar_formato", "Copiar formatação", "Ctrl+Shift+C"),
+    ("colar_formato", "Colar formatação", "Ctrl+Alt+V"),
 ];
 
 /// A combinação de um evento de tecla em texto (`Ctrl+Shift+S`, `F5`), ou `None` se for só modificador.
@@ -84,7 +90,7 @@ pub fn combo_de(tecla: &Key, m: Modifiers) -> Option<String> {
 impl Default for Configuracao {
     fn default() -> Self {
         Self { auto_salvar: false, intervalo: 5, painel_slides: true, painel_notas: true, recentes: Vec::new(), favoritos: Vec::new(), escuro: true, tema_auto: false, acento: 0, marca_personalizada: None, atalhos: HashMap::new(), barra_propria: true, dois_monitores: true, ortografia_automatica: true, idiomas_ortografia: vec!["pt_BR".into(), "en_US".into()], gramatica_automatica: true,
-            autocorrecao: false, capitalizacao: false, formatar_ao_digitar: true,
+            autocorrecao: false, capitalizacao: true, formatar_ao_digitar: true, cores_recentes: Vec::new(),
             correcoes: [("nao", "não"), ("voce", "você"), ("tbm", "também")].into_iter().map(|(a,b)| (a.into(),b.into())).collect(),
             sinonimos: [("importante", "relevante;significativo"), ("rápido", "veloz;ligeiro"), ("bonito", "belo;formoso"), ("iniciar", "começar;principiar"), ("finalizar", "concluir;terminar")].into_iter().map(|(a,b)| (a.into(),b.into())).collect(),
             traducoes: HashMap::new(), idioma: String::new() }

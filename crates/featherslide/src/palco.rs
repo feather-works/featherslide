@@ -87,7 +87,8 @@ pub enum PalcoMensagem {
     DesenhoLivre(Vec<[f32;2]>),
     CancelarDesenho,
     Clicou { x: f32, y: f32, somar: bool, duplo: bool },
-    Arrastou { dx: f32, dy: f32 },
+    /// Moveu a seleção; com `copia` (Ctrl ao arrastar) move uma cópia e o original fica.
+    Arrastou { dx: f32, dy: f32, copia: bool },
     /// Arrasto de enquadramento da foto dentro da forma de corte.
     ArrastouRecorte { id: u64, dx: f32, dy: f32 },
     /// Zoom da foto dentro da forma de corte pela roda do mouse.
@@ -128,6 +129,10 @@ pub struct PalcoEstado {
     somar: bool,
     ctrl: bool,
     shift: bool,
+    /// Alt ao arrastar: sem ímã nas guias.
+    alt: bool,
+    /// Ctrl apertado sobre um elemento já selecionado: arrastando vira cópia; sem arrastar, tira da seleção.
+    ctrl_sobre_selecionado: bool,
     ultimo_clique: Option<(Instant, Point)>,
     /// O arrasto começou no vazio: desenha e seleciona por área em vez de mover.
     area: bool,
@@ -315,6 +320,11 @@ type Guia = (bool, f32);
 impl PalcoPrograma {
     /// Encaixa o arrasto (`dx`, `dy`, em pontos do slide) nas bordas e centros dos outros elementos e
     /// do slide, até 6 px de distância. Devolve o arrasto ajustado e as guias que acenderam.
+    /// `encaixar`, menos com Alt apertado (arrasto livre).
+    fn encaixar_se(&self, state: &PalcoEstado, quadro: &Quadro, dx: f32, dy: f32, escala: f32) -> (f32, f32, Vec<Guia>) {
+        if state.alt { (dx, dy, Vec::new()) } else { self.encaixar(quadro, dx, dy, escala) }
+    }
+
     fn encaixar(&self, quadro: &Quadro, dx: f32, dy: f32, escala: f32) -> (f32, f32, Vec<Guia>) {
         let caixas: Vec<[f32; 4]> = quadro.elementos.iter().filter(|e| self.selecao.contains(&e.id)).map(|e| [e.x, e.y, e.largura, e.altura]).collect();
         if caixas.is_empty() {
@@ -518,6 +528,7 @@ impl PalcoPrograma {
                 state.somar = m.shift_key() || m.control_key();
                 state.ctrl = m.control_key();
                 state.shift = m.shift_key();
+                state.alt = m.alt_key();
             }
             &Event::Wheel { dx, dy, .. } => {
                 // O pelicano já manda pixels (um passo da roda = 48).
@@ -667,6 +678,11 @@ impl PalcoPrograma {
                         return (Captured::Yes, None);
                     }
                     state.area = !self.caixas.iter().any(|[x, y, w, h]| sx >= *x && sx <= x + w && sy >= *y && sy <= y + h);
+                    state.ctrl_sobre_selecionado = state.ctrl
+                        && self.caixas.iter().zip(&self.ids_caixas).any(|([x, y, w, h], id)| self.selecao.contains(id) && sx >= *x && sx <= x + w && sy >= *y && sy <= y + h);
+                    if state.ctrl_sobre_selecionado {
+                        return (Captured::Yes, None);
+                    }
                     let msg = PalcoMensagem::Clicou {
                         x: (pos.x - ox) / escala,
                         y: (pos.y - oy) / escala,
@@ -771,8 +787,13 @@ impl PalcoPrograma {
                             let msg = PalcoMensagem::Area { x: (x0 - ox) / escala, y: (y0 - oy) / escala, w: (x1 - x0) / escala, h: (y1 - y0) / escala, somar: state.somar };
                             return (Captured::Yes, Some(msg));
                         }
-                        let (dx, dy, _) = self.encaixar(quadro, (fim.x - inicio.x) / escala, (fim.y - inicio.y) / escala, escala);
-                        let msg = PalcoMensagem::Arrastou { dx, dy };
+                        let (dx, dy, _) = self.encaixar_se(state, quadro, (fim.x - inicio.x) / escala, (fim.y - inicio.y) / escala, escala);
+                        let msg = PalcoMensagem::Arrastou { dx, dy, copia: std::mem::take(&mut state.ctrl_sobre_selecionado) };
+                        return (Captured::Yes, Some(msg));
+                    }
+                    if std::mem::take(&mut state.ctrl_sobre_selecionado) {
+                        // Ctrl+clique sem arrastar num selecionado: tira da seleção, como antes.
+                        let msg = PalcoMensagem::Clicou { x: (fim.x - ox) / escala, y: (fim.y - oy) / escala, somar: true, duplo: false };
                         return (Captured::Yes, Some(msg));
                     }
                     if self.pegando_cor && area {
@@ -803,7 +824,7 @@ impl PalcoPrograma {
         // Prévia do arrasto: o motor só é chamado ao soltar.
         let (desloc, guias) = match (state.inicio_arrasto, state.ultimo_ponto) {
             (Some(i), Some(u)) if state.andou && !state.area && state.alca.is_none() && state.girando.is_none() && state.canto_arrasto.is_none() && state.recorte_arrasto.is_none() && state.divisa_arrasto.is_none() => {
-                let (dx, dy, guias) = self.encaixar(quadro, (u.x - i.x) / escala, (u.y - i.y) / escala, escala);
+                let (dx, dy, guias) = self.encaixar_se(state, quadro, (u.x - i.x) / escala, (u.y - i.y) / escala, escala);
                 ((dx, dy), guias)
             }
             _ => ((0.0, 0.0), Vec::new()),

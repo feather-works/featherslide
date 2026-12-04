@@ -1193,6 +1193,26 @@ impl Sessao {
         })
     }
 
+    /// Deixa os selecionados com a largura (`"largura"`) ou a altura (`"altura"`) do primeiro selecionado.
+    pub fn igualar_tamanho(&mut self, medida: &str) -> Result<Mudanca, String> {
+        if self.selecao.len() < 2 {
+            return Err("Selecione dois ou mais elementos para igualar o tamanho.".into());
+        }
+        let largura = match medida {
+            "largura" => true,
+            "altura" => false,
+            _ => return Err(format!("Medida desconhecida: {medida}")),
+        };
+        let primeiro = self.selecao[0];
+        self.editar(move |s| {
+            let alvo = s.slide().elementos.iter().find(|e| e.id == primeiro).map(|e| if largura { e.largura } else { e.altura }).ok_or("Esse elemento não está no slide.")?;
+            for e in s.selecionados_mut() {
+                if largura { e.largura = alvo } else { e.altura = alvo }
+            }
+            Ok((vec![s.atual], false))
+        })
+    }
+
     /// Esconde (ou mostra de novo) o elemento `id`.
     pub fn elemento_ocultar(&mut self, id: u64, oculto: bool) -> Result<Mudanca, String> {
         self.editar(|s| {

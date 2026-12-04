@@ -546,12 +546,14 @@ pub fn organizar<'a>(c: &Contexto) -> Element<'a, Msg> {
                 alinhar("alinhar_centro", tr("Centralizar na horizontal"), "centro"),
                 alinhar("alinhar_direita", tr("Alinhar à direita"), "direita"),
                 botao("arrows-horizontal", tr("Distribuir na horizontal (3 ou mais)"), Msg::Distribuir("h"), 3),
+                botao("arrow-autofit-width", tr("Mesma largura (a do primeiro selecionado)"), Msg::IgualarTamanho("largura"), 2),
             ].spacing(2),
             row![
                 alinhar("alinhar_topo", tr("Alinhar ao topo"), "topo"),
                 alinhar("alinhar_meio", tr("Centralizar na vertical"), "meio"),
                 alinhar("alinhar_base", tr("Alinhar à base"), "base"),
                 botao("arrows-vertical", tr("Distribuir na vertical (3 ou mais)"), Msg::Distribuir("v"), 3),
+                botao("arrow-autofit-height", tr("Mesma altura (a do primeiro selecionado)"), Msg::IgualarTamanho("altura"), 2),
             ].spacing(2),
             row![
                 modo("file", tr("Ao slide"), true),

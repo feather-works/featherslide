@@ -143,8 +143,8 @@ pub fn formatar(texto: &mut String, cursor: &mut usize) {
             let sem = linha.trim_start();
             let recuo = &linha[..linha.len() - sem.len()];
             let numero = sem.split_once(". ").map(|(n, _)| n).filter(|n| (1..=4).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit()));
-            let (proprio, proximo) = if sem.starts_with("• ") {
-                ("•".to_string(), "• ".to_string())
+            let (proprio, proximo) = if let Some(m) = MARCADORES.iter().find(|m| sem.starts_with(*m)) {
+                (m.trim_end().to_string(), m.to_string())
             } else if let Some(n) = numero.and_then(|n| n.parse::<u32>().ok()) {
                 (format!("{n}."), format!("{}. ", n + 1))
             } else {
@@ -209,6 +209,67 @@ pub fn formatar(texto: &mut String, cursor: &mut usize) {
     }
 }
 
+
+/// Marcadores por nível da lista: Tab desce um nível, Shift+Tab sobe.
+pub const MARCADORES: [&str; 3] = ["• ", "◦ ", "▪ "];
+
+/// Backspace logo depois do marcador ("• ", "◦ ", "▪ " ou "N. "): apaga o marcador inteiro. Devolve se apagou.
+pub fn apagar_marcador(texto: &mut String, cursor: &mut usize) -> bool {
+    if *cursor > texto.len() || !texto.is_char_boundary(*cursor) {
+        return false;
+    }
+    let inicio = texto[..*cursor].rfind('\n').map_or(0, |i| i + 1);
+    let antes = &texto[inicio..*cursor];
+    let sem = antes.trim_start_matches(' ');
+    let numero = sem.strip_suffix(". ").is_some_and(|n| (1..=4).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit()));
+    if !(MARCADORES.contains(&sem) || numero) {
+        return false;
+    }
+    let de = *cursor - sem.len();
+    texto.replace_range(de..*cursor, "");
+    *cursor = de;
+    true
+}
+
+/// Tab (ou Shift+Tab, `subir`) na linha do cursor: numa linha de lista muda o recuo e o marcador do nível;
+/// fora de lista, Tab põe quatro espaços no cursor. Devolve se mudou.
+pub fn nivel_da_lista(texto: &mut String, cursor: &mut usize, subir: bool) -> bool {
+    if *cursor > texto.len() || !texto.is_char_boundary(*cursor) {
+        return false;
+    }
+    let inicio = texto[..*cursor].rfind('\n').map_or(0, |i| i + 1);
+    let fim = texto[inicio..].find('\n').map_or(texto.len(), |i| inicio + i);
+    let linha = &texto[inicio..fim];
+    let sem = linha.trim_start_matches(' ');
+    let recuo = linha.len() - sem.len();
+    let numerada = sem.split_once(". ").is_some_and(|(n, _)| (1..=4).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit()));
+    let marcador = MARCADORES.iter().position(|m| sem.starts_with(m));
+    if marcador.is_none() && !numerada {
+        if subir {
+            return false;
+        }
+        texto.insert_str(*cursor, "    ");
+        *cursor += 4;
+        return true;
+    }
+    let novo_recuo = if subir { recuo.saturating_sub(4) } else { recuo + 4 };
+    if novo_recuo == recuo {
+        return false;
+    }
+    let nivel = (novo_recuo / 4).min(MARCADORES.len() - 1);
+    let resto = match marcador {
+        Some(m) => format!("{}{}", MARCADORES[nivel], &sem[MARCADORES[m].len()..]),
+        None => sem.to_string(),
+    };
+    let nova = format!("{}{resto}", " ".repeat(novo_recuo));
+    let deslocamento = nova.len() as isize - linha.len() as isize;
+    texto.replace_range(inicio..fim, &nova);
+    *cursor = ((*cursor as isize + deslocamento).max(inicio as isize) as usize).min(inicio + nova.len());
+    while !texto.is_char_boundary(*cursor) {
+        *cursor -= 1;
+    }
+    true
+}
 
 fn maiuscula(s: &str) -> String {
     let mut cs = s.chars();
@@ -736,11 +797,39 @@ mod tests {
     #[test]
     fn configuracao_antiga_carrega_e_preserva_regras_novas() {
         let c: Configuracao = serde_json::from_str("{\"escuro\":false}").unwrap();
-        assert!(!c.autocorrecao && !c.capitalizacao);
+        assert!(!c.autocorrecao && c.capitalizacao);
         let recuperada: Configuracao =
             serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
         assert_eq!(recuperada.correcoes, c.correcoes);
         assert_eq!(recuperada.sinonimos, c.sinonimos);
+    }
+    #[test]
+    fn tab_muda_o_nivel_da_lista() {
+        let tab = |t: &str, c: usize, subir: bool| {
+            let (mut s, mut i) = (t.to_string(), c);
+            nivel_da_lista(&mut s, &mut i, subir);
+            (s, i)
+        };
+        let t = "• a\n• bê";
+        let fim = t.len();
+        assert_eq!(tab(t, fim, false), ("• a\n    ◦ bê".to_string(), fim + 4));
+        assert_eq!(tab("• a\n    ◦ b", 13, true), ("• a\n• b".to_string(), 9));
+        assert_eq!(tab("• a", 4, true), ("• a".to_string(), 4));
+        assert_eq!(tab("1. a", 4, false), ("    1. a".to_string(), 8));
+        assert_eq!(tab("ab", 1, false), ("a    b".to_string(), 5));
+        let apagar = |t: &str, c: usize| {
+            let (mut s, mut i) = (t.to_string(), c);
+            let apagou = apagar_marcador(&mut s, &mut i);
+            (s, i, apagou)
+        };
+        assert_eq!(apagar("a\n  • x", 8), ("a\n  x".to_string(), 4, true));
+        assert_eq!(apagar("12. ", 4), (String::new(), 0, true));
+        assert_eq!(apagar("• x", 5), ("• x".to_string(), 5, false));
+        assert_eq!(apagar("• x", 4), ("x".to_string(), 0, true));
+        // Enter num subnível continua no mesmo nível.
+        let (mut s, mut i) = ("    ◦ b\n".to_string(), "    ◦ b\n".len());
+        formatar(&mut s, &mut i);
+        assert_eq!(s, "    ◦ b\n    ◦ ");
     }
     #[test]
     fn formatar_ao_digitar_como_no_powerpoint() {
@@ -794,7 +883,7 @@ mod tests {
     fn capitalizacao_e_regras_sao_opcionais() {
         let mut s = "voce ".to_string();
         let mut i = s.len();
-        corrigir(&mut s, &mut i, &Configuracao::default());
+        corrigir(&mut s, &mut i, &Configuracao { capitalizacao: false, ..Configuracao::default() });
         assert_eq!(s, "voce ");
         let c = Configuracao {
             capitalizacao: true,

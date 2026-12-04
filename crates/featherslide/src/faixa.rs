@@ -321,6 +321,8 @@ pub enum FaixaMensagem {
     AlinharEntreSi(&'static str),
     /// Distribui com o mesmo espaço (`h` ou `v`).
     Distribuir(&'static str),
+    /// Igualar a largura ou a altura dos selecionados à do primeiro.
+    IgualarTamanho(&'static str),
     SlideMover(i32),
     /// Manda a seleção para o fundo.
     SelecaoParaFundo,

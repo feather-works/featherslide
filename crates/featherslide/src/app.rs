@@ -188,6 +188,8 @@ pub struct FeatherSlideApp {
     pub indice_digitacao: Option<(usize, i8)>,
     /// A última troca automática ao digitar (texto e cursor antes, texto e cursor depois): Backspace logo em seguida a desfaz.
     pub troca_automatica: Option<(String, usize, String, usize)>,
+    /// A formatação guardada por "Copiar formatação" (Ctrl+Shift+C), aplicada por "Colar formatação".
+    pub formato_copiado: Option<featherslide_core::ferramentas_texto::Pincel>,
     /// Passo do modo de captura (0 = preparar, 1 = fotografar, 2 = feito).
     pub passo_captura: u8,
     pub texto_cor: String,
@@ -530,6 +532,7 @@ impl Default for FeatherSlideApp {
             menu_fonte: None,
             indice_digitacao: None,
             troca_automatica: None,
+            formato_copiado: None,
             passo_captura: 0,
             texto_cor: String::new(),
             hsva_cor: [0.0, 0.0, 0.0, 1.0],
@@ -1630,8 +1633,21 @@ impl FeatherSlideApp {
                         } else { self.sessao.elemento_geometria(id, [x, y, w, h]) };
                         if let Err(e) = resultado { self.status = e; }
                     }
-                    PalcoMensagem::Arrastou { dx, dy } => {
+                    PalcoMensagem::Arrastou { dx, dy, copia: false } => {
                         let _ = self.sessao.selecao_mover(dx, dy);
+                    }
+                    PalcoMensagem::Arrastou { dx, dy, copia: true } => {
+                        // A cópia nasce deslocada pelo colar; leva-a até onde o mouse soltou, num passo só do desfazer.
+                        let canto = |s: &featherslide_core::sessao::Sessao| s.estado().selecao.first().and_then(|id| s.slide().elementos.iter().find(|e| e.id == *id)).map(|e| (e.x, e.y));
+                        let marca = self.sessao.marca_desfazer();
+                        if let Some((x0, y0)) = canto(&self.sessao) {
+                            if self.sessao.selecao_duplicar().is_ok() {
+                                if let Some((x1, y1)) = canto(&self.sessao) {
+                                    let _ = self.sessao.selecao_mover(x0 + dx - x1, y0 + dy - y1);
+                                }
+                            }
+                        }
+                        self.sessao.juntar_desfazer_desde(marca);
                     }
                     PalcoMensagem::ArrastouRecorte { id, dx, dy } => {
                         if let Some(el) = self.sessao.slide().elementos.iter().find(|e| e.id == id) {
@@ -1931,6 +1947,23 @@ impl FeatherSlideApp {
                 }
             }
             Mensagem::ArquivoEscolhidoParaAbrir(Some(p)) => {
+                // Foto ou SVG solto na janela entra no slide; só apresentação abre como documento.
+                let ext = p.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
+                if !self.em_tela_inicio && ext == "svg" {
+                    return Task::perform(async move {
+                        Some(tokio::task::spawn_blocking(move || {
+                            let bytes = std::fs::read(p).map_err(|e| crate::localidade::trf("Erro ao ler SVG: {}", &[&e]))?;
+                            featherslide_io::svg::importar(&bytes)
+                        }).await.unwrap_or_else(|e| Err(crate::localidade::trf("Erro ao importar SVG: {}", &[&e]))))
+                    }, Mensagem::SvgLido);
+                }
+                if !self.em_tela_inicio && ["png", "jpg", "jpeg", "gif", "webp", "bmp"].contains(&ext.as_str()) {
+                    return Task::perform(async move {
+                        tokio::task::spawn_blocking(move || {
+                            crate::imagem_arquivo::ler(&p).map(|(tipo, bytes, w, h)| (base64::para_data_url(tipo, &bytes), w as f32, h as f32))
+                        }).await.ok()
+                    }, Mensagem::ImagemLida);
+                }
                 if let Err(e) = self.abrir_documento(p, false) { self.status = e; }
             }
             Mensagem::ArquivoEscolhidoParaAbrir(None) => {}
@@ -2177,6 +2210,13 @@ impl FeatherSlideApp {
                         self.cursor_edicao = cursor::mover(&self.texto_edicao, self.cursor_edicao, m, disp.as_ref());
                         return Task::none();
                     }
+                    if let Key::Named(Named::Tab) = key {
+                        self.ancora_edicao = None;
+                        if crate::ferramentas_texto::nivel_da_lista(&mut self.texto_edicao, &mut self.cursor_edicao, modifiers.shift_key()) {
+                            let _ = self.sessao.texto_digitar(id, &self.texto_edicao);
+                        }
+                        return Task::none();
+                    }
                     match key {
                         Key::Named(Named::Escape) => {
                             self.editando_id = None;
@@ -2195,6 +2235,10 @@ impl FeatherSlideApp {
                                 self.cursor_edicao = c;
                                 let _ = self.sessao.texto_digitar(id, &self.texto_edicao);
                             }
+                        }
+                        Key::Named(Named::Backspace) if selecao.is_none() && crate::ferramentas_texto::apagar_marcador(&mut self.texto_edicao, &mut self.cursor_edicao) => {
+                            self.troca_automatica = None;
+                            let _ = self.sessao.texto_digitar(id, &self.texto_edicao);
                         }
                         Key::Named(Named::Backspace) => {
                             if cursor::apagar_antes(&mut self.texto_edicao, &mut self.cursor_edicao) {
@@ -2332,6 +2376,8 @@ impl FeatherSlideApp {
                     return self.tratar_faixa(FaixaMensagem::ColarSemFormatacao);
                 }
                 if let Some(combo) = combo_de(&key, modifiers) {
+                    // Com Shift, o teclado pode mandar "." e "," em vez de ">" e "<".
+                    let combo = match combo.as_str() { "Ctrl+Shift+." => "Ctrl+Shift+>".to_string(), "Ctrl+Shift+," => "Ctrl+Shift+<".to_string(), _ => combo };
                     if let Some(id) = self.config.comando_de(&combo) {
                         let faixa = match id {
                             "slide_novo" => Some(FaixaMensagem::SlideNovo),
@@ -2354,6 +2400,18 @@ impl FeatherSlideApp {
                             "novo" => Some(FaixaMensagem::Novo),
                             "do_inicio" => Some(FaixaMensagem::Apresentar),
                             "do_atual" => Some(FaixaMensagem::ApresentarDoAtual),
+                            "fonte_maior" => Some(FaixaMensagem::AumentarFonte),
+                            "fonte_menor" => Some(FaixaMensagem::DiminuirFonte),
+                            "copiar_formato" => {
+                                match self.sessao.pincel_capturar() {
+                                    Ok(p) => { self.formato_copiado = Some(p); self.status = tr("Formatação copiada: selecione e use Colar formatação.").into(); }
+                                    Err(e) => self.status = e,
+                                }
+                                return Task::none();
+                            }
+                            "colar_formato" => {
+                                return self.colar_formato();
+                            }
                             _ => None,
                         };
                         if let Some(f) = faixa {
@@ -4115,6 +4173,11 @@ impl FeatherSlideApp {
                     self.status = e;
                 }
             }
+            FaixaMensagem::IgualarTamanho(medida) => {
+                if let Err(e) = self.sessao.igualar_tamanho(medida) {
+                    self.status = e;
+                }
+            }
             FaixaMensagem::Distribuir(eixo) => {
                 if let Err(e) = self.sessao.distribuir(eixo) {
                     self.status = e;
@@ -4575,6 +4638,16 @@ impl FeatherSlideApp {
                 }
             }
             FaixaMensagem::FecharSeletorCor => {
+                if let Some(alvo) = self.seletor_cor {
+                    let cor = self.cor_do_alvo(alvo);
+                    if crate::seletor_cor::hex_valido(&cor) {
+                        let recentes = &mut self.config.cores_recentes;
+                        recentes.retain(|c| !c.eq_ignore_ascii_case(&cor));
+                        recentes.insert(0, cor);
+                        recentes.truncate(8);
+                        self.config.gravar();
+                    }
+                }
                 self.seletor_cor = None;
                 self.conta_gotas = None;
                 self.sessao.confirmar_previa();
@@ -4704,6 +4777,22 @@ impl FeatherSlideApp {
             }
             FaixaMensagem::InserirSvg | FaixaMensagem::ConverterSvg | FaixaMensagem::ExportarSvg | FaixaMensagem::ExportarGraficoSvg => return self.tratar_vetores(msg),
         }
+        Task::none()
+    }
+
+    /// Aplica a formatação copiada em todos os elementos selecionados, num passo só do desfazer.
+    pub(crate) fn colar_formato(&mut self) -> Task<Mensagem> {
+        let Some(p) = self.formato_copiado.clone() else {
+            self.status = tr("Copie uma formatação antes (Ctrl+Shift+C).").into();
+            return Task::none();
+        };
+        let marca = self.sessao.marca_desfazer();
+        for id in self.sessao.estado().selecao.clone() {
+            if let Err(e) = self.sessao.pincel_aplicar(id, &p) {
+                self.status = e;
+            }
+        }
+        self.sessao.juntar_desfazer_desde(marca);
         Task::none()
     }
 
@@ -4845,7 +4934,7 @@ impl FeatherSlideApp {
             None => tela,
         };
         let tela = match self.seletor_cor {
-            Some(alvo) => crate::seletor_cor::sobrepor(tela, alvo, &self.cor_do_alvo(alvo), self.hsva_cor, &self.texto_cor, self.conta_gotas == Some(alvo), self.tamanho_janela.width),
+            Some(alvo) => crate::seletor_cor::sobrepor(tela, alvo, &self.cor_do_alvo(alvo), self.hsva_cor, &self.texto_cor, self.conta_gotas == Some(alvo), self.tamanho_janela.width, &self.config.cores_recentes),
             None => tela,
         };
         let tela = match self.galeria_figuras {

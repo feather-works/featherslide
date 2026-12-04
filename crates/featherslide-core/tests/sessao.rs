@@ -522,6 +522,22 @@ fn alinhar_entre_si_e_distribuir() {
 }
 
 #[test]
+fn igualar_largura_e_altura_ao_primeiro() {
+    let mut s = Sessao::default();
+    s.slide_novo("em_branco").unwrap();
+    for (w, h) in [(80.0, 30.0), (50.0, 90.0)] {
+        s.elemento_inserir(Tipo::Retangulo, Some([10.0, 10.0, w, h]), None).unwrap();
+    }
+    s.selecionar_tudo();
+    let primeiro = s.estado().selecao[0];
+    let (w0, h0) = s.slide().elementos.iter().find(|e| e.id == primeiro).map(|e| (e.largura, e.altura)).unwrap();
+    s.igualar_tamanho("largura").unwrap();
+    s.igualar_tamanho("altura").unwrap();
+    assert!(s.slide().elementos.iter().filter(|e| e.tipo == Tipo::Retangulo).all(|e| e.largura == w0 && e.altura == h0));
+    assert!(s.igualar_tamanho("lado").is_err());
+}
+
+#[test]
 fn secao_dos_slides_junta_e_nomeia() {
     let mut s = Sessao::default();
     for _ in 0..4 {

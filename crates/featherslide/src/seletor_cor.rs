@@ -197,6 +197,7 @@ pub fn sobrepor<'a>(
     texto_hex: &str,
     conta_gotas: bool,
     largura_janela: f32,
+    recentes: &[String],
 ) -> Element<'a, Mensagem> {
     const LARGURA: f32 = 264.0;
     let (nome, titulo) = match alvo {
@@ -231,9 +232,9 @@ pub fn sobrepor<'a>(
         .into()
     };
 
-    let prontas = row(PRONTAS.iter().map(|hex| {
-        let c = cor(hex);
-        let escolhida = atual.eq_ignore_ascii_case(hex);
+    let bolinhas = |lista: Vec<String>| row(lista.into_iter().map(|hex| {
+        let c = cor(&hex);
+        let escolhida = atual.eq_ignore_ascii_case(&hex);
         Element::from(
             button(Space::new(Length::Fixed(16.0), Length::Fixed(16.0)))
                 .padding(0)
@@ -242,10 +243,16 @@ pub fn sobrepor<'a>(
                     border: Border { color: if escolhida { COR_AZUL_ACENTO() } else { COR_BORDA() }, width: if escolhida { 2.0 } else { 1.0 }, radius: [8.0; 4] },
                     ..Style::default()
                 })
-                .on_press(FaixaMensagem::CorEscolhida(alvo, hex.to_string())),
+                .on_press(FaixaMensagem::CorEscolhida(alvo, hex)),
         )
     }))
     .spacing(4);
+    let prontas = bolinhas(PRONTAS.iter().map(|h| h.to_string()).collect());
+    let recentes: Element<'a, FaixaMensagem> = if recentes.is_empty() {
+        Space::new(0.0, 0.0).into()
+    } else {
+        column![text(tr("Usadas há pouco")).size(10).color(COR_TEXTO_MUTED()), bolinhas(recentes.to_vec())].spacing(4).into()
+    };
 
     let conteudo = column![
         text(titulo).size(12).color(COR_TEXTO_MUTED()),
@@ -267,6 +274,7 @@ pub fn sobrepor<'a>(
         ]
         .spacing(6),
         prontas,
+        recentes,
         row![
             button(text(tr("Sem cor")).size(12)).padding([3, 8]).style(estilo_botao_pequeno(atual.is_empty())).on_press(FaixaMensagem::CorEscolhida(alvo, String::new())),
             Space::new(Length::FILL, 0.0),
