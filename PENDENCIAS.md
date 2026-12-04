@@ -7,8 +7,9 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
 - **Fluxograma deitado com 6+ passos:** a letra vai a 8 pt, e o palco a 100 % desenha no mínimo de
   leitura (maior que a medida); um rótulo comprido ("Pedir ao fornecedor") raspa na borda da caixa.
   Na apresentação e no PDF cabe. Saída: medir pela largura da caixa e quebrar em duas linhas.
-- **Fluxograma:** o erro "Não achei o passo …" e o "Sim"/"Não" automático (decisão com um caminho só)
-  ficam em português na interface em inglês/espanhol.
+- **Ortografia x idioma da interface:** com a interface em inglês, o corretor (em pt-BR) sublinha em
+  vermelho todo texto em inglês do slide (visto no fluxograma de exemplo). Conferir se o idioma do
+  corretor deveria seguir o da interface quando o documento não diz o seu.
 - **Fluxograma no `.pptx`:** sai como formas e caminhos soltos (sem conector nativo nem a ponta como
   `tailEnd`); conferir no PowerPoint/LibreOffice.
 - **Loop / ChatGPT:** o Chrome não abre `file://` e o `upload_image` só aceita fotos tiradas no

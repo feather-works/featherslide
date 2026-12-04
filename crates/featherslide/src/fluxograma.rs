@@ -79,6 +79,14 @@ pub fn view(e: &Estado) -> Element<'_, Mensagem> {
         .into()
 }
 
+/// O erro do leitor na língua da interface (o do salto leva o nome do passo no meio).
+fn traduzir_erro(erro: &str) -> String {
+    match erro.strip_prefix("Não achei o passo \"").and_then(|r| r.split_once("\" (do")) {
+        Some((alvo, _)) => crate::localidade::trf("Não achei o passo \"{}\" (do \"-> {}\").", &[&alvo, &alvo]),
+        None => crate::localidade::tr_se_houver(erro).to_string(),
+    }
+}
+
 impl crate::app::FeatherSlideApp {
     /// Abre o painel: com um fluxograma selecionado, para editá-lo; com uma caixa de texto, para
     /// convertê-la; sem nada, com o exemplo.
@@ -113,7 +121,7 @@ impl crate::app::FeatherSlideApp {
                 e.desenhado = texto;
             }
             // O desenho anterior fica no slide; o painel diz o que falta.
-            Err(erro) => e.erro = crate::localidade::tr_se_houver(&erro).to_string(),
+            Err(erro) => e.erro = traduzir_erro(&erro),
         }
     }
 
@@ -167,6 +175,7 @@ mod testes {
         app.fluxograma.as_mut().unwrap().texto.set_text("A\nB -> Nada");
         let _ = app.tratar_fluxograma(Msg::Mudou);
         assert!(!app.fluxograma.as_ref().unwrap().erro.is_empty(), "o erro aparece no painel");
+        assert!(app.fluxograma.as_ref().unwrap().erro.contains("\"Nada\""), "o nome do passo passa pela tradução");
         assert_eq!(app.sessao.slide().elementos.len(), n, "o desenho anterior fica");
         let _ = app.tratar_fluxograma(Msg::Cancelar);
         assert_eq!(app.sessao.slide().elementos.len(), antes, "cancelar devolve o slide");

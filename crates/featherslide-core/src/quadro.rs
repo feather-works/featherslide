@@ -25,6 +25,9 @@ pub struct Dicas {
     pub corpo: String,
     /// A data de hoje no fuso da pessoa (`dd/mm/aaaa`), para o rodapé; vazia = a do relógio UTC.
     pub hoje: String,
+    /// Os nomes dos caminhos que o fluxograma põe sozinho ("Sim"/"Não"); vazios = em português.
+    pub sim: String,
+    pub nao: String,
 }
 
 /// Uma linha de texto pronta: o texto e onde fica a linha de base, em pontos do slide.

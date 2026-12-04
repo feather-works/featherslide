@@ -79,7 +79,7 @@ fn rotulo(t: &str) -> Option<(String, String)> {
         .then(|| (a.to_string(), b.trim().to_string()))
 }
 
-fn sequencia(linhas: &mut Vec<Linha>, i: &mut usize, base: usize) -> Vec<Bloco> {
+fn sequencia(linhas: &mut Vec<Linha>, i: &mut usize, base: usize, sim_nao: (&str, &str)) -> Vec<Bloco> {
     let mut saida = Vec::new();
     while *i < linhas.len() && linhas[*i].recuo >= base {
         let recuo = linhas[*i].recuo;
@@ -107,9 +107,9 @@ fn sequencia(linhas: &mut Vec<Linha>, i: &mut usize, base: usize) -> Vec<Bloco> 
                     (nome, dentro + 1)
                 }
                 // Sem nome, a própria linha abre o caminho (com `dentro + 1` ela não era lida e o laço não andava).
-                None => (if ramos.is_empty() { "Sim".into() } else { "Não".into() }, dentro),
+                None => (if ramos.is_empty() { sim_nao.0.into() } else { sim_nao.1.into() }, dentro),
             };
-            let passos = sequencia(linhas, i, base);
+            let passos = sequencia(linhas, i, base, sim_nao);
             ramos.push((nome, passos));
         }
         saida.push(Bloco::Decisao { texto, ramos });
@@ -163,6 +163,7 @@ struct Montagem {
     /// (de, para): `para` fica abaixo de `de` mesmo sem seta entre eles (o passo depois de uma decisão
     /// fica abaixo de todos os caminhos dela, inclusive os que voltam).
     abaixo: Vec<(usize, usize)>,
+    sim_nao: (String, String),
 }
 
 impl Montagem {
@@ -209,10 +210,9 @@ impl Montagem {
                     }
                     bloco_anterior = n..self.fluxo.nos.len();
                     if ramos.len() < 2 {
-                        let outro = match ramos.first().map(|r| normalizar(&r.0)) {
-                            Some(r) if r == "nao" || r == "no" => "Sim",
-                            Some(_) => "Não",
-                            None => "",
+                        let outro = match ramos.first() {
+                            Some(r) => oposto(&r.0, &self.sim_nao),
+                            None => String::new(),
                         };
                         pendentes.push((n, outro.to_string()));
                     }
@@ -224,8 +224,31 @@ impl Montagem {
     }
 }
 
-/// Lê o texto do fluxograma. Erro em português quando algo não fecha (salto para passo que não existe…).
+/// O nome do outro caminho de uma decisão com um só escrito: na língua do que foi escrito
+/// ("No" → "Yes"), senão na da interface (`sim_nao`).
+fn oposto(escrito: &str, sim_nao: &(String, String)) -> String {
+    let (sim, nao) = (normalizar(&sim_nao.0), normalizar(&sim_nao.1));
+    let par = match normalizar(escrito).as_str() {
+        r if r == nao => sim_nao.0.as_str(),
+        r if r == sim => sim_nao.1.as_str(),
+        "nao" => "Sim",
+        "no" => "Yes",
+        "sim" => "Não",
+        "yes" => "No",
+        "si" => "No",
+        _ => sim_nao.1.as_str(),
+    };
+    par.to_string()
+}
+
+/// Lê o texto do fluxograma com os caminhos automáticos em português.
 pub fn ler(texto: &str) -> Result<Fluxo, String> {
+    ler_com(texto, ("Sim", "Não"))
+}
+
+/// Lê o texto do fluxograma; `sim_nao` dá o nome dos caminhos que não foram escritos.
+/// Erro em português quando algo não fecha (a interface traduz).
+pub fn ler_com(texto: &str, sim_nao: (&str, &str)) -> Result<Fluxo, String> {
     let mut linhas: Vec<Linha> = texto
         .lines()
         .filter(|l| !l.trim().is_empty())
@@ -245,13 +268,13 @@ pub fn ler(texto: &str) -> Result<Fluxo, String> {
     let mut i = 0;
     let mut blocos = Vec::new();
     while i < linhas.len() {
-        blocos.extend(sequencia(&mut linhas, &mut i, base));
+        blocos.extend(sequencia(&mut linhas, &mut i, base, sim_nao));
         // Linha menos recuada que a primeira (não acontece, base é o mínimo); segura contra laço.
         if i < linhas.len() && linhas[i].recuo < base {
             i += 1;
         }
     }
-    let mut m = Montagem { fluxo: Fluxo::default(), saltos: Vec::new(), abaixo: Vec::new() };
+    let mut m = Montagem { fluxo: Fluxo::default(), saltos: Vec::new(), abaixo: Vec::new(), sim_nao: (sim_nao.0.to_string(), sim_nao.1.to_string()) };
     m.sequencia(&blocos, 0, Vec::new());
     if m.fluxo.nos.len() > PASSOS_MAX {
         return Err(format!("O fluxograma aceita até {PASSOS_MAX} passos."));
@@ -519,7 +542,8 @@ impl Sessao {
     /// Devolve o grupo do desenho.
     /// `area`: onde desenhar (de [`Sessao::fluxograma_area`], calculada uma vez ao abrir o editor).
     pub fn fluxograma_previa(&mut self, texto: &str, deitado: bool, grupo: Option<u32>, substituir: Option<u64>, area: [f32; 4]) -> Result<u32, String> {
-        let fluxo = ler(texto)?;
+        let d = &self.dicas;
+        let fluxo = if d.sim.is_empty() || d.nao.is_empty() { ler(texto)? } else { ler_com(texto, (&d.sim, &d.nao))? };
         if self.no_mestre {
             return Err("Feche o slide mestre para inserir um fluxograma.".into());
         }
@@ -667,6 +691,13 @@ mod testes {
         // Texto enorme é recusado antes de descer na recursão.
         let fundo: String = (0..5000).map(|i| format!("{}P{i}?\n", " ".repeat(i))).collect();
         assert!(ler(&fundo).is_err());
+        // O caminho que não foi escrito sai na língua do que foi, ou na da interface.
+        let f = ler_com("Paid?\n  No: Remind\nShip", ("Yes", "No")).unwrap();
+        assert!(f.ligacoes.iter().any(|l| l.rotulo == "Yes"));
+        let f = ler_com("Pago?\n  Não: Cobrar\nEnviar", ("Yes", "No")).unwrap();
+        assert!(f.ligacoes.iter().any(|l| l.rotulo == "Sim"));
+        let f = ler_com("Paid?\n  Remind\nShip", ("Yes", "No")).unwrap();
+        assert!(f.ligacoes.iter().any(|l| l.rotulo == "Yes") && f.ligacoes.iter().any(|l| l.rotulo == "No"));
     }
 
     #[test]

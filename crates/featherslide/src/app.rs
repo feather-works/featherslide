@@ -625,6 +625,8 @@ impl FeatherSlideApp {
             subtitulo: ajuda::t("dicas.subtitulo"),
             corpo: ajuda::t("dicas.corpo"),
             hoje: crate::data_local::agora().0,
+            sim: tr("Sim").into(),
+            nao: tr("Não").into(),
         });
     }
 
