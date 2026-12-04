@@ -673,8 +673,9 @@ impl PalcoPrograma {
                         state.andou = true;
                         return (Captured::Yes, None);
                     }
-                    // A alça de rotação (bolinha em cima do elemento selecionado).
-                    if let Some(e) = self.unico_selecionado(quadro) {
+                    // A alça de rotação (bolinha em cima do elemento selecionado). Passo de fluxograma não
+                    // gira (o redesenho desfaria o giro) e a alça cairia sobre a seta que chega nele.
+                    if let Some(e) = self.unico_selecionado(quadro).filter(|_| self.fluxo_mais.is_none()) {
                         let (c, h) = alca_de_giro(e, ox, oy, escala);
                         if h.distance(pos) <= 9.0 {
                             state.girando = Some((e.id, c));
@@ -971,7 +972,7 @@ impl PalcoPrograma {
                 riscar(frame, traco, (2.0, crate::tema::COR_AZUL_ACENTO()));
             }
         }
-        if let Some(e) = self.unico_selecionado(quadro_pintado) {
+        if let Some(e) = self.unico_selecionado(quadro_pintado).filter(|_| self.fluxo_mais.is_none()) {
             let acento = crate::tema::COR_AZUL_ACENTO();
             let (c, h) = alca_de_giro(e, ox + desloc.0 * escala, oy + desloc.1 * escala, escala);
             let r = e.rotacao.to_radians();
