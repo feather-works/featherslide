@@ -795,3 +795,15 @@ fn pptx_leva_e_traz_os_comentarios() {
     let r = |autor: &str, texto: &str| Comentario { autor: autor.into(), texto: texto.into(), resolvido: true };
     assert_eq!(lida.slides[0].comentarios, vec![r("Carla", "Rever o título\ne a data"), r("Davi", "Feito")]);
 }
+
+/// Comentários do Impress (`officeooo:annotation`, como o LibreOffice grava) viram comentários do slide.
+#[test]
+fn odp_le_os_comentarios() {
+    let conteudo = r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:x="http://openoffice.org/2009/office"><office:body><office:presentation>
+<draw:page draw:name="Capa"><x:annotation><dc:creator>Ana Souza</dc:creator><meta:creator-initials>AS</meta:creator-initials><dc:date>2026-12-01T10:00:00</dc:date><text:p>Trocar a foto</text:p><text:p>e o título</text:p></x:annotation><x:annotation><dc:creator>Bruno</dc:creator><text:p/></x:annotation></draw:page>
+</office:presentation></office:body></office:document-content>"#;
+    let ap = odp::ler(&zip(&[("mimetype", "application/vnd.oasis.opendocument.presentation"), ("content.xml", conteudo)])).unwrap();
+    let c = &ap.slides[0].comentarios;
+    assert_eq!(c.len(), 1, "o vazio não entra: {c:?}");
+    assert_eq!((c[0].autor.as_str(), c[0].texto.as_str()), ("Ana Souza", "Trocar a foto\ne o título"));
+}

@@ -11,7 +11,7 @@
 
 use std::collections::HashMap;
 
-use featherslide_core::modelo::{Alinhamento, Apresentacao, Elemento, EstiloDoTexto, Papel, Proporcao, Slide, Tipo, Vertical};
+use featherslide_core::modelo::{Alinhamento, Apresentacao, Comentario, Elemento, EstiloDoTexto, Papel, Proporcao, Slide, Tipo, Vertical};
 
 use crate::base64;
 use crate::pacote::Pacote;
@@ -315,6 +315,13 @@ impl Leitor<'_> {
             n.todos("draw:frame", &mut v);
             v.into_iter().filter(|f| f.attr("presentation:class") == Some("notes")).filter_map(|f| f.filho("draw:text-box")).map(texto_da_caixa).collect::<Vec<_>>().join("\n")
         });
+        // Comentários do Impress: `officeooo:annotation` na página (autor em `dc:creator`, texto em `text:p`).
+        let comentarios = p
+            .filhos("officeooo:annotation")
+            .map(|a| Comentario { autor: a.filho("dc:creator").map(|c| c.texto.trim().to_string()).unwrap_or_default(), texto: texto_da_caixa(a), resolvido: false })
+            .filter(|c| !c.texto.trim().is_empty())
+            .take(1000)
+            .collect();
         let layout = match p.attr("presentation:presentation-page-layout-name") {
             Some(n) if n.contains("Title") && n.contains("Content") => "titulo_conteudo",
             _ => "em_branco",
@@ -327,7 +334,7 @@ impl Leitor<'_> {
         let mut filtros = Vec::new();
         p.todos("anim:transitionFilter", &mut filtros);
         let transicao = transicao(filtros.into_iter().find(|f| f.attr("smil:targetElement").is_none()), apos);
-        Ok(Slide { id: self.novo_id(), layout: layout.into(), fundo, fundo_config: Default::default(), ocultar_mestre: false, elementos, notas: notas.unwrap_or_default(), oculto, transicao, secao: String::new(), comentarios: Vec::new() })
+        Ok(Slide { id: self.novo_id(), layout: layout.into(), fundo, fundo_config: Default::default(), ocultar_mestre: false, elementos, notas: notas.unwrap_or_default(), oculto, transicao, secao: String::new(), comentarios })
     }
 
     fn formas(&mut self, pai: &No, saida: &mut Vec<Elemento>) -> Result<(), String> {

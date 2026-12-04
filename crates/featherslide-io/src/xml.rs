@@ -109,6 +109,7 @@ const PREFIXOS: &[(&str, &str)] = &[
     ("urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0", "fo"),
     ("urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0", "svg"),
     ("urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0", "smil"),
+    ("http://openoffice.org/2009/office", "officeooo"),
 ];
 
 /// Os prefixos do arquivo que não são os nossos: prefixo do arquivo → o nosso; `None` = o sem prefixo.
