@@ -5,7 +5,8 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
 ## Abertas
 
 - **Fluxograma no slide:** acrescentar um passo refaz o layout inteiro (um passo arrastado sozinho volta ao
-  lugar; o desenho todo arrastado fica onde foi posto). Laço só pelo botão direito ("Voltar para:"), e só para passos de nome único.
+  lugar; o desenho todo arrastado fica onde foi posto). Laço só pelo botão direito ("Voltar para:"), e só para passos de nome único (os novos já nascem
+  numerados: "Novo passo 2"…).
 - **Caminhos no `.pptx`:** saem como `a:custGeom` (conferido no LibreOffice), não como conector nativo
   (`p:cxnSp` com `stCxn`/`endCxn`): no PowerPoint a seta não acompanha a forma arrastada. Regra
   par/ímpar (furos de SVG) não existe no `.pptx`.

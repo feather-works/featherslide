@@ -362,6 +362,13 @@ pub fn acrescentar(texto: &str, k: usize, decisao: bool, novos: (&str, &str, &st
     let j = fim_do_passo(&linhas, no, !salto.is_empty());
     let ind = " ".repeat(no.recuo);
     let (passo, pergunta, nao) = novos;
+    // Nome que nenhum passo tem ("Novo passo 2"…): o "Voltar para" e o `-> Nome` acham o passo certo.
+    let livre = |base: &str| {
+        let usado = |t: &str| f.nos.iter().any(|n| mesmo_passo(t, &n.texto));
+        let (raiz, fim) = base.strip_suffix('?').map_or((base, ""), |r| (r, "?"));
+        (1..).map(|i| if i == 1 { base.to_string() } else { format!("{raiz} {i}{fim}") }).find(|t| !usado(t)).unwrap_or_default()
+    };
+    let (passo, pergunta) = (livre(passo), livre(pergunta));
     let novas = if decisao { vec![format!("{ind}{pergunta}"), format!("{ind}  {nao}: {passo}{salto}")] } else { vec![format!("{ind}{passo}{salto}")] };
     linhas.splice(j..j, novas);
     let novo = linhas.join("\n");
@@ -1085,6 +1092,12 @@ mod testes {
         let (t, k) = acrescentar(EXEMPLO, 5, false, novos).unwrap();
         assert!(t.contains("       Esperar entrega\n       Novo passo -> Tem estoque?"), "{t}");
         assert_eq!(ler(&t).unwrap().nos[k].texto, "Novo passo");
+        // O segundo passo novo ganha número (o "Voltar para" precisa de nomes únicos).
+        let (t2, k2) = acrescentar(&t, k, false, novos).unwrap();
+        assert_eq!(ler(&t2).unwrap().nos[k2].texto, "Novo passo 2");
+        let (t3, k3) = acrescentar(&t2, k2, true, novos).unwrap();
+        let (t3, k4) = acrescentar(&t3, k3, true, novos).unwrap();
+        assert_eq!(ler(&t3).unwrap().nos[k4].texto, "Nova decisão 2?");
         // Decisão nova dentro de um caminho rotulado: fica no caminho, com o "Não" ao lado.
         let (t, k) = acrescentar(EXEMPLO, 3, true, novos).unwrap();
         let f = ler(&t).unwrap();
