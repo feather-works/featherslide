@@ -200,9 +200,12 @@ impl Montagem {
                             pendentes.push((n, nome.clone()));
                             continue;
                         }
-                        // O primeiro caminho desce na mesma coluna; os outros vão para o lado.
+                        // O primeiro caminho desce na mesma coluna; os outros vão para o lado. Um caminho
+                        // escrito sozinho também vai para o lado: o outro (sem passos) segue reto para baixo.
                         if k > 0 && usadas > 0 {
                             col += usadas;
+                        } else if ramos.len() == 1 {
+                            col = coluna + 1;
                         }
                         let (saem, w) = self.sequencia(passos, col, vec![(n, nome.clone())]);
                         pendentes.extend(saem);
@@ -696,6 +699,8 @@ mod testes {
         assert!(f.ligacoes.iter().any(|l| l.rotulo == "Yes"));
         let f = ler_com("Pago?\n  Não: Cobrar\nEnviar", ("Yes", "No")).unwrap();
         assert!(f.ligacoes.iter().any(|l| l.rotulo == "Sim"));
+        // O caminho escrito sozinho fica ao lado; o seguinte desce reto, sem atravessá-lo.
+        assert_eq!((f.nos[1].coluna, f.nos[2].coluna), (1, 0));
         let f = ler_com("Paid?\n  Remind\nShip", ("Yes", "No")).unwrap();
         assert!(f.ligacoes.iter().any(|l| l.rotulo == "Yes") && f.ligacoes.iter().any(|l| l.rotulo == "No"));
     }

@@ -734,3 +734,26 @@ fn pptx_foto_com_cantos_arredondados_nao_sai_deslocada() {
     // [deslocar x, deslocar y, zoom, raio]: o adj da forma é o raio, não um deslocamento.
     assert_eq!(foto.ajustes, vec![0.0, 0.0, 1.0, 0.05]);
 }
+
+#[test]
+fn pptx_gravado_leva_o_fluxograma_com_setas() {
+    use featherslide_core::sessao::Sessao;
+    let mut s = Sessao::default();
+    s.slide_novo("em_branco").unwrap();
+    s.fluxograma_previa("Início\nPago?\n  Não: Cobrar -> Pago?\nFim", false, None, None, [50.0, 50.0, 800.0, 440.0]).unwrap();
+    s.confirmar_previa();
+    let caminhos: Vec<_> = s.apresentacao().slides[1].elementos.iter().filter(|e| e.tipo == Tipo::Caminho).cloned().collect();
+    assert!(caminhos.len() >= 4);
+    let g = pptx::gravar::gravar(s.apresentacao(), "").unwrap();
+    assert_eq!(g.de_fora, 0, "os conectores não ficam de fora");
+    let mut z = zip::ZipArchive::new(Cursor::new(g.bytes.clone())).unwrap();
+    let mut slide = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("ppt/slides/slide2.xml").unwrap(), &mut slide).unwrap();
+    assert_eq!(slide.matches("<a:tailEnd type=\"triangle\"/>").count(), caminhos.len(), "cada seta leva a ponta");
+    // Reabre: os traços voltam como formas livres na mesma caixa.
+    let lida = pptx::ler(&g.bytes).unwrap();
+    let livres: Vec<_> = lida.slides[1].elementos.iter().filter(|e| e.tipo == Tipo::Caminho).collect();
+    assert_eq!(livres.len(), caminhos.len());
+    let (a, b) = (&caminhos[0], livres[0]);
+    assert!((a.x - b.x).abs() < 0.1 && (a.y - b.y).abs() < 0.1 && (a.largura - b.largura).abs() < 0.1, "{a:?}\n{b:?}");
+}

@@ -128,6 +128,8 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   um passo por linha, `?` = decisão, linhas recuadas = caminhos (`Sim:`/`Não:`), `-> Nome` = volta; prévia a cada tecla
   (`fluxograma_previa`, um passo do desfazer), em pé ou deitado; conectores `#CON a b fluxo[_deitado]` com `#SETA`, rótulo
   `#ROTULO_DE id`, texto guardado em `#FLUXO` no 1º passo (reabre ao selecionar). Foto: `FEATHERSLIDE_CAPTURAR_TELA=fluxograma|fluxograma_deitado`.
+  `.pptx` exportado leva todo `Tipo::Caminho` (conectores, desenho livre, mesclar formas, SVG) como `a:custGeom`
+  (`gravar::caminho`; antes iam para `de_fora`), `#SETA` = `a:tailEnd`. Decisão com um caminho só escrito: ele vai ao lado.
   Pendências do loop em `PENDENCIAS.md`.
   **Lançamento sai como v0.5.0** (o usuário vetou 1.0.0 em 02/12); notas em `pacote/notas-0.5.0.md`.
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até

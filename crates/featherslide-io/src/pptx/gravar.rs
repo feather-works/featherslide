@@ -199,9 +199,14 @@ fn ph(papel: Papel, idx: usize) -> String {
 
 /// Uma forma ou caixa de texto.
 fn forma(e: &Elemento, id: usize, geom: &str) -> String {
+    forma_com(e, id, geom, &format!(r#"<a:prstGeom prst="{geom}"><a:avLst/></a:prstGeom>"#), "")
+}
+
+/// `geom_xml`: o `a:prstGeom` ou `a:custGeom`; `pontas`: o que vai dentro do `a:ln` depois da cor (a seta).
+fn forma_com(e: &Elemento, id: usize, geom: &str, geom_xml: &str, pontas: &str) -> String {
     let nome = if e.tipo == Tipo::Texto { "Caixa de texto" } else { "Forma" };
     let caixa = if e.tipo == Tipo::Texto { r#" txBox="1""# } else { "" };
-    let mut s = format!(r#"<p:sp><p:nvSpPr><p:cNvPr id="{id}" name="{nome} {id}"/><p:cNvSpPr{caixa}/>{}</p:nvSpPr><p:spPr>{}<a:prstGeom prst="{geom}"><a:avLst/></a:prstGeom>"#, ph(e.papel, id), xfrm(e, "a"));
+    let mut s = format!(r#"<p:sp><p:nvSpPr><p:cNvPr id="{id}" name="{nome} {id}"/><p:cNvSpPr{caixa}/>{}</p:nvSpPr><p:spPr>{}{geom_xml}"#, ph(e.papel, id), xfrm(e, "a"));
     match hex(&e.preenchimento) {
         Some(c) if geom != "line" && geom != "arc" => {
             let _ = write!(s, r#"<a:solidFill><a:srgbClr val="{c}"/></a:solidFill>"#);
@@ -210,7 +215,7 @@ fn forma(e: &Elemento, id: usize, geom: &str) -> String {
     }
     match hex(&e.contorno) {
         Some(c) => {
-            let _ = write!(s, r#"<a:ln w="{}"><a:solidFill><a:srgbClr val="{c}"/></a:solidFill></a:ln>"#, emu(e.espessura.max(0.25)));
+            let _ = write!(s, r#"<a:ln w="{}"><a:solidFill><a:srgbClr val="{c}"/></a:solidFill>{pontas}</a:ln>"#, emu(e.espessura.max(0.25)));
         }
         None => s.push_str("<a:ln><a:noFill/></a:ln>"),
     }
@@ -220,6 +225,33 @@ fn forma(e: &Elemento, id: usize, geom: &str) -> String {
     }
     s.push_str("</p:sp>");
     s
+}
+
+/// Um caminho (conector, desenho livre, forma mesclada, SVG) como `a:custGeom`. `None` se não decodifica.
+fn caminho(e: &Elemento, id: usize) -> Option<String> {
+    use featherslide_core::vetores::Segmento;
+    let (_, segmentos) = featherslide_core::vetores::decodificar(e).ok()?;
+    if segmentos.is_empty() || e.largura.abs() < 0.01 || e.altura.abs() < 0.01 {
+        return None;
+    }
+    let (w, h) = (emu(e.largura.abs()), emu(e.altura.abs()));
+    // Pela caixa sem virar: o `flipH`/`flipV` do `xfrm` faz o espelho, como no slide.
+    let pt = |p: &[f32; 2]| format!(r#"<a:pt x="{}" y="{}"/>"#, ((p[0] - e.x) / e.largura * w as f32).round() as i64, ((p[1] - e.y) / e.altura * h as f32).round() as i64);
+    let mut d = String::new();
+    for sg in &segmentos {
+        match sg {
+            Segmento::M(p) => d += &format!("<a:moveTo>{}</a:moveTo>", pt(p)),
+            Segmento::L(p) => d += &format!("<a:lnTo>{}</a:lnTo>", pt(p)),
+            Segmento::Q(a, b) => d += &format!("<a:quadBezTo>{}{}</a:quadBezTo>", pt(a), pt(b)),
+            Segmento::C(a, b, c) => d += &format!("<a:cubicBezTo>{}{}{}</a:cubicBezTo>", pt(a), pt(b), pt(c)),
+            Segmento::Z => d += "<a:close/>",
+        }
+    }
+    let sem_fundo = if hex(&e.preenchimento).is_none() { r#" fill="none""# } else { "" };
+    let geom = format!(r#"<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="{w}" h="{h}"{sem_fundo}>{d}</a:path></a:pathLst></a:custGeom>"#);
+    // A seta do fluxograma (`#SETA`) vira a ponta do traço.
+    let seta = if e.dados.lines().any(|l| l == "#SETA") { r#"<a:tailEnd type="triangle"/>"# } else { "" };
+    Some(forma_com(e, id, "custGeom", &geom, seta))
 }
 
 /// Uma foto (`p:pic`) ligada à mídia `rid`.
@@ -520,6 +552,10 @@ fn elemento(e: &Elemento, id: usize, n: usize, ligacoes: &mut Vec<(String, &'sta
             let dentro = format!(r#"<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="{rid}"/>"#);
             arvore.push_str(&quadro_grafico(e, id, "Gráfico", "http://schemas.openxmlformats.org/drawingml/2006/chart", &dentro));
         }
+        Tipo::Caminho => match caminho(e, id) {
+            Some(x) => arvore.push_str(&x),
+            None => *de_fora += 1,
+        },
         _ => match geometria(e.tipo) {
             Some(g) => arvore.push_str(&forma(e, id, g)),
             None => *de_fora += 1,
