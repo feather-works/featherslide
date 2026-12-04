@@ -139,6 +139,8 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   Comentários dos slides no `.pptx`: lê o formato antigo (`p:cm` + `commentAuthors.xml`) e o do 365 (`p188:cm`, respostas
   viram comentários seguidos, `status="resolved"`, autores em `authors.xml`); grava o antigo (o LibreOffice lê autor e texto).
   `.odp` lê os comentários do Impress (`officeooo:annotation`: `dc:creator` e os `text:p`).
+  Texto no chevron (Diagramas → Processos) começa depois do recorte: `Elemento::margens_do_texto` (usado pelo `quadro`;
+  o `.pptx` grava só `margens`). Foto: `FEATHERSLIDE_CAPTURAR_TELA=diagrama_processos`.
   Pendências do loop em `PENDENCIAS.md`.
   **Lançamento sai como v0.5.0** (o usuário vetou 1.0.0 em 02/12); notas em `pacote/notas-0.5.0.md`.
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até

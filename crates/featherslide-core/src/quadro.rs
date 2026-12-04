@@ -145,7 +145,7 @@ fn linhas_de(e: &Elemento, texto: &str) -> Vec<LinhaDeTexto> {
         return Vec::new();
     }
     let est = &e.estilo;
-    let [m_esq, m_cima, _, m_baixo] = e.margens();
+    let [m_esq, m_cima, _, m_baixo] = e.margens_do_texto();
     let duas_colunas = est.colunas == 2;
     let personalizado = !e.indices_texto.is_empty() || e.espacamento_letras != 0.0;
     let Quebra { linhas: quebradas, larg_col, corte, passo, ys, altura: altura_texto } = quebrar_caixa(e, texto);
@@ -236,7 +236,7 @@ fn quebrar_caixa(e: &Elemento, texto: &str) -> Quebra {
     let est = &e.estilo;
     let par = est.paragrafo;
     let entrelinha = if est.entrelinha > 0.0 { est.entrelinha } else { ENTRELINHA };
-    let [m_esq, _, m_dir, _] = e.margens();
+    let [m_esq, _, m_dir, _] = e.margens_do_texto();
     let util = (e.largura - m_esq - m_dir).max(est.tamanho);
     let duas_colunas = est.colunas == 2;
     let larg_col = if duas_colunas { ((util - MARGEM_X) / 2.0).max(est.tamanho) } else { util };
@@ -293,7 +293,7 @@ fn escala_para(e: &Elemento, texto: &str) -> f32 {
     if !e.papel.do_layout() || texto.is_empty() || !e.tipo.aceita_texto() || e.tipo == Tipo::WordArt {
         return 1.0;
     }
-    let [_, m_cima, _, m_baixo] = e.margens();
+    let [_, m_cima, _, m_baixo] = e.margens_do_texto();
     let cabe = e.altura.abs() - m_cima - m_baixo;
     let altura = |f: f32| quebrar_caixa(&com_escala(e, f), texto).altura;
     if cabe <= 0.0 || altura(1.0) <= cabe + 0.01 {
@@ -319,7 +319,7 @@ pub fn altura_para_caber(e: &Elemento) -> Option<f32> {
     if e.tipo != Tipo::Texto || e.papel != Papel::Livre || e.texto.is_empty() || e.altura <= 0.0 {
         return None;
     }
-    let [_, m_cima, _, m_baixo] = e.margens();
+    let [_, m_cima, _, m_baixo] = e.margens_do_texto();
     let precisa = quebrar_caixa(e, &e.texto).altura + m_cima + m_baixo;
     (precisa > e.altura + 0.01).then_some(precisa)
 }
@@ -526,7 +526,7 @@ mod testes {
         e.estilo.alinhamento = Alinhamento::Justificado;
         let ls = linhas_de(&e, &e.texto.clone());
         assert!(ls.len() >= 3);
-        let [m_esq, _, m_dir, _] = e.margens();
+        let [m_esq, _, m_dir, _] = e.margens_do_texto();
         let coluna = e.largura - m_esq - m_dir;
         assert!(ls[0].glifos.len() > 1 && (ls[0].largura - coluna).abs() < 0.01, "1ª linha esticada");
         let ultimo = ls[0].glifos.last().unwrap();

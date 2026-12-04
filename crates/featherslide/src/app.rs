@@ -1230,6 +1230,11 @@ impl FeatherSlideApp {
                             let _ = self.update(Mensagem::Faixa(FaixaMensagem::FluxogramaVirar));
                         }
                     }
+                    // `FEATHERSLIDE_CAPTURAR_TELA=diagrama_processos`: Inserir → Diagramas → Processos num slide em branco.
+                    if std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() == Ok("diagrama_processos") {
+                        let _ = self.sessao.slide_novo("em_branco");
+                        let _ = self.sessao.diagrama_inserir(featherslide_core::diagramas::Categoria::Processos);
+                    }
                     // `FEATHERSLIDE_CAPTURAR_TELA=substituir`: a caixa Pesquisar com "Substituir por" aberto.
                     if std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() == Ok("substituir") {
                         let _ = self.update(Mensagem::Pesquisa(tr("Exemplo de texto").into()));

@@ -489,6 +489,17 @@ impl Elemento {
         use crate::quadro::{MARGEM_X, MARGEM_Y};
         self.margem.unwrap_or([MARGEM_X, MARGEM_Y, MARGEM_X, MARGEM_Y])
     }
+
+    /// Onde o texto cabe na forma: a margem e, no chevron, o recorte da esquerda e a ponta da direita
+    /// (o texto branco começava no recorte, sobre o fundo, e as primeiras letras sumiam).
+    pub fn margens_do_texto(&self) -> [f32; 4] {
+        let mut m = self.margens();
+        if self.tipo == Tipo::Chevron {
+            m[0] += self.largura.abs() * 0.34;
+            m[2] += self.largura.abs() * 0.04;
+        }
+        m
+    }
 }
 
 impl Default for Elemento {
