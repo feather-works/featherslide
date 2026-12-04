@@ -329,7 +329,10 @@ pub fn inserir<'a>(c: &Contexto) -> Element<'a, Msg> {
             crate::medido::marcar("formas", grande_menu(icone_formas(22.0, "#1a73e8"), tr("Formas"), Some(Msg::AbrirFiguras(crate::galeria_figuras::Figuras::Formas)), false)),
             crate::medido::marcar("grafico", grande_menu(icone_grafico(22.0, "#1a73e8"), tr("Gráfico"), Some(Msg::AbrirFiguras(crate::galeria_figuras::Figuras::Graficos)), false)),
             crate::medido::marcar("diagramas", grande_menu(icone_organizar(22.0, "#1a73e8"), tr("Diagramas"), Some(Msg::AbrirFiguras(crate::galeria_figuras::Figuras::Diagramas)), false)),
-            pequeno(icone_organizar(13.0, "#5f6368"), texto("diagrama_editar"), c.tem_selecao.then_some(Msg::DiagramaEditar), false),
+            column![
+                dica(pequeno(feather_ui::icones::icone("sitemap", 13.0), tr("Fluxograma"), Some(Msg::Fluxograma), false), tr("Escreva os passos, um por linha, e o fluxograma se desenha sozinho. Com uma caixa de texto selecionada, converte o texto dela; com um fluxograma selecionado, edita.")),
+                pequeno(icone_organizar(13.0, "#5f6368"), texto("diagrama_editar"), c.tem_selecao.then_some(Msg::DiagramaEditar), false),
+            ].spacing(2),
         ]
         .spacing(6)
         .align(Align::Center)

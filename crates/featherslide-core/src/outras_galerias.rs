@@ -131,6 +131,7 @@ pub fn atualizar_conectores(slide: &mut Slide) {
         .iter()
         .map(|e| (e.id, [e.x, e.y, e.largura, e.altura]))
         .collect();
+    let mut inicios: Vec<(u64, [f32; 2], [f32; 2])> = Vec::new();
     for e in &mut slide.elementos {
         let Some((a, b, estilo)) = vinculo(e) else {
             continue;
@@ -142,10 +143,30 @@ pub fn atualizar_conectores(slide: &mut Slide) {
         ) else {
             continue;
         };
-        let (caixa, caminho) = feather_shapes::galeria::rota_conector(&estilo, a, b);
+        let (caixa, caminho) = if estilo.starts_with("fluxo") {
+            let pontos = crate::fluxograma::rota(*a, *b, estilo == "fluxo_deitado");
+            inicios.push((e.id, pontos[0], pontos.get(1).copied().unwrap_or(pontos[0])));
+            crate::fluxograma::caminho(&pontos)
+        } else {
+            feather_shapes::galeria::rota_conector(&estilo, a, b)
+        };
         [e.x, e.y, e.largura, e.altura] = caixa;
         let (a, b, _) = vinculo(e).unwrap();
-        e.dados = format!("{caminho}#CON {a} {b} {estilo}\n");
+        // As outras marcas (a ponta da seta) ficam.
+        let extras: String = e.dados.lines().filter(|l| l.starts_with('#') && !l.starts_with("#CON ")).map(|l| format!("{l}\n")).collect();
+        e.dados = format!("{caminho}#CON {a} {b} {estilo}\n{extras}");
+    }
+    // O rótulo do caminho ("Sim", "Não") acompanha a saída do conector dele.
+    for e in &mut slide.elementos {
+        let Some(id) = e.dados.lines().find_map(|l| l.strip_prefix("#ROTULO_DE ")?.parse::<u64>().ok()) else { continue };
+        let Some((_, p, q)) = inicios.iter().find(|(c, _, _)| *c == id) else { continue };
+        if (p[0] - q[0]).abs() < 0.5 {
+            // Saída para baixo (ou para cima): o rótulo ao lado do traço.
+            (e.x, e.y) = (p[0] + 4.0, p[1] + if q[1] >= p[1] { 2.0 } else { -e.altura - 2.0 });
+        } else {
+            // Saída para o lado: o rótulo em cima do traço.
+            (e.x, e.y) = (if q[0] >= p[0] { p[0] + 6.0 } else { p[0] - e.largura - 6.0 }, p[1] - e.altura - 1.0);
+        }
     }
 }
 

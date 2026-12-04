@@ -14,6 +14,11 @@ pub fn eh_svg(e: &Elemento) -> bool {
 
 /// A codificação em texto usa apenas números finitos e comandos normalizados.
 pub fn decodificar(e: &Elemento) -> Result<(bool, Vec<Segmento>), String> {
+    // As marcas do fluxograma (#SETA…) não são geometria; o leitor do SVG1 só sabe pular o #CON.
+    if e.dados.lines().any(|l| l.starts_with('#') && !l.starts_with("#CON ")) {
+        let limpo: String = e.dados.lines().filter(|l| !l.starts_with('#') || l.starts_with("#CON ")).map(|l| format!("{l}\n")).collect();
+        return feather_shapes::caminho::decodificar_svg1(&limpo, [e.x, e.y, e.largura, e.altura]);
+    }
     feather_shapes::caminho::decodificar_svg1(&e.dados, [e.x, e.y, e.largura, e.altura])
 }
 
@@ -21,13 +26,29 @@ pub fn primitivas(e: &Elemento) -> Vec<Primitiva> {
     let Ok((par, segmentos)) = decodificar(e) else {
         return Vec::new();
     };
-    vec![Primitiva::Vetor {
+    // Conector com seta: a ponta, cheia na cor do traço, no fim do último trecho.
+    let ponta = e.dados.lines().any(|l| l == "#SETA").then(|| {
+        let pontos: Vec<[f32; 2]> = segmentos.iter().filter_map(|s| match s { Segmento::M(p) | Segmento::L(p) => Some(*p), Segmento::Q(_, p) | Segmento::C(_, _, p) => Some(*p), Segmento::Z => None }).collect();
+        let n = pontos.len();
+        (n >= 2).then(|| crate::fluxograma::ponta(pontos[n - 2], pontos[n - 1], e.espessura))
+    }).flatten();
+    let mut saida = vec![Primitiva::Vetor {
         segmentos,
         par,
         preenchimento: e.preenchimento.clone(),
         contorno: e.contorno.clone(),
         espessura: e.espessura,
-    }]
+    }];
+    if let Some([a, b, c]) = ponta {
+        saida.push(Primitiva::Vetor {
+            segmentos: vec![Segmento::M(a), Segmento::L(b), Segmento::L(c), Segmento::Z],
+            par: false,
+            preenchimento: e.contorno.clone(),
+            contorno: e.contorno.clone(),
+            espessura: 0.5,
+        });
+    }
+    saida
 }
 
 impl Sessao {

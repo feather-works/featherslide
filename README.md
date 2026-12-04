@@ -18,7 +18,7 @@ format and runs entirely on your machine.
 |---|---|
 | **Slides** | slide and element editing with undo, layouts with drawn backgrounds, formatted text |
 | **Presenting** | full screen, presenter view on a second screen, reading mode in a window, rehearse timings |
-| **Shapes** | shape catalog, icons, SmartArt and WordArt through the shared [`feather-shapes`](https://github.com/feather-works/feather-shapes) engine |
+| **Shapes** | shape catalog, icons, SmartArt, WordArt and flowcharts written as text (one step per line; questions become decisions) through the shared [`feather-shapes`](https://github.com/feather-works/feather-shapes) engine |
 | **Charts and tables** | charts through [`feather-charts`](https://github.com/feather-works/feather-charts), tables with editable structure, chart export as SVG |
 | **Files** | opens `.pptx` and `.odp` at their own slide size and with their embedded fonts; saves `.fsdz`; exports `.pptx` (slides, text, shapes, photos, tables, native charts, notes), PDF and image. Autosave and recovery points are written off the window thread |
 | **Spelling** | Hunspell dictionaries read from disk, all local |

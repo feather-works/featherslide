@@ -1,6 +1,7 @@
 //! Ponto de entrada da interface gráfica nativa em Rust do FeatherSlide (pelicano).
 
 mod configuracao_slide;
+mod fluxograma;
 mod ajuda;
 mod revisao;
 mod propriedades;

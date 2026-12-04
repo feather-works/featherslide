@@ -124,6 +124,11 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   em Configurações ▸ Revisão): "* " → "• ", "- "/" - " → travessão, "--" → "—", "->"/"<--"/"=>"/"<=>" → setas, "(c)/(r)/(tm)", "..." → "…",
   ½ ¼ ¾, 1º/2ª, aspas curvas; Enter numa linha "• "/"N. " continua a lista e no item vazio a encerra. Backspace logo depois desfaz
   (`app.troca_automatica`).
+  04/12: fluxograma escrito em texto (`core/src/fluxograma.rs`, painel `featherslide/src/fluxograma.rs`; Inserir → Fluxograma):
+  um passo por linha, `?` = decisão, linhas recuadas = caminhos (`Sim:`/`Não:`), `-> Nome` = volta; prévia a cada tecla
+  (`fluxograma_previa`, um passo do desfazer), em pé ou deitado; conectores `#CON a b fluxo[_deitado]` com `#SETA`, rótulo
+  `#ROTULO_DE id`, texto guardado em `#FLUXO` no 1º passo (reabre ao selecionar). Foto: `FEATHERSLIDE_CAPTURAR_TELA=fluxograma|fluxograma_deitado`.
+  Pendências do loop em `PENDENCIAS.md`.
   **Lançamento sai como v0.5.0** (o usuário vetou 1.0.0 em 02/12); notas em `pacote/notas-0.5.0.md`.
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no

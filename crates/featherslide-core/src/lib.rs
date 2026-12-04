@@ -14,6 +14,7 @@
 pub mod configuracao_slide;
 pub mod busca;
 pub mod ferramentas_texto;
+pub mod fluxograma;
 pub mod cursor;
 pub mod dados;
 pub mod diagramas;
