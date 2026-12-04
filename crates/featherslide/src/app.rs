@@ -1209,13 +1209,21 @@ impl FeatherSlideApp {
                     // um passo selecionado (os "+" em volta dele).
                     // `fluxograma_decisao`: e uma decisão acrescentada pelo losango ao lado de "Passo".
                     // `fluxograma_deitado`: a decisão e o desenho virado pelo menu do botão direito.
-                    if let Ok(t @ ("fluxograma" | "fluxograma_decisao" | "fluxograma_deitado")) = std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() {
+                    // `fluxograma_longo`: oito passos novos pelo "+" (continua na coluna ao lado em vez de encolher).
+                    if let Ok(t @ ("fluxograma" | "fluxograma_decisao" | "fluxograma_deitado" | "fluxograma_longo")) = std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() {
                         let _ = self.sessao.slide_novo("em_branco");
                         self.editando_id = None;
                         self.inserir_fluxograma();
                         let passo = self.sessao.slide().elementos.iter().find(|e| e.texto == tr("Passo")).map(|e| e.id);
                         if let (Some(id), "fluxograma_decisao" | "fluxograma_deitado") = (passo, t) {
                             self.fluxo_mais(id, true);
+                        }
+                        if let (Some(mut id), "fluxograma_longo") = (passo, t) {
+                            for i in 0..8 {
+                                self.fluxo_mais(id, i == 3);
+                                id = self.editando_id.unwrap_or(id);
+                            }
+                            self.editando_id = None;
                         }
                         if t == "fluxograma_deitado" {
                             self.editando_id = None;

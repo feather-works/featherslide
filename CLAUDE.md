@@ -131,7 +131,9 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   cada forma tem `#PASSO k`): `Sessao::fluxograma_acrescentar` sincroniza o que se escreveu nas formas (`sincronizar`),
   insere a linha (`acrescentar`) e redesenha num desfazer; `selecao_excluir` com passos selecionados tira o passo e refaz
   as setas. Clicar num passo pega só ele (`expandir_grupos` pula fluxograma). Botão direito num passo → "Virar o
-  fluxograma" (`Sessao::fluxograma_virar`, menu `TipoMenu::Elemento("fluxograma")`). Fotos: `FEATHERSLIDE_CAPTURAR_TELA=fluxograma|fluxograma_decisao|fluxograma_deitado`.
+  fluxograma" (`Sessao::fluxograma_virar`, menu `TipoMenu::Elemento("fluxograma")`). Fluxo comprido não encolhe: continua numa coluna ao lado (deitado: fileira de baixo),
+  `faixas_das_linhas` (decisão nunca no fim de uma faixa; `rota` sobe pelo vão até a faixa seguinte).
+  Fotos: `FEATHERSLIDE_CAPTURAR_TELA=fluxograma|fluxograma_decisao|fluxograma_deitado|fluxograma_longo`.
   `.pptx` exportado leva todo `Tipo::Caminho` (conectores, desenho livre, mesclar formas, SVG) como `a:custGeom`
   (`gravar::caminho`; antes iam para `de_fora`), `#SETA` = `a:tailEnd`. Decisão com um caminho só escrito: ele vai ao lado.
   Comentários dos slides no `.pptx`: lê o formato antigo (`p:cm` + `commentAuthors.xml`) e o do 365 (`p188:cm`, respostas

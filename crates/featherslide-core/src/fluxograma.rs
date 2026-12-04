@@ -465,6 +465,24 @@ pub fn fonte_do_elemento(e: &Elemento) -> Option<(String, bool, Option<[f32; 4]>
 
 /// As formas, conectores e rótulos do fluxo, sem ids (o chamador numera). Os conectores apontam para
 /// o índice do passo em `#CON`; `numerar` troca pelos ids.
+/// A faixa de cada linha do fluxo e a linha dentro dela: `por_faixa` linhas em cada uma das `faixas`.
+/// A decisão não fica no fim de uma faixa (as duas saídas dela iriam juntas para a faixa seguinte, uma
+/// por cima da outra): ela passa para a seguinte. A última faixa recebe o que sobrar.
+fn faixas_das_linhas(f: &Fluxo, n_linhas: usize, por_faixa: usize, faixas: usize) -> Vec<(usize, usize)> {
+    let decisao_na = |l: usize| f.nos.iter().any(|n| n.linha == l && n.forma == Forma::Decisao);
+    let mut lugar = Vec::with_capacity(n_linhas);
+    let (mut faixa, mut dentro) = (0usize, 0usize);
+    for l in 0..n_linhas {
+        if dentro > 0 && faixa + 1 < faixas && (dentro == por_faixa || (dentro + 1 == por_faixa && decisao_na(l) && l + 1 < n_linhas)) {
+            faixa += 1;
+            dentro = 0;
+        }
+        lugar.push((faixa, dentro));
+        dentro += 1;
+    }
+    lugar
+}
+
 fn elementos(f: &Fluxo, op: Opcoes, cores: (&str, &str, &str), fonte: &str) -> Vec<Elemento> {
     let (destaque, texto_escuro, fundo) = cores;
     let colunas = f.nos.iter().map(|n| n.coluna + 1).max().unwrap_or(1) as f32;
@@ -473,21 +491,45 @@ fn elementos(f: &Fluxo, op: Opcoes, cores: (&str, &str, &str), fonte: &str) -> V
     // Deitado, as caixas são mais estreitas: seis passos lado a lado ainda deixam a letra legível.
     let (w, h, vao_fluxo, vao_lado) = (if op.deitado { 130.0 } else { 170.0 }, 64.0, 34.0, 46.0);
     let (passo_lado, passo_fluxo) = if op.deitado { (h + vao_lado, w + vao_fluxo + 10.0) } else { (w + vao_lado, h + vao_fluxo) };
-    let (natural_w, natural_h) = if op.deitado {
-        (linhas * passo_fluxo - vao_fluxo - 10.0, colunas * passo_lado - vao_lado)
-    } else {
-        (colunas * passo_lado - vao_lado, linhas * passo_fluxo - vao_fluxo)
-    };
     let [ax, ay, aw, ah] = op.area;
+    // Fluxo comprido continua numa faixa ao lado (em pé: outra coluna; deitado: outra fileira), como texto
+    // em colunas: sem isso cada passo novo encolhia o desenho todo. Fica o número de faixas com a maior letra.
+    let medidas = |faixas: f32| {
+        let por_faixa = (linhas / faixas).ceil();
+        let (w, h) = if op.deitado {
+            (por_faixa * passo_fluxo - vao_fluxo - 10.0, faixas * colunas * passo_lado - vao_lado)
+        } else {
+            (faixas * colunas * passo_lado - vao_lado, por_faixa * passo_fluxo - vao_fluxo)
+        };
+        (por_faixa, w, h, (aw / w).min(ah / h).min(1.3), faixas as usize)
+    };
+    let mut melhor = medidas(1.0);
+    for faixas in 2..=4 {
+        let m = medidas(faixas as f32);
+        // Só divide se o desenho teria de encolher abaixo do tamanho natural e a divisão o salva de verdade
+        // (e nunca deixa uma faixa vazia); ampliar além do natural não conta.
+        if faixas as f32 <= linhas && m.3.min(1.0) > melhor.3.min(1.0) * 1.15 {
+            melhor = m;
+        }
+    }
+    let lugar = faixas_das_linhas(f, linhas as usize, melhor.0 as usize, melhor.4);
+    let (faixas, por_faixa) = (lugar.last().map_or(1, |p| p.0 + 1) as f32, lugar.iter().map(|p| p.1 + 1).max().unwrap_or(1) as f32);
+    let (natural_w, natural_h) = if op.deitado {
+        (por_faixa * passo_fluxo - vao_fluxo - 10.0, faixas * colunas * passo_lado - vao_lado)
+    } else {
+        (faixas * colunas * passo_lado - vao_lado, por_faixa * passo_fluxo - vao_fluxo)
+    };
     let escala = (aw / natural_w).min(ah / natural_h).min(1.3);
     let (ox, oy) = (ax + (aw - natural_w * escala) / 2.0, ay + (ah - natural_h * escala) / 2.0);
     let claro = |c: &str| !crate::dados::cor_escura(c);
     let mut saida = Vec::new();
     for no in &f.nos {
+        let (faixa, linha) = lugar.get(no.linha).copied().unwrap_or((0, no.linha));
+        let coluna = no.coluna + faixa * colunas as usize;
         let (cx, cy) = if op.deitado {
-            (no.linha as f32 * passo_fluxo, no.coluna as f32 * passo_lado)
+            (linha as f32 * passo_fluxo, coluna as f32 * passo_lado)
         } else {
-            (no.coluna as f32 * passo_lado, no.linha as f32 * passo_fluxo)
+            (coluna as f32 * passo_lado, linha as f32 * passo_fluxo)
         };
         let (tipo, ajustes, preenchimento, cor_texto, ew, eh) = match no.forma {
             Forma::Terminador => (Tipo::RetanguloArredondado, vec![0.5], texto_escuro.to_string(), fundo.to_string(), w, h),
@@ -608,6 +650,12 @@ pub fn rota(a: [f32; 4], b: [f32; 4], deitado: bool) -> Vec<[f32; 2]> {
             let meio = b_cima - (b_cima - a_baixo).min(40.0) / 2.0;
             vec![[acx, a_baixo], [acx, meio], [bcx, meio], [bcx, b_cima]]
         }
+    } else if b[0] >= a[0] + a[2] + 10.0 {
+        // Para cima e para a direita: o fluxo que continua na coluna ao lado. Sai pelo lado, sobe pelo vão
+        // entre as colunas e entra por cima do destino.
+        let vao = (a[0] + a[2] + b[0]) / 2.0;
+        let (ay, acima) = (a[1] + a[3] / 2.0, b_cima - 14.0);
+        vec![[a[0] + a[2], ay], [vao, ay], [vao, acima], [bcx, acima], [bcx, b_cima]]
     } else {
         // Laço para cima: sai pela esquerda, contorna por fora e entra pela esquerda do destino.
         let fora = a[0].min(b[0]) - 24.0;
@@ -1023,4 +1071,21 @@ mod testes {
         s.selecao_excluir().unwrap();
         assert!(s.slide().elementos.iter().all(|e| e.grupo == 0 || !e.dados.contains("#CON ")));
     }
+
+    #[test]
+    fn fluxo_comprido_continua_ao_lado_em_vez_de_encolher() {
+        let altura = |n: usize, deitado: bool| {
+            let texto = (0..n).map(|i| format!("Passo {i}")).collect::<Vec<_>>().join("\n");
+            let els = elementos(&ler(&texto).unwrap(), Opcoes { area: [58.0, 32.0, 845.0, 481.0], deitado }, ("#1a73e8", "#202124", "#ffffff"), "Sans");
+            let xs: std::collections::BTreeSet<i32> = els.iter().filter(|e| passo_de(e).is_some()).map(|e| e.x as i32).collect();
+            (els[0].altura, xs.len())
+        };
+        let (h4, _) = altura(4, false);
+        let (h10, colunas) = altura(10, false);
+        assert!(colunas >= 2, "10 passos em pé viram duas colunas");
+        assert!(h10 >= h4 * 0.7, "a forma quase não encolhe: {h4} → {h10}");
+        let (h12, _) = altura(12, true);
+        assert!(h12 >= 40.0, "deitado também quebra em fileiras: {h12}");
+    }
+
 }
