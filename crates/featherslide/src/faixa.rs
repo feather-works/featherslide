@@ -190,6 +190,8 @@ pub enum FaixaMensagem {
     DiagramaEditar,
     /// Inserir → Fluxograma: põe um fluxograma no slide (ou converte a caixa de texto selecionada).
     Fluxograma,
+    /// Menu do botão direito num passo: vira o fluxograma (de cima para baixo ↔ da esquerda para a direita).
+    FluxogramaVirar,
     InserirIcone(String),
     /// O texto da busca na galeria de ícones.
     BuscaIcones(String),

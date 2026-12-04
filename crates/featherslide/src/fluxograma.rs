@@ -62,5 +62,10 @@ mod testes {
         assert_eq!(e.tipo, featherslide_core::modelo::Tipo::Losango);
         app.sessao.desfazer().unwrap();
         assert!(!app.sessao.slide().elementos.iter().any(|e| e.texto == "Nova decisão?"), "um Ctrl+Z tira o passo novo");
+        // Botão direito → Virar: o passo selecionado fica deitado.
+        let passo = app.sessao.slide().elementos.iter().find(|e| e.texto == "Passo").unwrap().id;
+        assert!(app.sessao.selecionar_por_id(passo));
+        let _ = app.update(crate::app::Mensagem::Faixa(crate::faixa::FaixaMensagem::FluxogramaVirar));
+        assert_eq!(app.sessao.fluxograma_passo_selecionado().map(|p| p.1), Some(true));
     }
 }

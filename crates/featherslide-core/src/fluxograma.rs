@@ -762,6 +762,17 @@ impl Sessao {
         Ok(id_novo)
     }
 
+    /// Troca o sentido do fluxograma da forma `id` (de cima para baixo ↔ da esquerda para a direita),
+    /// num passo do desfazer; a forma continua selecionada.
+    pub fn fluxograma_virar(&mut self, id: u64) -> Result<(), String> {
+        let (grupo, texto, deitado, area, k) = self.fluxograma_do_passo(id).ok_or("Selecione uma forma do fluxograma.")?;
+        let texto = self.fluxograma_texto_atual(grupo, &texto, &[])?;
+        self.fluxograma_previa(&texto, !deitado, Some(grupo), None, area)?;
+        self.confirmar_previa();
+        self.selecao = self.slide().elementos.iter().filter(|e| e.grupo == grupo && passo_de(e) == Some(k)).map(|e| e.id).collect();
+        Ok(())
+    }
+
     /// Excluir com passos de um só fluxograma selecionados: tira os passos do texto e redesenha
     /// (sem passos, o fluxograma inteiro sai). `None` se a seleção não é só de passos.
     pub(crate) fn fluxograma_remover(&mut self) -> Option<Result<Mudanca, String>> {
@@ -966,6 +977,16 @@ mod testes {
         let textos: Vec<String> = s.slide().elementos.iter().filter(|e| passo_de(e).is_some()).map(|e| e.texto.clone()).collect();
         assert_eq!(textos, ["Início", "Conferir", "Novo passo", "Fim"]);
         assert_eq!(s.selecao, vec![novo]);
+        // Virar: o mesmo passo segue selecionado, agora deitado, e um Ctrl+Z volta em pé.
+        let y = |s: &Sessao| s.slide().elementos.iter().filter(|e| passo_de(e).is_some()).map(|e| e.y).collect::<Vec<_>>();
+        s.fluxograma_virar(novo).unwrap();
+        let virado = s.selecao[0];
+        assert_eq!(s.fluxograma_passo_selecionado(), Some((virado, true)));
+        assert_eq!(s.slide().elementos.iter().find(|e| e.id == virado).unwrap().texto, "Novo passo");
+        assert!(y(&s).windows(2).all(|w| (w[0] - w[1]).abs() < 1.0), "deitado: os passos numa linha");
+        s.desfazer().unwrap();
+        s.selecao = vec![novo];
+        assert_eq!(s.fluxograma_passo_selecionado(), Some((novo, false)));
         let setas = s.slide().elementos.iter().filter(|e| e.dados.contains("#CON ")).count();
         assert_eq!(setas, 3);
         // Excluir o passo: as setas se refazem (nenhuma solta).

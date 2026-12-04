@@ -130,7 +130,8 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   embaixo = próximo passo, ao lado = decisão (com "Não" ao lado). Por baixo continua um texto (`#FLUXO`, no 1º passo;
   cada forma tem `#PASSO k`): `Sessao::fluxograma_acrescentar` sincroniza o que se escreveu nas formas (`sincronizar`),
   insere a linha (`acrescentar`) e redesenha num desfazer; `selecao_excluir` com passos selecionados tira o passo e refaz
-  as setas. Clicar num passo pega só ele (`expandir_grupos` pula fluxograma). Fotos: `FEATHERSLIDE_CAPTURAR_TELA=fluxograma|fluxograma_decisao`.
+  as setas. Clicar num passo pega só ele (`expandir_grupos` pula fluxograma). Botão direito num passo → "Virar o
+  fluxograma" (`Sessao::fluxograma_virar`, menu `TipoMenu::Elemento("fluxograma")`). Fotos: `FEATHERSLIDE_CAPTURAR_TELA=fluxograma|fluxograma_decisao|fluxograma_deitado`.
   `.pptx` exportado leva todo `Tipo::Caminho` (conectores, desenho livre, mesclar formas, SVG) como `a:custGeom`
   (`gravar::caminho`; antes iam para `de_fora`), `#SETA` = `a:tailEnd`. Decisão com um caminho só escrito: ele vai ao lado.
   Pendências do loop em `PENDENCIAS.md`.

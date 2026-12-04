@@ -1208,13 +1208,18 @@ impl FeatherSlideApp {
                     // `FEATHERSLIDE_CAPTURAR_TELA=fluxograma`: um fluxograma inserido num slide em branco, com
                     // um passo selecionado (os "+" em volta dele).
                     // `fluxograma_decisao`: e uma decisão acrescentada pelo losango ao lado de "Passo".
-                    if let Ok(t @ ("fluxograma" | "fluxograma_decisao")) = std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() {
+                    // `fluxograma_deitado`: a decisão e o desenho virado pelo menu do botão direito.
+                    if let Ok(t @ ("fluxograma" | "fluxograma_decisao" | "fluxograma_deitado")) = std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() {
                         let _ = self.sessao.slide_novo("em_branco");
                         self.editando_id = None;
                         self.inserir_fluxograma();
                         let passo = self.sessao.slide().elementos.iter().find(|e| e.texto == tr("Passo")).map(|e| e.id);
-                        if let (Some(id), "fluxograma_decisao") = (passo, t) {
+                        if let (Some(id), "fluxograma_decisao" | "fluxograma_deitado") = (passo, t) {
                             self.fluxo_mais(id, true);
+                        }
+                        if t == "fluxograma_deitado" {
+                            self.editando_id = None;
+                            let _ = self.update(Mensagem::Faixa(FaixaMensagem::FluxogramaVirar));
                         }
                     }
                     // `FEATHERSLIDE_CAPTURAR_TELA=substituir`: a caixa Pesquisar com "Substituir por" aberto.
@@ -1559,6 +1564,7 @@ impl FeatherSlideApp {
                         self.editando_id = None;
                         self.editando_celula = None;
                         let mut tipo = match sobre.and_then(|id| self.sessao.slide().elementos.iter().find(|e| e.id == id)) {
+                            Some(_) if self.sessao.fluxograma_passo_selecionado().is_some() => TipoMenu::Elemento("fluxograma".into()),
                             Some(e) => TipoMenu::Elemento(e.tipo.nome().to_string()),
                             None => TipoMenu::Vazio,
                         };
@@ -4116,6 +4122,13 @@ impl FeatherSlideApp {
                 }
             }
             FaixaMensagem::Fluxograma => self.inserir_fluxograma(),
+            FaixaMensagem::FluxogramaVirar => {
+                if let Some((id, _)) = self.sessao.fluxograma_passo_selecionado() {
+                    if let Err(e) = self.sessao.fluxograma_virar(id) {
+                        self.status = crate::localidade::tr_se_houver(&e).to_string();
+                    }
+                }
+            }
             FaixaMensagem::DiagramaEditar => match self.sessao.diagrama_textos_selecionados() {
                 Ok(edicao) => {
                     self.editando_id = None; self.editando_celula = None;
