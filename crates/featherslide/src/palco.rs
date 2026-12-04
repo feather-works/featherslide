@@ -118,6 +118,8 @@ pub enum PalcoMensagem {
     /// Soltou a divisa entre duas colunas (ou linhas, se `linha`) da tabela: a divisa (0 = depois da
     /// 1ª) e o x (ou y) novo.
     Divisa { id: u64, divisa: usize, pos: f32, linha: bool },
+    /// Clicou num "+" do passo de fluxograma selecionado: acrescenta um passo (ou uma decisão) depois dele.
+    FluxoMais { id: u64, decisao: bool },
 }
 
 #[derive(Default)]
@@ -190,6 +192,8 @@ pub struct PalcoPrograma {
     pub pan: (f32, f32),
     /// Os ids dos elementos de `caixas` (mesma ordem), para o encaixe ignorar o que está sendo movido.
     pub ids_caixas: Vec<u64>,
+    /// A seleção é um passo de fluxograma: os "+" aparecem em volta dele (`true` = fluxograma deitado).
+    pub fluxo_mais: Option<bool>,
 }
 
 /// O retângulo depois de puxar a alça `alca` por (`dx`, `dy`) pontos.
@@ -305,6 +309,18 @@ fn alca_de_giro(e: &featherslide_core::quadro::ElementoDesenhado, ox: f32, oy: f
     let d = e.altura.abs() / 2.0 * escala + DIST_ALCA_GIRO;
     let r = e.rotacao.to_radians();
     (c, Point::new(c.x + d * r.sin(), c.y - d * r.cos()))
+}
+
+/// Distância, em pixels, dos "+" do fluxograma até a borda da forma.
+const DIST_FLUXO_MAIS: f32 = 20.0;
+
+/// Os dois "+" do passo de fluxograma: o do próximo passo (no sentido do fluxo) e o da decisão (ao lado).
+fn botoes_fluxo(e: &featherslide_core::quadro::ElementoDesenhado, ox: f32, oy: f32, escala: f32, deitado: bool) -> [(Point, bool); 2] {
+    let (x0, y0) = (ox + e.x.min(e.x + e.largura) * escala, oy + e.y.min(e.y + e.altura) * escala);
+    let (w, h) = (e.largura.abs() * escala, e.altura.abs() * escala);
+    let baixo = Point::new(x0 + w / 2.0, y0 + h + DIST_FLUXO_MAIS);
+    let lado = Point::new(x0 + w + DIST_FLUXO_MAIS, y0 + h / 2.0);
+    if deitado { [(lado, false), (baixo, true)] } else { [(baixo, false), (lado, true)] }
 }
 
 /// O ângulo (horário, 0 = para cima) do centro até o ponto; com `encaixar`, de 15 em 15°.
@@ -631,6 +647,12 @@ impl PalcoPrograma {
                         .map(|(t, p)| agora.duration_since(t).as_millis() < 400 && p.distance(pos) < 6.0)
                         .unwrap_or(false);
                     state.ultimo_clique = if duplo { None } else { Some((agora, pos)) };
+                    // Os "+" do passo de fluxograma selecionado.
+                    if let (Some(deitado), Some(e)) = (self.fluxo_mais, self.unico_selecionado(quadro)) {
+                        if let Some((_, decisao)) = botoes_fluxo(e, ox, oy, escala, deitado).into_iter().find(|(b, _)| b.distance(pos) <= 10.0) {
+                            return (Captured::Yes, Some(PalcoMensagem::FluxoMais { id: e.id, decisao }));
+                        }
+                    }
                     // As alças de canto (bolinhas laranja): puxar arredonda o canto; com Shift, todos.
                     if let Some(e) = self.retangulo_unico(quadro) {
                         let alcas = alcas_de_canto(e, ox, oy, escala);
@@ -958,6 +980,26 @@ impl PalcoPrograma {
             if let Some(c) = Path::circle(h, 6.0) { traco(frame, &c, 1.5, acento); };
             // O arco de seta dentro da bolinha: dá a ideia de "girar".
             if let Some(c) = Path::circle(h, 2.5) { traco(frame, &c, 1.0, acento); };
+            // Os "+" do fluxograma: um círculo cheio com + (próximo passo) ou com um losango (decisão).
+            if let Some(deitado) = self.fluxo_mais {
+                for (b, decisao) in botoes_fluxo(e, ox + desloc.0 * escala, oy + desloc.1 * escala, escala, deitado) {
+                    if let Some(c) = Path::circle(b, 9.0) { frame.fill_path(&c, acento, FillRule::NonZero); }
+                    if let Some(c) = Path::circle(b, 9.0) { traco(frame, &c, 1.5, Color::WHITE); }
+                    if decisao {
+                        let losango = Path::new(|p| {
+                            p.move_to(Point::new(b.x, b.y - 5.0));
+                            p.line_to(Point::new(b.x + 5.0, b.y));
+                            p.line_to(Point::new(b.x, b.y + 5.0));
+                            p.line_to(Point::new(b.x - 5.0, b.y));
+                            p.close();
+                        });
+                        riscar(frame, losango, (1.5, Color::WHITE));
+                    } else {
+                        riscar(frame, Path::line(Point::new(b.x - 4.5, b.y), Point::new(b.x + 4.5, b.y)), (2.0, Color::WHITE));
+                        riscar(frame, Path::line(Point::new(b.x, b.y - 4.5), Point::new(b.x, b.y + 4.5)), (2.0, Color::WHITE));
+                    }
+                }
+            }
         }
 
         if let (Some(g),Some(e))=(&self.controle_gradiente,self.unico_selecionado(quadro_pintado)){
@@ -1111,7 +1153,7 @@ mod testes_proporcao {
             regua: false, ondulados: vec![], celula: None, caixas: vec![],
             zoom: 1.5, arrastando_slide: None, pan: (28.0, -14.0),
             ids_caixas: vec![], ajustando_recorte: None,
-            pegando_cor: false, desenho_livre: false, conectando: false,
+            pegando_cor: false, desenho_livre: false, conectando: false, fluxo_mais: None,
         };
         let quadro = Quadro {
             versao: 0,
@@ -1138,7 +1180,7 @@ mod testes_proporcao {
             ondulados: vec![], celula: None, caixas: vec![], zoom: 1.0,
             arrastando_slide: None, pan: (0.0, 0.0), ids_caixas: vec![],
             ajustando_recorte: None, pegando_cor: false,
-            desenho_livre: false, conectando: false,
+            desenho_livre: false, conectando: false, fluxo_mais: None,
         };
         let quadro = Quadro {
             versao: 0, largura: 960.0, altura: 540.0,
@@ -1173,7 +1215,7 @@ fn linha_gradiente(e:&featherslide_core::quadro::ElementoDesenhado,g:&crate::for
 fn pontos_gradiente_respondem_a_arrasto_no_canvas(){
     let mut sessao=featherslide_core::sessao::Sessao::default();sessao.elemento_inserir(featherslide_core::modelo::Tipo::Retangulo,Some([200.0,150.0,200.0,120.0]),None).unwrap();let id=sessao.slide().elementos.last().unwrap().id;
     let q=sessao.quadro(sessao.atual(),None,true).unwrap().unwrap();let g=crate::formato_forma::ControleGradiente{angulo:0.0,radial:false,pontos:vec![(0.0,"#000000".into()),(1.0,"#ffffff".into())],selecionado:0};
-    let programa=PalcoPrograma{controle_gradiente:Some(g.clone()),quadro:Some(q.clone()),selecao:vec![id],editando:None,texto_edicao:String::new(),cursor_edicao:0,selecao_texto:None,grade:false,guias:false,regua:false,ondulados:vec![],celula:None,caixas:vec![],zoom:1.0,arrastando_slide:None,pan:(0.0,0.0),ids_caixas:vec![id],ajustando_recorte:None,pegando_cor:false,desenho_livre:false,conectando:false};
+    let programa=PalcoPrograma{controle_gradiente:Some(g.clone()),quadro:Some(q.clone()),selecao:vec![id],editando:None,texto_edicao:String::new(),cursor_edicao:0,selecao_texto:None,grade:false,guias:false,regua:false,ondulados:vec![],celula:None,caixas:vec![],zoom:1.0,arrastando_slide:None,pan:(0.0,0.0),ids_caixas:vec![id],ajustando_recorte:None,pegando_cor:false,desenho_livre:false,conectando:false,fluxo_mais:None};
     let bounds=Rectangle::new(Point::ORIGIN,Size::new(960.0,540.0));let (s,ox,oy)=programa.geometria(bounds.size(),&q);let e=q.elementos.iter().find(|e|e.id==id).unwrap();let (p0,p1)=linha_gradiente(e,&g,ox,oy,s);let mut state=PalcoEstado::default();
     let (status,msg)=programa.atualizar(&mut state,&Event::MousePressed(MouseButton::Left),bounds,Cursor(Some(p0)));assert_eq!(status,Captured::Yes);assert!(matches!(msg,Some(PalcoMensagem::GradientePonto{indice:0,..})));
     let p=Point::new(p0.x+(p1.x-p0.x)*0.4,p0.y+(p1.y-p0.y)*0.4);let (_,msg)=programa.atualizar(&mut state,&Event::CursorMoved(p),bounds,Cursor(Some(p)));assert!(matches!(msg,Some(PalcoMensagem::GradientePonto{indice:0,posicao}) if (posicao-40.0).abs()<0.01));

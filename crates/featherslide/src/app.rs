@@ -133,8 +133,6 @@ pub struct FeatherSlideApp {
     pub formato_forma: Option<crate::formato_forma::Estado>,
     pub ferramentas_texto: Option<crate::ferramentas_texto::Estado>,
     pub editor_diagrama: Option<crate::editor_diagrama::Estado>,
-    /// O painel do fluxograma (Inserir → Fluxograma), aberto.
-    pub fluxograma: Option<crate::fluxograma::Estado>,
     pub pincel: Option<featherslide_core::ferramentas_texto::Pincel>,
     /// O corretor, guardado depois de carregado (o dicionário leva quase 1 s para abrir).
     pub corretor: Option<featherslide_ortografia::Corretor>,
@@ -300,7 +298,6 @@ pub enum Mensagem {
     FormatoForma(crate::formato_forma::Msg),
     FerramentasTexto(crate::ferramentas_texto::Msg),
     EditorDiagrama(crate::editor_diagrama::Msg),
-    Fluxograma(crate::fluxograma::Msg),
     ColarTextoSimples(Option<String>),
     /// Modo de captura (`FEATHERSLIDE_CAPTURAR=arquivo.png`): prepara a tela e fotografa.
     CapturarTela,
@@ -503,7 +500,6 @@ impl Default for FeatherSlideApp {
             formato_forma: None,
             ferramentas_texto: None,
             editor_diagrama: None,
-            fluxograma: None,
             pincel: None,
             corretor: None,
             corretor_carregando: false,
@@ -1117,7 +1113,6 @@ impl FeatherSlideApp {
                 }
             },
             Mensagem::FerramentasTexto(m) => return self.tratar_ferramentas_texto(m),
-            Mensagem::Fluxograma(m) => return self.tratar_fluxograma(m),
             Mensagem::EditorDiagrama(m) => {
                 use crate::editor_diagrama::Msg;
                 match m {
@@ -1210,13 +1205,16 @@ impl FeatherSlideApp {
                         use crate::menu_fonte::MenuFonte;
                         self.menu_fonte = match m.as_str() { "caixa" => Some(MenuFonte::Caixa), "espacamento" => Some(MenuFonte::Espacamento), "tracos" => Some(MenuFonte::Tracos), "paragrafo" => Some(MenuFonte::Paragrafo), _ => None };
                     }
-                    // `FEATHERSLIDE_CAPTURAR_TELA=fluxograma` (ou `fluxograma_deitado`): o painel com o exemplo desenhado num slide em branco.
-                    if let Ok(t @ ("fluxograma" | "fluxograma_deitado")) = std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() {
+                    // `FEATHERSLIDE_CAPTURAR_TELA=fluxograma`: um fluxograma inserido num slide em branco, com
+                    // um passo selecionado (os "+" em volta dele).
+                    // `fluxograma_decisao`: e uma decisão acrescentada pelo losango ao lado de "Passo".
+                    if let Ok(t @ ("fluxograma" | "fluxograma_decisao")) = std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() {
                         let _ = self.sessao.slide_novo("em_branco");
                         self.editando_id = None;
-                        let _ = self.abrir_fluxograma();
-                        if t == "fluxograma_deitado" {
-                            let _ = self.tratar_fluxograma(crate::fluxograma::Msg::Deitado(true));
+                        self.inserir_fluxograma();
+                        let passo = self.sessao.slide().elementos.iter().find(|e| e.texto == tr("Passo")).map(|e| e.id);
+                        if let (Some(id), "fluxograma_decisao") = (passo, t) {
+                            self.fluxo_mais(id, true);
                         }
                     }
                     // `FEATHERSLIDE_CAPTURAR_TELA=substituir`: a caixa Pesquisar com "Substituir por" aberto.
@@ -1621,6 +1619,7 @@ impl FeatherSlideApp {
                             }
                         }
                     }
+                    PalcoMensagem::FluxoMais { id, decisao } => self.fluxo_mais(id, decisao),
                     PalcoMensagem::Girou { id, graus } => {
                         let _ = self.sessao.elemento_rotacao(id, graus);
                     }
@@ -2048,10 +2047,6 @@ impl FeatherSlideApp {
                 }
                 if self.editor_diagrama.is_some() {
                     if matches!(key, Key::Named(NamedKey::Escape)) { self.editor_diagrama = None; }
-                    return Task::none();
-                }
-                if self.fluxograma.is_some() {
-                    if matches!(key, Key::Named(NamedKey::Escape)) { self.fechar_fluxograma(); }
                     return Task::none();
                 }
                 if self.ferramentas_texto.is_some() {
@@ -4120,7 +4115,7 @@ impl FeatherSlideApp {
                     Err(e) => self.status = e,
                 }
             }
-            FaixaMensagem::Fluxograma => return self.abrir_fluxograma(),
+            FaixaMensagem::Fluxograma => self.inserir_fluxograma(),
             FaixaMensagem::DiagramaEditar => match self.sessao.diagrama_textos_selecionados() {
                 Ok(edicao) => {
                     self.editando_id = None; self.editando_celula = None;
@@ -5492,6 +5487,7 @@ impl FeatherSlideApp {
             pegando_cor: self.pegando_cor || self.marcando.is_some(),
             desenho_livre: self.desenho_livre,
             conectando: self.conector_modo.is_some(),
+            fluxo_mais: self.sessao.fluxograma_passo_selecionado().map(|(_, deitado)| deitado),
         })
         .width(Length::FILL)
         .height(Length::FILL))
@@ -5558,8 +5554,6 @@ impl FeatherSlideApp {
         };
         if let Some(e) = &self.formato_forma {
             corpo_meio = corpo_meio.push(crate::formato_forma::view(e).map(Mensagem::FormatoForma));
-        } else if let Some(e) = &self.fluxograma {
-            corpo_meio = corpo_meio.push(crate::fluxograma::view(e));
         } else if let Some(e) = &self.editor_diagrama {
             corpo_meio = corpo_meio.push(crate::editor_diagrama::view(e));
         } else if self.painel_selecao {

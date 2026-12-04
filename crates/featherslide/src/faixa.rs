@@ -188,7 +188,7 @@ pub enum FaixaMensagem {
     /// Modelo de diagrama vetorial nativo da galeria de categorias 9.1.
     DiagramaInserir(featherslide_core::diagramas::Categoria),
     DiagramaEditar,
-    /// Inserir → Fluxograma: abre o painel (edita o fluxograma ou converte a caixa de texto selecionada).
+    /// Inserir → Fluxograma: põe um fluxograma no slide (ou converte a caixa de texto selecionada).
     Fluxograma,
     InserirIcone(String),
     /// O texto da busca na galeria de ícones.

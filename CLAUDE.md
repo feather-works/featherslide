@@ -124,10 +124,13 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   em Configurações ▸ Revisão): "* " → "• ", "- "/" - " → travessão, "--" → "—", "->"/"<--"/"=>"/"<=>" → setas, "(c)/(r)/(tm)", "..." → "…",
   ½ ¼ ¾, 1º/2ª, aspas curvas; Enter numa linha "• "/"N. " continua a lista e no item vazio a encerra. Backspace logo depois desfaz
   (`app.troca_automatica`).
-  04/12: fluxograma escrito em texto (`core/src/fluxograma.rs`, painel `featherslide/src/fluxograma.rs`; Inserir → Fluxograma):
-  um passo por linha, `?` = decisão, linhas recuadas = caminhos (`Sim:`/`Não:`), `-> Nome` = volta; prévia a cada tecla
-  (`fluxograma_previa`, um passo do desfazer), em pé ou deitado; conectores `#CON a b fluxo[_deitado]` com `#SETA`, rótulo
-  `#ROTULO_DE id`, texto guardado em `#FLUXO` no 1º passo (reabre ao selecionar). Foto: `FEATHERSLIDE_CAPTURAR_TELA=fluxograma|fluxograma_deitado`.
+  04/12: fluxograma (`core/src/fluxograma.rs`, `featherslide/src/fluxograma.rs`). O usuário vetou o painel de escrever
+  texto: Inserir → Fluxograma põe Início → Passo → Fim direto no slide (ou converte a caixa de texto selecionada, uma linha
+  por passo); com um passo selecionado o palco desenha dois "+" (`PalcoPrograma::fluxo_mais`, `PalcoMensagem::FluxoMais`):
+  embaixo = próximo passo, ao lado = decisão (com "Não" ao lado). Por baixo continua um texto (`#FLUXO`, no 1º passo;
+  cada forma tem `#PASSO k`): `Sessao::fluxograma_acrescentar` sincroniza o que se escreveu nas formas (`sincronizar`),
+  insere a linha (`acrescentar`) e redesenha num desfazer; `selecao_excluir` com passos selecionados tira o passo e refaz
+  as setas. Clicar num passo pega só ele (`expandir_grupos` pula fluxograma). Fotos: `FEATHERSLIDE_CAPTURAR_TELA=fluxograma|fluxograma_decisao`.
   `.pptx` exportado leva todo `Tipo::Caminho` (conectores, desenho livre, mesclar formas, SVG) como `a:custGeom`
   (`gravar::caminho`; antes iam para `de_fora`), `#SETA` = `a:tailEnd`. Decisão com um caminho só escrito: ele vai ao lado.
   Pendências do loop em `PENDENCIAS.md`.

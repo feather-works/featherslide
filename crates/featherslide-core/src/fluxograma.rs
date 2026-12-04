@@ -44,6 +44,9 @@ pub struct No {
     /// Coluna (no sentido de fora do fluxo) e linha (no sentido do fluxo).
     pub coluna: usize,
     pub linha: usize,
+    /// A linha do texto de onde o passo veio e o recuo com que ele conta (o de "Sim: x" é o de dentro).
+    pub origem: usize,
+    pub recuo: usize,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -64,11 +67,12 @@ pub struct Fluxo {
 struct Linha {
     recuo: usize,
     texto: String,
+    origem: usize,
 }
 
 enum Bloco {
-    Passo { texto: String, salto: Option<String> },
-    Decisao { texto: String, ramos: Vec<(String, Vec<Bloco>)> },
+    Passo { texto: String, salto: Option<String>, origem: usize, recuo: usize },
+    Decisao { texto: String, ramos: Vec<(String, Vec<Bloco>)>, origem: usize, recuo: usize },
 }
 
 /// "Sim: texto" → ("Sim", "texto"). Só palavras curtas antes dos dois-pontos.
@@ -82,7 +86,7 @@ fn rotulo(t: &str) -> Option<(String, String)> {
 fn sequencia(linhas: &mut Vec<Linha>, i: &mut usize, base: usize, sim_nao: (&str, &str)) -> Vec<Bloco> {
     let mut saida = Vec::new();
     while *i < linhas.len() && linhas[*i].recuo >= base {
-        let recuo = linhas[*i].recuo;
+        let (recuo, origem) = (linhas[*i].recuo, linhas[*i].origem);
         let texto = linhas[*i].texto.clone();
         *i += 1;
         let (texto, salto) = match texto.rsplit_once("->") {
@@ -90,7 +94,7 @@ fn sequencia(linhas: &mut Vec<Linha>, i: &mut usize, base: usize, sim_nao: (&str
             _ => (texto, None),
         };
         if !texto.ends_with('?') || salto.is_some() {
-            saida.push(Bloco::Passo { texto, salto });
+            saida.push(Bloco::Passo { texto, salto, origem, recuo });
             continue;
         }
         // Os caminhos: as linhas mais para dentro logo abaixo.
@@ -102,7 +106,7 @@ fn sequencia(linhas: &mut Vec<Linha>, i: &mut usize, base: usize, sim_nao: (&str
                     if resto.is_empty() {
                         *i += 1;
                     } else {
-                        linhas[*i] = Linha { recuo: dentro + 1, texto: resto };
+                        linhas[*i] = Linha { recuo: dentro + 1, texto: resto, origem: linhas[*i].origem };
                     }
                     (nome, dentro + 1)
                 }
@@ -112,7 +116,7 @@ fn sequencia(linhas: &mut Vec<Linha>, i: &mut usize, base: usize, sim_nao: (&str
             let passos = sequencia(linhas, i, base, sim_nao);
             ramos.push((nome, passos));
         }
-        saida.push(Bloco::Decisao { texto, ramos });
+        saida.push(Bloco::Decisao { texto, ramos, origem, recuo });
     }
     saida
 }
@@ -167,9 +171,9 @@ struct Montagem {
 }
 
 impl Montagem {
-    fn no(&mut self, texto: &str, coluna: usize) -> usize {
+    fn no(&mut self, texto: &str, coluna: usize, origem: usize, recuo: usize) -> usize {
         let (forma, texto) = forma_de(texto);
-        self.fluxo.nos.push(No { texto, forma, coluna, linha: 0 });
+        self.fluxo.nos.push(No { texto, forma, coluna, linha: 0, origem, recuo });
         self.fluxo.nos.len() - 1
     }
 
@@ -179,10 +183,10 @@ impl Montagem {
         let mut largura = 1;
         let mut bloco_anterior = 0..0;
         for bloco in blocos {
-            let texto = match bloco {
-                Bloco::Passo { texto, .. } | Bloco::Decisao { texto, .. } => texto,
+            let (texto, origem, recuo) = match bloco {
+                Bloco::Passo { texto, origem, recuo, .. } | Bloco::Decisao { texto, origem, recuo, .. } => (texto, *origem, *recuo),
             };
-            let n = self.no(texto, coluna);
+            let n = self.no(texto, coluna, origem, recuo);
             for de in std::mem::replace(&mut bloco_anterior, 0..0) {
                 self.abaixo.push((de, n));
             }
@@ -244,6 +248,10 @@ fn oposto(escrito: &str, sim_nao: &(String, String)) -> String {
     par.to_string()
 }
 
+fn recuo_de(l: &str) -> usize {
+    l.chars().take_while(|c| c.is_whitespace()).map(|c| if c == '\t' { 4 } else { 1 }).sum()
+}
+
 /// Lê o texto do fluxograma com os caminhos automáticos em português.
 pub fn ler(texto: &str) -> Result<Fluxo, String> {
     ler_com(texto, ("Sim", "Não"))
@@ -254,11 +262,9 @@ pub fn ler(texto: &str) -> Result<Fluxo, String> {
 pub fn ler_com(texto: &str, sim_nao: (&str, &str)) -> Result<Fluxo, String> {
     let mut linhas: Vec<Linha> = texto
         .lines()
-        .filter(|l| !l.trim().is_empty())
-        .map(|l| {
-            let recuo = l.chars().take_while(|c| c.is_whitespace()).map(|c| if c == '\t' { 4 } else { 1 }).sum();
-            Linha { recuo, texto: l.trim().to_string() }
-        })
+        .enumerate()
+        .filter(|(_, l)| !l.trim().is_empty())
+        .map(|(origem, l)| Linha { recuo: recuo_de(l), texto: l.trim().to_string(), origem })
         .collect();
     if linhas.is_empty() {
         return Err("Escreva os passos, um por linha.".into());
@@ -316,6 +322,102 @@ fn linhas_do_fluxo(f: &mut Fluxo, abaixo: &[(usize, usize)]) {
     for (no, l) in f.nos.iter_mut().zip(linha) {
         no.linha = l;
     }
+}
+
+// ------------------------------------------------------------------ edição pelo slide
+
+/// A linha logo depois do passo e de tudo o que pertence a ele (os caminhos de uma decisão).
+fn fim_do_passo(linhas: &[String], no: &No, com_salto: bool) -> usize {
+    let mut j = no.origem + 1;
+    if no.forma == Forma::Decisao && !com_salto {
+        while j < linhas.len() && (linhas[j].trim().is_empty() || recuo_de(&linhas[j]) > no.recuo) {
+            j += 1;
+        }
+    }
+    j
+}
+
+/// O `-> Alvo` do fim da linha, se houver: (o resto da linha, o alvo).
+fn salto_da_linha(l: &str) -> Option<(&str, &str)> {
+    let (a, b) = l.rsplit_once("->")?;
+    (!a.trim().is_empty() && !b.trim().is_empty()).then(|| (a.trim_end(), b.trim()))
+}
+
+fn mesmo_passo(alvo: &str, texto: &str) -> bool {
+    normalizar(alvo.trim_start_matches(['(', '/', '[']).trim_end_matches([')', '/', ']'])) == normalizar(texto)
+}
+
+/// Acrescenta um passo (ou uma decisão com um caminho "Não") logo depois do passo `k`. O `-> Alvo`
+/// do passo `k`, se houver, passa para o novo (ele fica no meio). `novos`: os textos do passo, da
+/// pergunta e do "Não". Devolve o texto e o índice do passo novo.
+pub fn acrescentar(texto: &str, k: usize, decisao: bool, novos: (&str, &str, &str)) -> Result<(String, usize), String> {
+    let f = ler(texto)?;
+    let no = f.nos.get(k).ok_or("Esse passo não está no fluxograma.")?;
+    let mut linhas: Vec<String> = texto.lines().map(str::to_string).collect();
+    let mut salto = String::new();
+    if let Some((resto, alvo)) = salto_da_linha(&linhas[no.origem]) {
+        salto = format!(" -> {alvo}");
+        linhas[no.origem] = resto.to_string();
+    }
+    let j = fim_do_passo(&linhas, no, !salto.is_empty());
+    let ind = " ".repeat(no.recuo);
+    let (passo, pergunta, nao) = novos;
+    let novas = if decisao { vec![format!("{ind}{pergunta}"), format!("{ind}  {nao}: {passo}{salto}")] } else { vec![format!("{ind}{passo}{salto}")] };
+    linhas.splice(j..j, novas);
+    let novo = linhas.join("\n");
+    let k_novo = ler(&novo)?.nos.iter().position(|n| n.origem == j).ok_or("O passo novo não entrou.")?;
+    Ok((novo, k_novo))
+}
+
+/// O texto guardado com o que se escreveu nas formas (`mudados`: passo e texto da forma) e sem os
+/// passos `removidos` (uma decisão sai com os caminhos dela). Quem apontava (`->`) para um passo
+/// renomeado segue o nome novo; para um removido, perde o salto.
+pub fn sincronizar(texto: &str, mudados: &[(usize, String)], removidos: &[usize]) -> Result<String, String> {
+    let f = ler(texto)?;
+    let mut linhas: Vec<String> = texto.lines().map(str::to_string).collect();
+    let mut renomes: Vec<(String, String)> = Vec::new();
+    for (k, novo) in mudados {
+        let (Some(no), novo) = (f.nos.get(*k), novo.split_whitespace().collect::<Vec<_>>().join(" ")) else { continue };
+        if novo.is_empty() || novo == no.texto || removidos.contains(k) {
+            continue;
+        }
+        let l = &mut linhas[no.origem];
+        let corte = salto_da_linha(l).map_or(l.len(), |(resto, _)| resto.len());
+        if let Some(p) = l[..corte].rfind(&no.texto) {
+            l.replace_range(p..p + no.texto.len(), &novo);
+            renomes.push((no.texto.clone(), novo));
+        }
+    }
+    let mut fora = vec![false; linhas.len()];
+    let mut sumidos = Vec::new();
+    for k in removidos {
+        let Some(no) = f.nos.get(*k) else { continue };
+        let com_salto = salto_da_linha(&linhas[no.origem]).is_some();
+        for x in &mut fora[no.origem..fim_do_passo(&linhas, no, com_salto)] {
+            *x = true;
+        }
+        // "Não: passo" com mais passos abaixo: o nome do caminho fica ("Não:"), os de baixo seguem nele.
+        if let Some((nome, resto)) = rotulo(linhas[no.origem].trim()) {
+            if !resto.is_empty() && no.recuo > recuo_de(&linhas[no.origem]) {
+                linhas[no.origem] = format!("{}{nome}:", " ".repeat(recuo_de(&linhas[no.origem])));
+                fora[no.origem] = false;
+            }
+        }
+        sumidos.push(no.texto.clone());
+    }
+    for l in &mut linhas {
+        let Some((resto, alvo)) = salto_da_linha(l).map(|(r, a)| (r.to_string(), a.to_string())) else { continue };
+        if sumidos.iter().any(|t| mesmo_passo(&alvo, t)) {
+            *l = resto;
+        } else if let Some((_, novo)) = renomes.iter().find(|(velho, _)| mesmo_passo(&alvo, velho)) {
+            *l = format!("{resto} -> {novo}");
+        }
+    }
+    Ok(linhas.into_iter().zip(fora).filter(|(_, f)| !f).map(|(l, _)| l).collect::<Vec<_>>().join("\n"))
+}
+
+fn passo_de(e: &Elemento) -> Option<usize> {
+    e.dados.lines().find_map(|l| l.strip_prefix("#PASSO ")?.parse().ok())
 }
 
 // ------------------------------------------------------------------ desenho
@@ -408,6 +510,8 @@ fn elementos(f: &Fluxo, op: Opcoes, cores: (&str, &str, &str), fonte: &str) -> V
             contorno: if no.forma == Forma::Processo { String::new() } else { destaque.to_string() },
             espessura: 1.5 * escala.max(0.5),
             ajustes,
+            // O índice do passo: liga a forma à linha do texto guardado em `#FLUXO`.
+            dados: format!("#PASSO {}\n", saida.len()),
             margem: Some([3.0; 4]),
             estilo: EstiloDoTexto {
                 fonte: fonte.to_string(),
@@ -565,7 +669,7 @@ impl Sessao {
         let n_nos = fluxo.nos.len();
         if let Some(primeiro) = novos.first_mut() {
             let [x, y, w, h] = area;
-            primeiro.dados = format!("#FLUXO {} {x},{y},{w},{h} {}\n", if deitado { "deitado" } else { "em_pe" }, guardar(texto));
+            primeiro.dados = format!("#FLUXO {} {x},{y},{w},{h} {}\n{}", if deitado { "deitado" } else { "em_pe" }, guardar(texto), primeiro.dados);
         }
         let ap = &mut self.ap;
         let novos = numerar(std::mem::take(&mut novos), n_nos, || ap.novo_id(), grupo);
@@ -608,12 +712,6 @@ impl Sessao {
         }
     }
 
-    /// O fluxograma da seleção (texto, deitado e grupo), para reabrir o editor.
-    pub fn fluxograma_da_selecao(&self) -> Option<(String, bool, u32)> {
-        let grupos: Vec<u32> = self.slide().elementos.iter().filter(|e| self.selecao.contains(&e.id) && e.grupo != 0).map(|e| e.grupo).collect();
-        self.slide().elementos.iter().filter(|e| grupos.contains(&e.grupo)).find_map(|e| fonte_do_elemento(e).map(|(t, d, _)| (t, d, e.grupo)))
-    }
-
     /// O texto da caixa selecionada, linha a linha sem marcadores: para "Converter em fluxograma".
     pub fn texto_para_fluxograma(&self) -> Option<String> {
         let e = self.slide().elementos.iter().find(|e| self.selecao.contains(&e.id) && e.tipo.aceita_texto() && !e.texto.trim().is_empty())?;
@@ -629,6 +727,66 @@ impl Sessao {
                 .collect::<Vec<_>>()
                 .join("\n"),
         )
+    }
+
+    /// O passo do fluxograma que a forma `id` é: grupo, texto guardado, deitado, área e índice.
+    fn fluxograma_do_passo(&self, id: u64) -> Option<(u32, String, bool, [f32; 4], usize)> {
+        let e = self.slide().elementos.iter().find(|e| e.id == id && e.grupo != 0)?;
+        let k = passo_de(e)?;
+        let (texto, deitado, area) = self.slide().elementos.iter().filter(|x| x.grupo == e.grupo).find_map(fonte_do_elemento)?;
+        Some((e.grupo, texto, deitado, area?, k))
+    }
+
+    /// A forma selecionada, se for um passo de fluxograma (e o sentido dele): é onde o palco põe os "+".
+    pub fn fluxograma_passo_selecionado(&self) -> Option<(u64, bool)> {
+        let [id] = self.selecao[..] else { return None };
+        self.fluxograma_do_passo(id).map(|(_, _, d, _, _)| (id, d))
+    }
+
+    /// O texto guardado com os textos que estão nas formas agora (a pessoa edita direto na forma).
+    fn fluxograma_texto_atual(&self, grupo: u32, texto: &str, removidos: &[usize]) -> Result<String, String> {
+        let mudados: Vec<(usize, String)> = self.slide().elementos.iter().filter(|e| e.grupo == grupo).filter_map(|e| Some((passo_de(e)?, e.texto.clone()))).collect();
+        sincronizar(texto, &mudados, removidos)
+    }
+
+    /// Acrescenta um passo (ou uma decisão) depois da forma `id` e redesenha o fluxograma, num passo
+    /// do desfazer. `novos`: os textos do passo, da pergunta e do "Não". Devolve a forma nova, que fica selecionada.
+    pub fn fluxograma_acrescentar(&mut self, id: u64, decisao: bool, novos: (&str, &str, &str)) -> Result<u64, String> {
+        let (grupo, texto, deitado, area, k) = self.fluxograma_do_passo(id).ok_or("Selecione uma forma do fluxograma.")?;
+        let texto = self.fluxograma_texto_atual(grupo, &texto, &[])?;
+        let (novo, k_novo) = acrescentar(&texto, k, decisao, novos)?;
+        self.fluxograma_previa(&novo, deitado, Some(grupo), None, area)?;
+        self.confirmar_previa();
+        let id_novo = self.slide().elementos.iter().find(|e| e.grupo == grupo && passo_de(e) == Some(k_novo)).map(|e| e.id).ok_or("O passo novo não entrou.")?;
+        self.selecao = vec![id_novo];
+        Ok(id_novo)
+    }
+
+    /// Excluir com passos de um só fluxograma selecionados: tira os passos do texto e redesenha
+    /// (sem passos, o fluxograma inteiro sai). `None` se a seleção não é só de passos.
+    pub(crate) fn fluxograma_remover(&mut self) -> Option<Result<Mudanca, String>> {
+        let passos: Vec<(u32, String, bool, [f32; 4], usize)> = self.selecao.iter().map(|id| self.fluxograma_do_passo(*id)).collect::<Option<_>>()?;
+        let (grupo, texto, deitado, area, _) = passos.first()?.clone();
+        if passos.iter().any(|p| p.0 != grupo) {
+            return None;
+        }
+        let removidos: Vec<usize> = passos.iter().map(|p| p.4).collect();
+        let r = (|| {
+            let novo = self.fluxograma_texto_atual(grupo, &texto, &removidos)?;
+            if ler(&novo).is_err() {
+                // Sem passos (ou o que sobrou não fecha): sai o desenho todo.
+                return self.editar(|s| {
+                    s.selecao.clear();
+                    s.slide_mut().elementos.retain(|e| e.grupo != grupo);
+                    Ok((vec![s.atual], false))
+                });
+            }
+            self.fluxograma_previa(&novo, deitado, Some(grupo), None, area)?;
+            self.confirmar_previa();
+            self.selecao.clear();
+            Ok(Mudanca { versao: self.versao, slides: vec![self.atual], lista: false })
+        })();
+        Some(r)
     }
 
     /// Fecha o editor sem guardar: tira o desenho em prévia.
@@ -723,8 +881,12 @@ mod testes {
         assert!(con.iter().any(|c| c.largura > 1.0 || c.altura > 1.0));
         // E desenham: o traço e a ponta.
         assert!(con.iter().all(|c| crate::booleanas::primitivas(c).len() == 2));
-        let (texto, deitado, grupo) = { s.selecionar_tudo(); s.fluxograma_da_selecao().unwrap() };
-        assert_eq!((texto.as_str(), deitado, grupo), (EXEMPLO, true, g));
+        let (texto, deitado, _) = s.slide().elementos.iter().filter(|e| e.grupo == g).find_map(fonte_do_elemento).unwrap();
+        assert_eq!((texto.as_str(), deitado), (EXEMPLO, true));
+        // Clicar num passo pega só ele (não o grupo): é nele que os "+" agem.
+        let passo = s.slide().elementos.iter().find(|e| e.texto == "Enviar").unwrap().id;
+        assert!(s.selecionar_por_id(passo));
+        assert_eq!(s.fluxograma_passo_selecionado(), Some((passo, true)));
         s.desfazer().unwrap();
         assert_eq!(s.slide().elementos.len(), antes, "um Ctrl+Z tira o fluxograma inteiro");
     }
@@ -760,5 +922,61 @@ mod testes {
                 assert!(w[0][0] == w[1][0] || w[0][1] == w[1][1], "só trechos retos");
             }
         }
+    }
+
+    #[test]
+    fn acrescenta_e_tira_passos_pelo_slide() {
+        let novos = ("Novo passo", "Nova decisão?", "Não");
+        // Depois de uma decisão, o passo novo vem depois dos caminhos; o salto passa para o novo.
+        let (t, k) = acrescentar(EXEMPLO, 2, false, novos).unwrap();
+        assert_eq!(ler(&t).unwrap().nos[k].texto, "Novo passo");
+        assert!(t.contains("Esperar entrega -> Tem estoque?\nNovo passo\nEnviar"), "{t}");
+        let (t, k) = acrescentar(EXEMPLO, 5, false, novos).unwrap();
+        assert!(t.contains("       Esperar entrega\n       Novo passo -> Tem estoque?"), "{t}");
+        assert_eq!(ler(&t).unwrap().nos[k].texto, "Novo passo");
+        // Decisão nova dentro de um caminho rotulado: fica no caminho, com o "Não" ao lado.
+        let (t, k) = acrescentar(EXEMPLO, 3, true, novos).unwrap();
+        let f = ler(&t).unwrap();
+        assert_eq!(f.nos[k].forma, Forma::Decisao);
+        assert!(f.ligacoes.iter().any(|l| l.de == 3 && l.para == k));
+        // Texto mudado na forma: o nome segue, e quem saltava para ele também.
+        let t = sincronizar(EXEMPLO, &[(2, "Há estoque?".into())], &[]).unwrap();
+        assert!(t.contains("Há estoque?\n") && t.contains("-> Há estoque?"), "{t}");
+        // Tirar o passo de um caminho rotulado guarda o nome do caminho para o passo de baixo.
+        let t = sincronizar(EXEMPLO, &[], &[4]).unwrap();
+        let f = ler(&t).unwrap();
+        assert!(f.ligacoes.iter().any(|l| l.rotulo == "Não" && f.nos[l.para].texto == "Esperar entrega"), "{t}");
+        // Tirar a decisão leva os caminhos dela; o salto para ela some.
+        let t = sincronizar(EXEMPLO, &[], &[2]).unwrap();
+        assert_eq!(ler(&t).unwrap().nos.len(), 4, "{t}");
+    }
+
+    #[test]
+    fn sessao_acrescenta_e_exclui_passos_num_desfazer_cada() {
+        let mut s = Sessao::default();
+        s.slide_novo("em_branco").unwrap();
+        s.fluxograma_previa("Início\nPasso\nFim", false, None, None, [50.0, 50.0, 800.0, 440.0]).unwrap();
+        s.confirmar_previa();
+        let passo = s.slide().elementos.iter().find(|e| e.texto == "Passo").unwrap().id;
+        s.selecao = vec![passo];
+        assert_eq!(s.fluxograma_passo_selecionado(), Some((passo, false)));
+        // O que se escreveu na forma não se perde ao acrescentar.
+        s.slide_mut().elementos.iter_mut().find(|e| e.id == passo).unwrap().texto = "Conferir".into();
+        let novo = s.fluxograma_acrescentar(passo, false, ("Novo passo", "Nova decisão?", "Não")).unwrap();
+        let textos: Vec<String> = s.slide().elementos.iter().filter(|e| passo_de(e).is_some()).map(|e| e.texto.clone()).collect();
+        assert_eq!(textos, ["Início", "Conferir", "Novo passo", "Fim"]);
+        assert_eq!(s.selecao, vec![novo]);
+        let setas = s.slide().elementos.iter().filter(|e| e.dados.contains("#CON ")).count();
+        assert_eq!(setas, 3);
+        // Excluir o passo: as setas se refazem (nenhuma solta).
+        s.selecao_excluir().unwrap();
+        assert_eq!(s.slide().elementos.iter().filter(|e| e.dados.contains("#CON ")).count(), 2);
+        assert!(!s.slide().elementos.iter().any(|e| e.texto == "Novo passo"));
+        s.desfazer().unwrap();
+        assert!(s.slide().elementos.iter().any(|e| e.texto == "Novo passo"), "um Ctrl+Z devolve o passo");
+        // Selecionar todos os passos e excluir tira o desenho inteiro.
+        s.selecao = s.slide().elementos.iter().filter(|e| passo_de(e).is_some()).map(|e| e.id).collect();
+        s.selecao_excluir().unwrap();
+        assert!(s.slide().elementos.iter().all(|e| e.grupo == 0 || !e.dados.contains("#CON ")));
     }
 }

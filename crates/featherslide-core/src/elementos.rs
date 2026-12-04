@@ -554,7 +554,9 @@ impl Sessao {
 
     /// Quem está num grupo entra na seleção junto com o resto do grupo.
     fn expandir_grupos(&mut self) {
-        let grupos: Vec<u32> = self.slide().elementos.iter().filter(|e| e.grupo != 0 && self.selecao.contains(&e.id)).map(|e| e.grupo).collect();
+        // No fluxograma o clique pega só o passo (os "+" do palco agem nele); o todo se pega por área.
+        let fluxogramas: Vec<u32> = self.slide().elementos.iter().filter(|e| e.grupo != 0 && crate::fluxograma::fonte_do_elemento(e).is_some()).map(|e| e.grupo).collect();
+        let grupos: Vec<u32> = self.slide().elementos.iter().filter(|e| e.grupo != 0 && self.selecao.contains(&e.id) && !fluxogramas.contains(&e.grupo)).map(|e| e.grupo).collect();
         if grupos.is_empty() {
             return;
         }
@@ -739,6 +741,10 @@ impl Sessao {
     /// Exclui os elementos selecionados.
     pub fn selecao_excluir(&mut self) -> Result<Mudanca, String> {
         self.exigir_selecao()?;
+        // Passos de um fluxograma: sai o passo e o desenho se refaz (senão as setas ficavam soltas).
+        if let Some(r) = self.fluxograma_remover() {
+            return r;
+        }
         self.editar(|s| {
             let sel = std::mem::take(&mut s.selecao);
             s.slide_mut().elementos.retain(|e| !sel.contains(&e.id));
