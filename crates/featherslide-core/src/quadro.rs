@@ -286,7 +286,17 @@ const ENCOLHER_ATE: f32 = 0.4;
 /// texto ao ultrapassar" do PowerPoint. Nas caixas do layout (título, subtítulo, corpo) e nas formas
 /// de um grupo (diagrama, fluxograma), como o SmartArt; a caixa livre e a forma solta ficam como a pessoa as fez.
 pub fn escala_do_texto(e: &Elemento) -> f32 {
-    escala_para(e, &e.texto)
+    escala_para(&caixa_visivel(e), &e.texto)
+}
+
+/// O elemento com a caixa que se vê (a forma espelhada tem largura/altura negativa; o texto não espelha).
+fn caixa_visivel(e: &Elemento) -> std::borrow::Cow<'_, Elemento> {
+    if e.largura < 0.0 || e.altura < 0.0 {
+        let [x, y, largura, altura] = crate::escala::visivel([e.x, e.y, e.largura, e.altura]);
+        std::borrow::Cow::Owned(Elemento { x, y, largura, altura, ..e.clone() })
+    } else {
+        std::borrow::Cow::Borrowed(e)
+    }
 }
 
 fn escala_para(e: &Elemento, texto: &str) -> f32 {
@@ -335,7 +345,7 @@ fn com_escala(e: &Elemento, f: f32) -> Elemento {
 /// Um elemento pronto para desenhar.
 fn desenhar(e: &Elemento, dicas: &Dicas, editor: bool) -> ElementoDesenhado {
     let (texto, dica) = texto_a_mostrar(e, dicas, editor);
-    let escala = escala_para(e, texto);
+    let escala = escala_para(&caixa_visivel(e), texto);
     let divisas = if e.tipo == Tipo::Tabela { dados::divisas(e) } else { Default::default() };
     let encolhido;
     let e = if escala < 1.0 {
@@ -374,11 +384,7 @@ fn desenhar(e: &Elemento, dicas: &Dicas, editor: bool) -> ElementoDesenhado {
         fundo_pena: e.fundo_pena,
         sombra: (!e.sombra.cor.is_empty()).then(|| e.sombra.clone()),
         // Forma espelhada (largura ou altura negativa): o texto não espelha, vai na caixa normal (como no PowerPoint).
-        linhas: if e.largura < 0.0 || e.altura < 0.0 {
-            linhas_de(&Elemento { x: e.x.min(e.x + e.largura), y: e.y.min(e.y + e.altura), largura: e.largura.abs(), altura: e.altura.abs(), ..e.clone() }, texto)
-        } else {
-            linhas_de(e, texto)
-        },
+        linhas: linhas_de(&caixa_visivel(e), texto),
         dica,
         wordart: if e.tipo == Tipo::WordArt { e.dados.clone() } else { String::new() },
         fonte: e.estilo.fonte.clone(),
@@ -584,6 +590,9 @@ mod testes {
         let forma = Elemento { tipo: Tipo::Retangulo, grupo: 3, ..caixa(Papel::Livre, &longo.texto) };
         assert!(escala_do_texto(&forma) < 1.0);
         assert!(desenhar(&forma, &Dicas::default(), true).tamanho < 32.0, "e o desenho usa a letra menor");
+        // Espelhada, a forma com pouco texto não encolhe (a conta usa a caixa visível).
+        let espelhada = Elemento { texto: "Pouco".into(), x: forma.x + forma.largura, largura: -forma.largura, ..forma.clone() };
+        assert_eq!(escala_do_texto(&espelhada), 1.0);
         assert_eq!(escala_do_texto(&Elemento { grupo: 0, ..forma }), 1.0);
         let livre = caixa(Papel::Livre, &longo.texto);
         assert_eq!(escala_do_texto(&livre), 1.0, "caixa livre não encolhe");
