@@ -129,7 +129,8 @@ pub fn atualizar_conectores(slide: &mut Slide) {
     let caixas: Vec<_> = slide
         .elementos
         .iter()
-        .map(|e| (e.id, [e.x, e.y, e.largura, e.altura]))
+        // A caixa que se vê: a forma espelhada (largura/altura negativa) prende a seta no lado certo.
+        .map(|e| (e.id, crate::escala::visivel([e.x, e.y, e.largura, e.altura])))
         .collect();
     let mut inicios: Vec<(u64, [f32; 2], [f32; 2])> = Vec::new();
     for e in &mut slide.elementos {
@@ -244,6 +245,19 @@ mod testes {
             s.desfazer().unwrap();
             assert_eq!(s.slide().elementos.last().unwrap(), &antes);
         }
+    }
+    #[test]
+    fn seta_de_fluxograma_nao_muda_quando_o_passo_espelha() {
+        let mut s = Sessao::default();
+        s.fluxograma_previa("Início\nPasso\nFim", false, None, None, [50.0, 50.0, 800.0, 440.0]).unwrap();
+        s.confirmar_previa();
+        let setas = |s: &Sessao| s.slide().elementos.iter().filter(|e| e.dados.contains("#CON ")).map(|e| (e.x, e.y, e.largura, e.altura)).collect::<Vec<_>>();
+        let antes = setas(&s);
+        let passo = s.slide().elementos.iter().find(|e| e.texto == "Passo").unwrap().id;
+        s.selecao = vec![passo];
+        s.selecao_espelhar(false).unwrap();
+        let perto = setas(&s).iter().zip(&antes).all(|(a, b)| (a.0 - b.0).abs() + (a.1 - b.1).abs() + (a.2 - b.2).abs() + (a.3 - b.3).abs() < 0.01);
+        assert!(perto, "o retângulo espelhado é o mesmo na tela: as setas ficam onde estavam\n{:?}\n{antes:?}", setas(&s));
     }
     #[test]
     fn traco_livre_aberto_preserva_geometria_e_rejeita_dados_invalidos() {
