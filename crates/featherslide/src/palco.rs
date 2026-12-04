@@ -318,8 +318,9 @@ const DIST_FLUXO_MAIS: f32 = 20.0;
 fn botoes_fluxo(e: &featherslide_core::quadro::ElementoDesenhado, ox: f32, oy: f32, escala: f32, deitado: bool) -> [(Point, bool); 2] {
     let (x0, y0) = (ox + e.x.min(e.x + e.largura) * escala, oy + e.y.min(e.y + e.altura) * escala);
     let (w, h) = (e.largura.abs() * escala, e.altura.abs() * escala);
-    let baixo = Point::new(x0 + w / 2.0, y0 + h + DIST_FLUXO_MAIS);
-    let lado = Point::new(x0 + w + DIST_FLUXO_MAIS, y0 + h / 2.0);
+    // Um pouco fora do eixo: a seta que sai do meio da borda e o rótulo "Sim"/"Não" dela ficam à vista.
+    let baixo = Point::new(x0 + w / 2.0 - DIST_FLUXO_MAIS, y0 + h + DIST_FLUXO_MAIS);
+    let lado = Point::new(x0 + w + DIST_FLUXO_MAIS, y0 + h / 2.0 + DIST_FLUXO_MAIS);
     if deitado { [(lado, false), (baixo, true)] } else { [(baixo, false), (lado, true)] }
 }
 

@@ -6,8 +6,7 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
 
 - **Fluxograma no slide:** acrescentar um passo refaz o layout inteiro (posição mexida à mão em um
   passo se perde). Sem "+" para voltar a um passo anterior (laço). Mover o desenho todo: seleção por
-  área. Com a decisão selecionada, os rótulos "Sim"/"Não" ficam embaixo dos "+" (foto
-  `FEATHERSLIDE_CAPTURAR_TELA=fluxograma_deitado`).
+  área.
 - **Caminhos no `.pptx`:** saem como `a:custGeom` (conferido no LibreOffice), não como conector nativo
   (`p:cxnSp` com `stCxn`/`endCxn`): no PowerPoint a seta não acompanha a forma arrastada. Regra
   par/ímpar (furos de SVG) não existe no `.pptx`.
