@@ -576,11 +576,20 @@ pub fn organizar<'a>(c: &Contexto) -> Element<'a, Msg> {
         .into(),
         tr("Agrupar"),
     );
+    let espelhar = grupo(
+        column![
+            pequeno(icone_girar(14.0, "#5f6368"), tr("Espelhar na horizontal"), c.tem_selecao.then_some(Msg::Espelhar(true)), false),
+            pequeno(icone_seta_cima(14.0, "#5f6368"), tr("Espelhar na vertical"), c.tem_selecao.then_some(Msg::Espelhar(false)), false),
+        ]
+        .spacing(4)
+        .into(),
+        tr("Espelhar"),
+    );
     let painel = grupo(
         grande(icone_painel(22.0, "#1a73e8"), tr("Painel de seleção"), Some(Msg::PainelSelecao), c.painel_selecao),
         tr("Itens do slide"),
     );
-    let linha = row![alinhar, agrupar, painel].spacing(4).align(Align::Center);
+    let linha = row![alinhar, agrupar, espelhar, painel].spacing(4).align(Align::Center);
     linha.into()
 }
 

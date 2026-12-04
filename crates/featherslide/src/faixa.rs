@@ -213,6 +213,8 @@ pub enum FaixaMensagem {
     /// Mostra ou esconde o painel de seleção (lista dos itens do slide).
     PainelSelecao,
     Agrupar,
+    /// Organizar → Espelhar: `true` = horizontal (esquerda ↔ direita), `false` = vertical.
+    Espelhar(bool),
     /// Ctrl+G: desagrupa se a seleção já tem grupo; senão, agrupa.
     AgruparOuDesagrupar,
     Desagrupar,

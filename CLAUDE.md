@@ -144,6 +144,9 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   Texto no chevron (Diagramas → Processos) começa depois do recorte: `Elemento::margens_do_texto` (usado pelo `quadro`;
   o `.pptx` grava só `margens`). Foto: `FEATHERSLIDE_CAPTURAR_TELA=diagrama_processos`.
   Formas de um grupo (diagrama, fluxograma; não as caixas de texto) também encolhem a letra para caber (`quadro::escala_para`).
+  Organizar → Espelhar (`Sessao::selecao_espelhar`): forma com largura/altura negativa (o `flipH`/`flipV` do `.pptx`, lido agora
+  em toda forma, não só na linha); foto usa o `visual_imagem`; o texto vai na caixa normal (`quadro::desenhar`).
+  Foto: `FEATHERSLIDE_CAPTURAR_TELA=espelho FEATHERSLIDE_CAPTURAR_ABA=organizar`.
   Pendências do loop em `PENDENCIAS.md`.
   **Lançamento sai como v0.5.0** (o usuário vetou 1.0.0 em 02/12); notas em `pacote/notas-0.5.0.md`.
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até

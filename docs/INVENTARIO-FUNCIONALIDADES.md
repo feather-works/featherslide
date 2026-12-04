@@ -454,8 +454,8 @@ representam funcionalidades do PowerPoint nem exigem instalar todas as bibliotec
 - [x] **FTS-0344** — Mover. **Feito**.
 - [x] **FTS-0345** — Redimensionar. **Feito**.
 - [x] **FTS-0346** — Rotacionar. **Feito**.
-- [/] **FTS-0347** — Inverter horizontalmente. **Parcial**.
-- [/] **FTS-0348** — Inverter verticalmente. **Parcial**.
+- [x] **FTS-0347** — Inverter horizontalmente. **Feito** (Organizar → Espelhar; largura negativa = `flipH`, ida e volta no `.pptx`; o texto não espelha; caixas de texto, tabelas, gráficos, ícones e WordArt não espelham).
+- [x] **FTS-0348** — Inverter verticalmente. **Feito** (idem, altura negativa = `flipV`).
 - [ ] **FTS-0349** — Editar pontos. **Pendente**.
 - [ ] **FTS-0350** — Adicionar ponto. **Pendente**.
 - [ ] **FTS-0351** — Remover ponto. **Pendente**.

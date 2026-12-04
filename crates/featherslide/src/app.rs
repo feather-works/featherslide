@@ -1235,6 +1235,17 @@ impl FeatherSlideApp {
                         let _ = self.sessao.slide_novo("em_branco");
                         let _ = self.sessao.diagrama_inserir(featherslide_core::diagramas::Categoria::Processos);
                     }
+                    // `FEATHERSLIDE_CAPTURAR_TELA=espelho`: uma seta e um triângulo com texto, espelhados nos dois sentidos.
+                    if std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() == Ok("espelho") {
+                        let _ = self.sessao.slide_novo("em_branco");
+                        for (i, t) in [featherslide_core::modelo::Tipo::Seta, featherslide_core::modelo::Tipo::Triangulo].into_iter().enumerate() {
+                            let _ = self.sessao.elemento_inserir(t, Some([100.0 + 400.0 * i as f32, 150.0, 300.0, 150.0]), None);
+                            let id = *self.sessao.estado().selecao.first().unwrap();
+                            let _ = self.sessao.texto_definir(id, "Olá mundo");
+                            let _ = self.sessao.selecao_espelhar(true);
+                            let _ = self.sessao.selecao_espelhar(false);
+                        }
+                    }
                     // `FEATHERSLIDE_CAPTURAR_TELA=substituir`: a caixa Pesquisar com "Substituir por" aberto.
                     if std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() == Ok("substituir") {
                         let _ = self.update(Mensagem::Pesquisa(tr("Exemplo de texto").into()));
@@ -4135,6 +4146,11 @@ impl FeatherSlideApp {
                 }
             }
             FaixaMensagem::Fluxograma => self.inserir_fluxograma(),
+            FaixaMensagem::Espelhar(horizontal) => {
+                if let Err(e) = self.sessao.selecao_espelhar(horizontal) {
+                    self.status = crate::localidade::tr_se_houver(&e).to_string();
+                }
+            }
             FaixaMensagem::FluxogramaSelecionarTudo => {
                 if let Some((id, _)) = self.sessao.fluxograma_passo_selecionado() {
                     self.sessao.fluxograma_selecionar_tudo(id);

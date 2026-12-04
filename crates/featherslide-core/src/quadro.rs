@@ -373,7 +373,12 @@ fn desenhar(e: &Elemento, dicas: &Dicas, editor: bool) -> ElementoDesenhado {
         fundo_borda: e.fundo_borda,
         fundo_pena: e.fundo_pena,
         sombra: (!e.sombra.cor.is_empty()).then(|| e.sombra.clone()),
-        linhas: linhas_de(e, texto),
+        // Forma espelhada (largura ou altura negativa): o texto não espelha, vai na caixa normal (como no PowerPoint).
+        linhas: if e.largura < 0.0 || e.altura < 0.0 {
+            linhas_de(&Elemento { x: e.x.min(e.x + e.largura), y: e.y.min(e.y + e.altura), largura: e.largura.abs(), altura: e.altura.abs(), ..e.clone() }, texto)
+        } else {
+            linhas_de(e, texto)
+        },
         dica,
         wordart: if e.tipo == Tipo::WordArt { e.dados.clone() } else { String::new() },
         fonte: e.estilo.fonte.clone(),

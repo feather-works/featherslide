@@ -809,3 +809,18 @@ fn odp_le_os_comentarios() {
     assert_eq!(c.len(), 1, "o vazio não entra: {c:?}");
     assert_eq!((c[0].autor.as_str(), c[0].texto.as_str(), c[0].data.as_str()), ("Ana Souza", "Trocar a foto\ne o título", "2026-12-01T10:00:00"));
 }
+
+/// Forma espelhada vai ao `.pptx` como `flipH`/`flipV` e volta espelhada (antes só a linha voltava).
+#[test]
+fn pptx_leva_e_traz_a_forma_espelhada() {
+    let mut s = featherslide_core::sessao::Sessao::default();
+    s.slide_novo("em_branco").unwrap();
+    s.elemento_inserir(Tipo::Seta, Some([100.0, 100.0, 300.0, 150.0]), None).unwrap();
+    s.selecao_espelhar(true).unwrap();
+    s.selecao_espelhar(false).unwrap();
+    let g = pptx::gravar::gravar(s.apresentacao(), "").unwrap();
+    let lida = pptx::ler(&g.bytes).unwrap();
+    let e = lida.slides[1].elementos.iter().find(|e| e.tipo == Tipo::Seta).expect("a seta volta");
+    assert!((e.x - 400.0).abs() < 0.1 && (e.largura + 300.0).abs() < 0.1, "{} {}", e.x, e.largura);
+    assert!((e.y - 250.0).abs() < 0.1 && (e.altura + 150.0).abs() < 0.1, "{} {}", e.y, e.altura);
+}

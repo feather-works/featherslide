@@ -692,6 +692,26 @@ impl Sessao {
         })
     }
 
+    /// Espelha os selecionados na horizontal (ou na vertical), no lugar: a largura (altura) negativa é o
+    /// `flipH` (`flipV`) do `.pptx`. Um passo do desfazer.
+    pub fn selecao_espelhar(&mut self, horizontal: bool) -> Result<Mudanca, String> {
+        self.exigir_selecao()?;
+        self.editar(|s| {
+            for e in s.selecionados_mut() {
+                match e.tipo {
+                    // A foto tem o espelho dela (não destrutivo, no `visual_imagem`).
+                    Tipo::Imagem if horizontal => e.visual_imagem.inverter_horizontal ^= true,
+                    Tipo::Imagem => e.visual_imagem.inverter_vertical ^= true,
+                    // Caixas de texto, tabelas, gráficos, ícones, mídia e WordArt não se desenham espelhados.
+                    Tipo::Texto | Tipo::Tabela | Tipo::Grafico | Tipo::Icone | Tipo::Midia | Tipo::WordArt => {}
+                    _ if horizontal => (e.x, e.largura) = (e.x + e.largura, -e.largura),
+                    _ => (e.y, e.altura) = (e.y + e.altura, -e.altura),
+                }
+            }
+            Ok((vec![s.atual], false))
+        })
+    }
+
     /// Dá ao elemento `id` a rotação (em graus anti-horário).
     pub fn elemento_rotacao(&mut self, id: u64, graus: f32) -> Result<Mudanca, String> {
         self.editar(|s| {

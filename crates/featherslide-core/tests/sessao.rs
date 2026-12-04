@@ -807,3 +807,25 @@ fn teclas_seguidas_viram_um_passo_do_desfazer() {
     s.desfazer().unwrap();
     assert_ne!(s.apresentacao().slides[0].elementos[0].texto, "antes");
 }
+
+#[test]
+fn espelhar_vira_a_forma_e_o_texto_continua_legivel() {
+    let mut s = Sessao::default();
+    s.slide_novo("em_branco").unwrap();
+    s.elemento_inserir(Tipo::Seta, Some([100.0, 100.0, 300.0, 150.0]), None).unwrap();
+    let id = s.estado().selecao[0];
+    s.texto_definir(id, "Olá").unwrap();
+    s.selecao_espelhar(true).unwrap();
+    let e = s.slide().elementos.iter().find(|e| e.id == id).unwrap().clone();
+    assert_eq!((e.x, e.largura), (400.0, -300.0), "mesma caixa, virada");
+    assert_eq!(s.elemento_no_ponto(250.0, 175.0), Some(id), "o clique ainda acerta");
+    let q = s.quadro(s.estado().atual, None, true).unwrap().unwrap();
+    let d = q.elementos.iter().find(|d| d.id == id).unwrap();
+    let l = d.linhas.first().expect("o texto continua desenhado");
+    assert!(l.x >= 100.0 && l.x <= 400.0, "o texto fica dentro da forma: {}", l.x);
+    s.selecao_espelhar(true).unwrap();
+    assert_eq!(s.slide().elementos.iter().find(|e| e.id == id).map(|e| (e.x, e.largura)), Some((100.0, 300.0)));
+    s.desfazer().unwrap();
+    s.desfazer().unwrap();
+    assert_eq!(s.slide().elementos.iter().find(|e| e.id == id).map(|e| e.largura), Some(300.0), "um Ctrl+Z por espelho");
+}

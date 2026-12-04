@@ -570,7 +570,9 @@ impl Leitor<'_> {
         let livre = sp_geom.and_then(|s| s.filho("a:custGeom")).and_then(|c| caminho_livre(c, xfrm, (xfrm.attr("flipH") == Some("1")) != t.espelhada(), xfrm.attr("flipV") == Some("1")));
         let preenchimento = if livre.as_ref().is_some_and(|l| !l.1) { String::new() } else { preenchimento };
         let tipo = if livre.is_some() { Tipo::Caminho } else { tipo_da_forma(prst, !preenchimento.is_empty() || !contorno.is_empty()) };
-        if tipo == Tipo::Linha {
+        // Forma espelhada (`flipH`/`flipV`): largura/altura negativa, como o Organizar → Espelhar. A caixa
+        // de texto e a forma livre (já virada em `caminho_livre`) ficam como estão.
+        if !matches!(tipo, Tipo::Texto | Tipo::Caminho) {
             if (xfrm.attr("flipH") == Some("1")) != t.espelhada() {
                 (x, w) = (x + w, -w);
             }
