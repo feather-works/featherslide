@@ -96,7 +96,7 @@ fn itens(tipo: &TipoMenu) -> Vec<Item> {
                     Acao(tr("Diminuir 10%"), "", F::EscalarSelecao(0.9)),
                 ]),
                 "grafico" => v.extend([Sep, Acao(tr("Editar dados do gráfico…"), "", F::EditarDadosGrafico)]),
-                "fluxograma" => v.extend([Sep, Acao(tr("Virar o fluxograma (vertical ↔ horizontal)"), "", F::FluxogramaVirar)]),
+                "fluxograma" => v.extend([Sep, Acao(tr("Selecionar o fluxograma inteiro"), "", F::FluxogramaSelecionarTudo), Acao(tr("Virar o fluxograma (vertical ↔ horizontal)"), "", F::FluxogramaVirar)]),
                 _ => {}
             }
             v.extend([Sep, Acao(tr("Enviar ao fundo"), "", F::SelecaoParaFundo)]);

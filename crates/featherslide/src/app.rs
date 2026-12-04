@@ -4135,6 +4135,11 @@ impl FeatherSlideApp {
                 }
             }
             FaixaMensagem::Fluxograma => self.inserir_fluxograma(),
+            FaixaMensagem::FluxogramaSelecionarTudo => {
+                if let Some((id, _)) = self.sessao.fluxograma_passo_selecionado() {
+                    self.sessao.fluxograma_selecionar_tudo(id);
+                }
+            }
             FaixaMensagem::FluxogramaVirar => {
                 if let Some((id, _)) = self.sessao.fluxograma_passo_selecionado() {
                     if let Err(e) = self.sessao.fluxograma_virar(id) {

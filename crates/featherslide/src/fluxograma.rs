@@ -67,5 +67,10 @@ mod testes {
         assert!(app.sessao.selecionar_por_id(passo));
         let _ = app.update(crate::app::Mensagem::Faixa(crate::faixa::FaixaMensagem::FluxogramaVirar));
         assert_eq!(app.sessao.fluxograma_passo_selecionado().map(|p| p.1), Some(true));
+        // Botão direito → Selecionar o fluxograma inteiro: todas as formas e setas do desenho.
+        let _ = app.update(crate::app::Mensagem::Faixa(crate::faixa::FaixaMensagem::FluxogramaSelecionarTudo));
+        let grupo = app.sessao.slide().elementos.iter().find(|e| e.texto == "Passo").unwrap().grupo;
+        let todos = app.sessao.slide().elementos.iter().filter(|e| e.grupo == grupo).count();
+        assert!(todos > 3 && app.sessao.estado().selecao.len() == todos);
     }
 }

@@ -835,6 +835,14 @@ impl Sessao {
         Ok(())
     }
 
+    /// Seleciona o fluxograma inteiro da forma `id` (formas, setas e rótulos): para arrastar ou copiar o
+    /// desenho todo, já que clicar num passo pega só ele.
+    pub fn fluxograma_selecionar_tudo(&mut self, id: u64) -> bool {
+        let Some((grupo, ..)) = self.fluxograma_do_passo(id) else { return false };
+        self.selecao = self.slide().elementos.iter().filter(|e| e.grupo == grupo).map(|e| e.id).collect();
+        true
+    }
+
     /// Excluir com passos de um só fluxograma selecionados: tira os passos do texto e redesenha
     /// (sem passos, o fluxograma inteiro sai). `None` se a seleção não é só de passos.
     pub(crate) fn fluxograma_remover(&mut self) -> Option<Result<Mudanca, String>> {
