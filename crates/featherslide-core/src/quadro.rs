@@ -356,6 +356,24 @@ fn desenhar(e: &Elemento, dicas: &Dicas, editor: bool) -> ElementoDesenhado {
     desenhar_com(e, dicas, editor, None)
 }
 
+/// A fração a que a letra de cada elemento encolhe para caber ([`escala_do_texto`]). As formas de um grupo
+/// (diagrama, fluxograma) encolhem todas igual, como o SmartArt: a menor fração do grupo vale para as que
+/// têm o mesmo tamanho de letra. O `.pptx` exportado usa a mesma conta.
+pub fn escalas_dos_textos(elementos: &[&Elemento], dicas: &Dicas, editor: bool) -> Vec<f32> {
+    let propria: Vec<f32> = elementos.iter().map(|e| escala_para(&caixa_visivel(e), texto_a_mostrar(e, dicas, editor).0)).collect();
+    let do_grupo = |e: &Elemento| e.grupo != 0 && e.tipo != Tipo::Texto && !e.texto.is_empty();
+    let mut menor: std::collections::HashMap<(u32, u32), f32> = std::collections::HashMap::new();
+    for (e, f) in elementos.iter().zip(&propria).filter(|(e, _)| do_grupo(e)) {
+        let m = menor.entry((e.grupo, e.estilo.tamanho.to_bits())).or_insert(1.0);
+        *m = m.min(*f);
+    }
+    elementos
+        .iter()
+        .zip(propria)
+        .map(|(e, f)| if do_grupo(e) { f.min(menor.get(&(e.grupo, e.estilo.tamanho.to_bits())).copied().unwrap_or(1.0)) } else { f })
+        .collect()
+}
+
 /// `escala`: a fração da letra já decidida (o grupo todo usa a mesma); `None` = a desta forma.
 fn desenhar_com(e: &Elemento, dicas: &Dicas, editor: bool, escala: Option<f32>) -> ElementoDesenhado {
     let (texto, dica) = texto_a_mostrar(e, dicas, editor);
@@ -485,20 +503,9 @@ pub fn quadro(slide: &Slide, tamanho: (f32, f32), versao: u64, dicas: &Dicas, ed
     let cor = if slide.fundo.is_empty() { "#ffffff" } else { &slide.fundo };
     let cor_fundo = if fundo.tipo != "solido" { "#ffffff".to_string() } else if fundo.opacidade < 1.0 { crate::configuracao_slide::cor_alpha(cor, fundo.opacidade) } else { cor.to_string() };
     let mut elementos: Vec<_> = crate::configuracao_slide::elementos_fundo(slide, tamanho).iter().map(|e| desenhar(e, dicas, false)).collect();
-    // As formas de um grupo (diagrama, fluxograma) que encolhem a letra encolhem todas igual, como o
-    // SmartArt: a menor fração do grupo vale para as que têm o mesmo tamanho de letra.
     let visiveis: Vec<&Elemento> = slide.elementos.iter().filter(|e| !e.oculto && !(slide.ocultar_mestre && e.papel == Papel::Fundo)).collect();
-    let propria: Vec<f32> = visiveis.iter().map(|e| escala_para(&caixa_visivel(e), texto_a_mostrar(e, dicas, editor).0)).collect();
-    let mut menor: std::collections::HashMap<(u32, u32), f32> = std::collections::HashMap::new();
-    for (e, f) in visiveis.iter().zip(&propria).filter(|(e, _)| e.grupo != 0 && e.tipo != Tipo::Texto && !e.texto.is_empty()) {
-        let m = menor.entry((e.grupo, e.estilo.tamanho.to_bits())).or_insert(1.0);
-        *m = m.min(*f);
-    }
-    elementos.extend(visiveis.iter().zip(&propria).map(|(e, f)| {
-        let do_grupo = menor.get(&(e.grupo, e.estilo.tamanho.to_bits())).copied().unwrap_or(1.0);
-        let escala = if e.grupo != 0 && e.tipo != Tipo::Texto && !e.texto.is_empty() { f.min(do_grupo) } else { *f };
-        desenhar_com(e, dicas, editor, Some(escala))
-    }));
+    let escalas = escalas_dos_textos(&visiveis, dicas, editor);
+    elementos.extend(visiveis.iter().zip(escalas).map(|(e, f)| desenhar_com(e, dicas, editor, Some(f))));
     Quadro {
         versao,
         largura: tamanho.0,

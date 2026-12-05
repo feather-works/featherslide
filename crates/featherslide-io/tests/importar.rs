@@ -824,3 +824,21 @@ fn pptx_leva_e_traz_a_forma_espelhada() {
     assert!((e.x - 400.0).abs() < 0.1 && (e.largura + 300.0).abs() < 0.1, "{} {}", e.x, e.largura);
     assert!((e.y - 250.0).abs() < 0.1 && (e.altura + 150.0).abs() < 0.1, "{} {}", e.y, e.altura);
 }
+
+/// O diagrama cuja letra encolhe vai ao `.pptx` com a mesma fração em todas as formas (como na tela).
+#[test]
+fn pptx_leva_a_letra_igual_do_diagrama() {
+    use featherslide_core::diagramas::Categoria;
+    let mut s = featherslide_core::sessao::Sessao::default();
+    s.slide_novo("em_branco").unwrap();
+    s.diagrama_inserir(Categoria::Processos).unwrap();
+    s.selecionar_tudo();
+    s.diagrama_acrescentar("Um item com um texto bem mais comprido que os outros").unwrap();
+    let g = pptx::gravar::gravar(s.apresentacao(), "").unwrap();
+    let mut z = zip::ZipArchive::new(Cursor::new(g.bytes)).unwrap();
+    let mut slide = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("ppt/slides/slide2.xml").unwrap(), &mut slide).unwrap();
+    let fracoes: Vec<&str> = slide.split("fontScale=\"").skip(1).map(|r| r.split('"').next().unwrap()).collect();
+    assert!(fracoes.len() >= 5, "todas as formas encolhem: {fracoes:?}");
+    assert!(fracoes.windows(2).all(|w| w[0] == w[1]), "a mesma fração: {fracoes:?}");
+}

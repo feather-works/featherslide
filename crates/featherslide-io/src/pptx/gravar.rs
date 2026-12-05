@@ -123,7 +123,7 @@ fn xfrm(e: &Elemento, prefixo: &str) -> String {
 }
 
 /// O corpo de texto (`p:txBody`) de uma caixa.
-fn corpo(e: &Elemento) -> String {
+fn corpo(e: &Elemento, escala: f32) -> String {
     let est = &e.estilo;
     let [esq, cima, dir, baixo] = e.margens();
     let ancora = match est.vertical {
@@ -144,9 +144,8 @@ fn corpo(e: &Elemento) -> String {
         emu(dir),
         emu(baixo),
         if est.colunas == 2 { r#" numCol="2""# } else { "" },
-        // A letra que o slide encolheu para caber encolhe igual no PowerPoint.
-        // shortcut: a fração é a da forma; na tela o grupo usa a menor de todas (`quadro::quadro`). Passar o slide até aqui se o PowerPoint mostrar tamanhos diferentes num diagrama.
-        match featherslide_core::quadro::escala_do_texto(e) {
+        // A letra que o slide encolheu para caber encolhe igual no PowerPoint (a do grupo, como na tela).
+        match escala {
             f if f < 1.0 => format!(r#"<a:normAutofit fontScale="{}"/>"#, (f * 100_000.0).round() as i64),
             _ => "<a:noAutofit/>".into(),
         }
@@ -200,12 +199,12 @@ fn ph(papel: Papel, idx: usize) -> String {
 }
 
 /// Uma forma ou caixa de texto.
-fn forma(e: &Elemento, id: usize, geom: &str) -> String {
-    forma_com(e, id, geom, &format!(r#"<a:prstGeom prst="{geom}"><a:avLst/></a:prstGeom>"#), "")
+fn forma(e: &Elemento, id: usize, geom: &str, escala: f32) -> String {
+    forma_com(e, id, geom, &format!(r#"<a:prstGeom prst="{geom}"><a:avLst/></a:prstGeom>"#), "", escala)
 }
 
 /// `geom_xml`: o `a:prstGeom` ou `a:custGeom`; `pontas`: o que vai dentro do `a:ln` depois da cor (a seta).
-fn forma_com(e: &Elemento, id: usize, geom: &str, geom_xml: &str, pontas: &str) -> String {
+fn forma_com(e: &Elemento, id: usize, geom: &str, geom_xml: &str, pontas: &str, escala: f32) -> String {
     let nome = if e.tipo == Tipo::Texto { "Caixa de texto" } else { "Forma" };
     let caixa = if e.tipo == Tipo::Texto { r#" txBox="1""# } else { "" };
     let mut s = format!(r#"<p:sp><p:nvSpPr><p:cNvPr id="{id}" name="{nome} {id}"/><p:cNvSpPr{caixa}/>{}</p:nvSpPr><p:spPr>{}{geom_xml}"#, ph(e.papel, id), xfrm(e, "a"));
@@ -223,7 +222,7 @@ fn forma_com(e: &Elemento, id: usize, geom: &str, geom_xml: &str, pontas: &str) 
     }
     s.push_str("</p:spPr>");
     if geom != "line" {
-        s.push_str(&corpo(e));
+        s.push_str(&corpo(e, escala));
     }
     s.push_str("</p:sp>");
     s
@@ -253,7 +252,7 @@ fn caminho(e: &Elemento, id: usize) -> Option<String> {
     let geom = format!(r#"<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="{w}" h="{h}"{sem_fundo}>{d}</a:path></a:pathLst></a:custGeom>"#);
     // A seta do fluxograma (`#SETA`) vira a ponta do traço.
     let seta = if e.dados.lines().any(|l| l == "#SETA") { r#"<a:tailEnd type="triangle"/>"# } else { "" };
-    Some(forma_com(e, id, "custGeom", &geom, seta))
+    Some(forma_com(e, id, "custGeom", &geom, seta, 1.0))
 }
 
 /// Uma foto (`p:pic`) ligada à mídia `rid`.
@@ -485,10 +484,12 @@ fn slide(sl: &Slide, n: usize, total: usize, midia: &mut Midia, graficos: &mut G
     let mut arvore = String::new();
     let mut id = 2;
     let mut animados = Vec::new();
-    for e in sl.elementos.iter().filter(|e| !e.oculto) {
+    let visiveis: Vec<&Elemento> = sl.elementos.iter().filter(|e| !e.oculto).collect();
+    let escalas = featherslide_core::quadro::escalas_dos_textos(&visiveis, &featherslide_core::quadro::Dicas::default(), false);
+    for (e, escala) in visiveis.into_iter().zip(escalas) {
         id += 1;
         let inicio = arvore.len();
-        elemento(e, id, n, &mut ligacoes, &mut arvore, midia, graficos, de_fora);
+        elemento(e, escala, id, n, &mut ligacoes, &mut arvore, midia, graficos, de_fora);
         if arvore.len() > inicio && e.papel != featherslide_core::modelo::Papel::Fundo {
             animados.push((id, e));
         }
@@ -536,7 +537,7 @@ fn slide(sl: &Slide, n: usize, total: usize, midia: &mut Midia, graficos: &mut G
 
 /// O XML de um elemento do slide, com as ligações (mídia, gráfico) que ele pede.
 #[allow(clippy::too_many_arguments)]
-fn elemento(e: &Elemento, id: usize, n: usize, ligacoes: &mut Vec<(String, &'static str, String)>, arvore: &mut String, midia: &mut Midia, graficos: &mut Graficos, de_fora: &mut usize) {
+fn elemento(e: &Elemento, escala: f32, id: usize, n: usize, ligacoes: &mut Vec<(String, &'static str, String)>, arvore: &mut String, midia: &mut Midia, graficos: &mut Graficos, de_fora: &mut usize) {
     if e.tipo == Tipo::Imagem {
         match de_data_url(&e.imagem) {
             Some((mime, bytes)) => {
@@ -562,7 +563,7 @@ fn elemento(e: &Elemento, id: usize, n: usize, ligacoes: &mut Vec<(String, &'sta
             None => *de_fora += 1,
         },
         _ => match geometria(e.tipo) {
-            Some(g) => arvore.push_str(&forma(e, id, g)),
+            Some(g) => arvore.push_str(&forma(e, id, g, escala)),
             None => *de_fora += 1,
         },
     }
