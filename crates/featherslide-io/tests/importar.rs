@@ -842,3 +842,18 @@ fn pptx_leva_a_letra_igual_do_diagrama() {
     assert!(fracoes.len() >= 5, "todas as formas encolhem: {fracoes:?}");
     assert!(fracoes.windows(2).all(|w| w[0] == w[1]), "a mesma fração: {fracoes:?}");
 }
+
+/// Forma espelhada do Impress (`draw:mirror-*`) e a seta para a esquerda abrem viradas.
+#[test]
+fn odp_le_formas_espelhadas() {
+    let conteudo = r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"><office:body><office:presentation>
+<draw:page draw:name="Capa"><draw:custom-shape svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><draw:enhanced-geometry draw:type="left-arrow"/></draw:custom-shape><draw:custom-shape svg:x="6cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><draw:enhanced-geometry draw:type="right-arrow" draw:mirror-horizontal="true" draw:mirror-vertical="true"/></draw:custom-shape><draw:custom-shape svg:x="12cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><draw:enhanced-geometry draw:type="right-arrow"/></draw:custom-shape></draw:page>
+</office:presentation></office:body></office:document-content>"#;
+    let ap = odp::ler(&zip(&[("mimetype", "application/vnd.oasis.opendocument.presentation"), ("content.xml", conteudo)])).unwrap();
+    let e = &ap.slides[0].elementos;
+    assert!(e[0].largura < 0.0 && e[0].altura > 0.0, "a seta para a esquerda aponta para a esquerda");
+    assert!(e[1].largura < 0.0 && e[1].altura < 0.0, "espelhada nos dois sentidos");
+    assert!(e[2].largura > 0.0, "a comum fica como está");
+    let visivel = featherslide_core::escala::visivel([e[0].x, e[0].y, e[0].largura, e[0].altura]);
+    assert!((visivel[2] - e[2].largura).abs() < 0.01 && visivel[0] < e[2].x, "mesmo tamanho, à esquerda: {visivel:?}");
+}

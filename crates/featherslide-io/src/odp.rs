@@ -563,6 +563,18 @@ impl Leitor<'_> {
         e.texto = texto_da_caixa(f);
         e.estilo = self.estilo(Some(f), &estilos);
         e.margem = self.margem_da_forma(&estilos);
+        // Espelhada (`draw:mirror-*`): largura/altura negativa, como o `flipH`/`flipV` do .pptx. A seta para a
+        // esquerda é a nossa seta (que aponta para a direita) espelhada.
+        let geo = f.filho("draw:enhanced-geometry");
+        let espelho = |a: &str| geo.and_then(|g| g.attr(a)) == Some("true");
+        if tipo != Tipo::Linha {
+            if espelho("draw:mirror-horizontal") != (geometria == "left-arrow") {
+                (e.x, e.largura) = (e.x + e.largura, -e.largura);
+            }
+            if espelho("draw:mirror-vertical") {
+                (e.y, e.altura) = (e.y + e.altura, -e.altura);
+            }
+        }
         Some(e)
     }
 
