@@ -60,6 +60,28 @@ impl EdicaoDiagrama {
 }
 
 impl Sessao {
+    /// O diagrama inteiro selecionado (clicar num diagrama pega o grupo todo) e ele se reorganiza: é
+    /// quando o palco mostra o "+" de acrescentar item.
+    pub fn diagrama_mais_visivel(&self) -> bool {
+        let Some(g) = self.slide().elementos.iter().find(|e| self.selecao.contains(&e.id)).map(|e| e.grupo).filter(|g| *g > 0) else { return false };
+        let membros: Vec<&Elemento> = self.slide().elementos.iter().filter(|e| e.grupo == g).collect();
+        membros.len() == self.selecao.len() && membros.iter().all(|e| self.selecao.contains(&e.id)) && membros.iter().any(|e| e.dados.contains("#DIA_LAYOUT "))
+    }
+
+    /// Acrescenta um item no fim do diagrama selecionado (irmão do último) e o reorganiza no mesmo lugar,
+    /// num passo do desfazer. Devolve o item novo, que fica selecionado.
+    pub fn diagrama_acrescentar(&mut self, texto: &str) -> Result<u64, String> {
+        let mut edicao = self.diagrama_textos_selecionados()?;
+        let antes: Vec<u64> = edicao.membros.clone();
+        let pai = edicao.nos.last().and_then(|n| n.pai);
+        edicao.adicionar_a(texto.to_string(), pai)?;
+        let grupo = edicao.grupo;
+        self.diagrama_textos_definir(&edicao)?;
+        let novo = self.slide().elementos.iter().find(|e| e.grupo == grupo && e.tipo.aceita_texto() && !antes.contains(&e.id)).map(|e| e.id).ok_or("O item novo não entrou.")?;
+        self.selecao = vec![novo];
+        Ok(novo)
+    }
+
     pub fn diagrama_textos_selecionados(&self) -> Result<EdicaoDiagrama, String> {
         let grupo = self
             .slide()
@@ -225,7 +247,17 @@ impl Sessao {
                     .cloned()
                     .collect();
                 let (sw, sh) = s.ap.tamanho();
-                let rect = [sw * 0.12, sh * 0.14, sw * 0.76, sh * 0.72];
+                // No lugar onde o diagrama está (arrastado ou não); sem formas, o lugar padrão.
+                let caixas: Vec<[f32; 4]> = modelos.iter().map(|e| crate::escala::visivel([e.x, e.y, e.largura, e.altura])).collect();
+                let rect = if caixas.is_empty() {
+                    [sw * 0.12, sh * 0.14, sw * 0.76, sh * 0.72]
+                } else {
+                    let x0 = caixas.iter().map(|c| c[0]).fold(f32::MAX, f32::min);
+                    let y0 = caixas.iter().map(|c| c[1]).fold(f32::MAX, f32::min);
+                    let x1 = caixas.iter().map(|c| c[0] + c[2]).fold(f32::MIN, f32::max);
+                    let y1 = caixas.iter().map(|c| c[1] + c[3]).fold(f32::MIN, f32::max);
+                    [x0, y0, (x1 - x0).max(sw * 0.2), (y1 - y0).max(sh * 0.15)]
+                };
                 let mut novos = Vec::new();
                 for (i, no) in edicao.nos.iter().enumerate() {
                     let mut e = modelos

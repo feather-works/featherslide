@@ -41,9 +41,15 @@ impl Sessao {
             let grupo = s.slide().elementos.iter().map(|e| e.grupo).max().unwrap_or(0)
                 .checked_add(1).ok_or("Limite de grupos no slide atingido.")?;
             let mut id_selecionado = None;
+            // As categorias que o editor reorganiza bem levam o arranjo: o "+" do palco acrescenta itens nelas.
+            let arranjo = categoria.arranjo();
+            let reorganiza = !matches!(categoria, Categoria::Matrizes | Categoria::Piramides | Categoria::Relacoes | Categoria::Venn | Categoria::Imagens | Categoria::Comparacao);
             for mut el in modelo(categoria, x, y, w, h) {
                 el.id = s.ap.novo_id();
                 el.grupo = grupo;
+                if reorganiza && el.tipo.aceita_texto() {
+                    el.dados = format!("{}#DIA_LAYOUT {}\n", el.dados, arranjo.identificador());
+                }
                 if id_selecionado.is_none() && el.tipo != Tipo::Linha {
                     id_selecionado = Some(el.id);
                 }

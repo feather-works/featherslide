@@ -26,17 +26,37 @@ impl crate::app::FeatherSlideApp {
         }
     }
 
+    /// Clicou no "+" do diagrama selecionado: o item novo entra no fim, já em edição com o texto marcado.
+    pub(crate) fn diagrama_mais(&mut self) {
+        self.editando_id = None;
+        match self.sessao.diagrama_acrescentar(tr("Novo item")) {
+            Ok(novo) => self.editar_texto_novo(novo),
+            Err(e) => self.status = crate::localidade::tr_se_houver(&e).to_string(),
+        }
+    }
+
+    /// Para a foto `diagrama_mais`: acrescenta um item e deixa o diagrama inteiro selecionado (o "+" à vista).
+    pub(crate) fn diagrama_mais_captura(&mut self) {
+        self.sessao.selecionar_tudo();
+        self.diagrama_mais();
+        self.editando_id = None;
+        self.sessao.selecionar_tudo();
+    }
+
+    /// Entra na edição do texto da forma `novo` com tudo marcado (escrever troca o texto).
+    fn editar_texto_novo(&mut self, novo: u64) {
+        self.texto_edicao = self.sessao.slide().elementos.iter().find(|e| e.id == novo).map(|e| e.texto.clone()).unwrap_or_default();
+        self.editando_id = Some(novo);
+        self.ancora_edicao = Some(0);
+        self.cursor_edicao = self.texto_edicao.len();
+    }
+
     /// Clicou num "+" do passo `id`: o passo novo entra ligado e já em edição, com o texto marcado
     /// (escrever troca o "Novo passo").
     pub(crate) fn fluxo_mais(&mut self, id: u64, decisao: bool) {
         self.editando_id = None;
         match self.sessao.fluxograma_acrescentar(id, decisao, (tr("Novo passo"), tr("Nova decisão?"), tr("Não"))) {
-            Ok(novo) => {
-                self.texto_edicao = self.sessao.slide().elementos.iter().find(|e| e.id == novo).map(|e| e.texto.clone()).unwrap_or_default();
-                self.editando_id = Some(novo);
-                self.ancora_edicao = Some(0);
-                self.cursor_edicao = self.texto_edicao.len();
-            }
+            Ok(novo) => self.editar_texto_novo(novo),
             Err(e) => self.status = crate::localidade::tr_se_houver(&e).to_string(),
         }
     }
@@ -45,6 +65,19 @@ impl crate::app::FeatherSlideApp {
 #[cfg(test)]
 mod testes {
     use crate::app::FeatherSlideApp;
+
+    #[test]
+    fn mais_do_diagrama_acrescenta_item_em_edicao() {
+        let mut app = FeatherSlideApp::default();
+        app.em_tela_inicio = false;
+        let _ = app.sessao.slide_novo("em_branco");
+        app.sessao.diagrama_inserir(featherslide_core::diagramas::Categoria::Processos).unwrap();
+        app.sessao.selecionar_tudo();
+        assert!(app.sessao.diagrama_mais_visivel());
+        let _ = app.update(crate::app::Mensagem::Palco(crate::palco::PalcoMensagem::DiagramaMais));
+        let novo = app.editando_id.expect("o item novo já em edição");
+        assert_eq!(app.sessao.slide().elementos.iter().find(|e| e.id == novo).unwrap().texto, "Novo item");
+    }
 
     #[test]
     fn insere_no_slide_e_o_mais_acrescenta_um_passo_em_edicao() {

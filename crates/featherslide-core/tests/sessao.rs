@@ -865,3 +865,28 @@ fn alinhar_e_distribuir_usam_o_que_se_ve_da_forma_espelhada() {
     let e = s.slide().elementos.iter().find(|e| e.id == ids[0]).unwrap();
     assert!(e.largura < 0.0, "continua espelhada");
 }
+
+#[test]
+fn mais_do_diagrama_acrescenta_um_item_no_lugar_dele() {
+    use featherslide_core::diagramas::Categoria;
+    let mut s = Sessao::default();
+    s.slide_novo("em_branco").unwrap();
+    s.diagrama_inserir(Categoria::Processos).unwrap();
+    // Arrasta o diagrama e o seleciona inteiro, como o clique faz.
+    s.selecionar_tudo();
+    assert!(s.diagrama_mais_visivel(), "o + aparece com o diagrama inteiro selecionado");
+    s.selecao_mover(0.0, 100.0).unwrap();
+    let topo = |s: &Sessao| s.slide().elementos.iter().filter(|e| e.grupo > 0 && e.tipo.aceita_texto()).map(|e| e.y).fold(f32::MAX, f32::min);
+    let (y_antes, itens) = (topo(&s), s.slide().elementos.iter().filter(|e| e.grupo > 0 && e.tipo.aceita_texto()).count());
+    let novo = s.diagrama_acrescentar("Novo item").unwrap();
+    assert_eq!(s.slide().elementos.iter().filter(|e| e.grupo > 0 && e.tipo.aceita_texto()).count(), itens + 1);
+    assert_eq!(s.slide().elementos.iter().find(|e| e.id == novo).unwrap().texto, "Novo item");
+    assert!((topo(&s) - y_antes).abs() < 60.0, "continua onde foi arrastado: {} vs {y_antes}", topo(&s));
+    s.desfazer().unwrap();
+    assert_eq!(s.slide().elementos.iter().filter(|e| e.grupo > 0 && e.tipo.aceita_texto()).count(), itens, "um Ctrl+Z");
+    // Pirâmide não se reorganiza bem: sem +.
+    s.slide_novo("em_branco").unwrap();
+    s.diagrama_inserir(Categoria::Piramides).unwrap();
+    s.selecionar_tudo();
+    assert!(!s.diagrama_mais_visivel());
+}

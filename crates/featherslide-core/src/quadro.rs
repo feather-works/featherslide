@@ -304,11 +304,20 @@ fn escala_para(e: &Elemento, texto: &str) -> f32 {
     if !(e.papel.do_layout() || no_grupo) || texto.is_empty() || !e.tipo.aceita_texto() || e.tipo == Tipo::WordArt {
         return 1.0;
     }
-    let [_, m_cima, _, m_baixo] = e.margens_do_texto();
+    let [m_esq, m_cima, m_dir, m_baixo] = e.margens_do_texto();
     let cabe = e.altura.abs() - m_cima - m_baixo;
+    // Na forma de diagrama, a palavra mais larga também tem de caber: senão ela quebra no meio ("Prep/arar").
+    let pela_palavra = if no_grupo {
+        let est = &e.estilo;
+        let maior = texto.split_whitespace().map(|p| medida::largura_na_fonte(p, est.tamanho, est.negrito, est.italico, &est.fonte)).fold(0.0, f32::max);
+        let largura = e.largura.abs() - m_esq - m_dir;
+        if maior > largura && largura > 0.0 { largura / maior } else { 1.0 }
+    } else {
+        1.0
+    };
     let altura = |f: f32| quebrar_caixa(&com_escala(e, f), texto).altura;
     if cabe <= 0.0 || altura(1.0) <= cabe + 0.01 {
-        return 1.0;
+        return if pela_palavra < 1.0 { ((pela_palavra * 40.0).floor() / 40.0).max(ENCOLHER_ATE) } else { 1.0 };
     }
     if altura(ENCOLHER_ATE) > cabe {
         return ENCOLHER_ATE;
@@ -320,7 +329,7 @@ fn escala_para(e: &Elemento, texto: &str) -> f32 {
         if altura(meio) <= cabe { cabe_em = meio } else { nao_cabe = meio }
     }
     // Arredonda para baixo em passos de 2,5 % (o `fontScale` do .pptx anda assim): a tela não treme a cada letra.
-    ((cabe_em * 40.0).floor() / 40.0).max(ENCOLHER_ATE)
+    ((cabe_em.min(pela_palavra) * 40.0).floor() / 40.0).max(ENCOLHER_ATE)
 }
 
 /// A altura de que a caixa de texto livre precisa para o texto caber (`None` se já cabe): ela
@@ -593,6 +602,11 @@ mod testes {
         // Espelhada, a forma com pouco texto não encolhe (a conta usa a caixa visível).
         let espelhada = Elemento { texto: "Pouco".into(), x: forma.x + forma.largura, largura: -forma.largura, ..forma.clone() };
         assert_eq!(escala_do_texto(&espelhada), 1.0);
+        // Uma palavra mais larga que a forma de diagrama encolhe até caber inteira na linha.
+        let estreita = Elemento { texto: "Preparar".into(), largura: 80.0, altura: 200.0, ..forma.clone() };
+        let f = escala_do_texto(&estreita);
+        let livre = 80.0 - estreita.margens_do_texto()[0] - estreita.margens_do_texto()[2];
+        assert!(f < 1.0 && medida::largura_na_fonte("Preparar", 32.0 * f, false, false, "") <= livre + 0.5, "{f}");
         assert_eq!(escala_do_texto(&Elemento { grupo: 0, ..forma }), 1.0);
         let livre = caixa(Papel::Livre, &longo.texto);
         assert_eq!(escala_do_texto(&livre), 1.0, "caixa livre não encolhe");

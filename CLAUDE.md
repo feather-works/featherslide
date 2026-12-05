@@ -147,6 +147,10 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   Organizar → Espelhar (`Sessao::selecao_espelhar`): forma com largura/altura negativa (o `flipH`/`flipV` do `.pptx`, lido agora
   em toda forma, não só na linha); foto usa o `visual_imagem`; o texto vai na caixa normal (`quadro::desenhar`).
   Foto: `FEATHERSLIDE_CAPTURAR_TELA=espelho FEATHERSLIDE_CAPTURAR_ABA=organizar`.
+  Diagramas: com o diagrama inteiro selecionado, um "+" no canto (`PalcoPrograma::diagrama_mais`, `Sessao::diagrama_mais_visivel`/
+  `diagrama_acrescentar`) põe um item no fim, já em edição; só nas categorias que se reorganizam bem (marca `#DIA_LAYOUT`
+  ao inserir; pirâmide, Venn, matriz, relações, imagens e comparação não). Reorganizar usa o lugar atual do diagrama.
+  Forma de grupo também encolhe a letra para a palavra mais larga caber (não quebra no meio). Foto: `diagrama_mais`.
   Pendências do loop em `PENDENCIAS.md`.
   **Lançamento sai como v0.5.0** (o usuário vetou 1.0.0 em 02/12); notas em `pacote/notas-0.5.0.md`.
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até

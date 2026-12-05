@@ -1243,9 +1243,13 @@ impl FeatherSlideApp {
                         }
                     }
                     // `FEATHERSLIDE_CAPTURAR_TELA=diagrama_processos`: Inserir → Diagramas → Processos num slide em branco.
-                    if std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() == Ok("diagrama_processos") {
+                    // `diagrama_mais`: o mesmo, com o diagrama inteiro selecionado e um item acrescentado pelo "+".
+                    if let Ok(t @ ("diagrama_processos" | "diagrama_mais")) = std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() {
                         let _ = self.sessao.slide_novo("em_branco");
                         let _ = self.sessao.diagrama_inserir(featherslide_core::diagramas::Categoria::Processos);
+                        if t == "diagrama_mais" {
+                            self.diagrama_mais_captura();
+                        }
                     }
                     // `FEATHERSLIDE_CAPTURAR_TELA=espelho`: uma seta e um triângulo com texto, espelhados nos dois sentidos.
                     if std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() == Ok("espelho") {
@@ -1684,6 +1688,7 @@ impl FeatherSlideApp {
                             self.pan = (0.0, 0.0);
                         }
                     }
+                    PalcoMensagem::DiagramaMais => self.diagrama_mais(),
                     PalcoMensagem::Redimensionou { id, x, y, w, h } => {
                         let resultado = if self.sessao.estado().selecao.len() > 1 {
                             self.sessao.selecao_redimensionar(id, [x, y, w, h])
@@ -5554,6 +5559,7 @@ impl FeatherSlideApp {
             desenho_livre: self.desenho_livre,
             conectando: self.conector_modo.is_some(),
             fluxo_mais: self.sessao.fluxograma_passo_selecionado().map(|(_, deitado)| deitado),
+            diagrama_mais: self.editando_id.is_none() && self.sessao.diagrama_mais_visivel(),
         })
         .width(Length::FILL)
         .height(Length::FILL))

@@ -101,6 +101,8 @@ pub enum PalcoMensagem {
     /// Botão direito: o ponto no slide (pontos) e na janela (pixels).
     MenuContexto { x: f32, y: f32, janela: Point },
     Redimensionou { id: u64, x: f32, y: f32, w: f32, h: f32 },
+    /// Clicou no "+" do diagrama selecionado: acrescentar um item.
+    DiagramaMais,
     /// Soltou aqui uma miniatura arrastada: o slide e o ponto no slide (pontos).
     /// Terminou de girar um elemento: o ângulo novo em graus (horário, 0 = para cima).
     Girou { id: u64, graus: f32 },
@@ -194,6 +196,8 @@ pub struct PalcoPrograma {
     pub ids_caixas: Vec<u64>,
     /// A seleção é um passo de fluxograma: os "+" aparecem em volta dele (`true` = fluxograma deitado).
     pub fluxo_mais: Option<bool>,
+    /// O diagrama inteiro está selecionado: um "+" no canto de baixo à direita acrescenta um item.
+    pub diagrama_mais: bool,
 }
 
 /// O retângulo depois de puxar a alça `alca` por (`dx`, `dy`) pontos.
@@ -398,6 +402,16 @@ impl PalcoPrograma {
     /// O retângulo selecionado, se for o único: só ele ganha as alças de canto.
     fn retangulo_unico<'a>(&self, quadro: &'a Quadro) -> Option<&'a featherslide_core::quadro::ElementoDesenhado> {
         self.unico_selecionado(quadro).filter(|e| e.tipo == "retangulo" || e.tipo == "retangulo_arredondado" || (e.tipo == "imagem" && e.recorte == "retangulo_arredondado"))
+    }
+
+    /// Onde fica o "+" do diagrama selecionado: fora do canto de baixo à direita da seleção.
+    fn botao_diagrama(&self, quadro: &Quadro, ox: f32, oy: f32, escala: f32) -> Option<Point> {
+        if !self.diagrama_mais {
+            return None;
+        }
+        let caixas = quadro.elementos.iter().filter(|e| self.selecao.contains(&e.id)).map(|e| featherslide_core::escala::visivel([e.x, e.y, e.largura, e.altura]));
+        let (x1, y1) = caixas.fold((f32::MIN, f32::MIN), |(x, y), c| (x.max(c[0] + c[2]), y.max(c[1] + c[3])));
+        (x1 > f32::MIN).then(|| Point::new(ox + x1 * escala + DIST_FLUXO_MAIS, oy + y1 * escala + DIST_FLUXO_MAIS))
     }
 
     fn unico_selecionado<'a>(&self, quadro: &'a Quadro) -> Option<&'a featherslide_core::quadro::ElementoDesenhado> {
@@ -648,6 +662,10 @@ impl PalcoPrograma {
                         .map(|(t, p)| agora.duration_since(t).as_millis() < 400 && p.distance(pos) < 6.0)
                         .unwrap_or(false);
                     state.ultimo_clique = if duplo { None } else { Some((agora, pos)) };
+                    // O "+" do diagrama selecionado.
+                    if self.botao_diagrama(quadro, ox, oy, escala).is_some_and(|b| b.distance(pos) <= 10.0) {
+                        return (Captured::Yes, Some(PalcoMensagem::DiagramaMais));
+                    }
                     // Os "+" do passo de fluxograma selecionado.
                     if let (Some(deitado), Some(e)) = (self.fluxo_mais, self.unico_selecionado(quadro)) {
                         if let Some((_, decisao)) = botoes_fluxo(e, ox, oy, escala, deitado).into_iter().find(|(b, _)| b.distance(pos) <= 10.0) {
@@ -975,6 +993,13 @@ impl PalcoPrograma {
                 riscar(frame, traco, (2.0, crate::tema::COR_AZUL_ACENTO()));
             }
         }
+        if let Some(b) = self.botao_diagrama(quadro_pintado, ox + desloc.0 * escala, oy + desloc.1 * escala, escala) {
+            let acento = crate::tema::COR_AZUL_ACENTO();
+            if let Some(c) = Path::circle(b, 9.0) { frame.fill_path(&c, acento, FillRule::NonZero); }
+            if let Some(c) = Path::circle(b, 9.0) { traco(frame, &c, 1.5, Color::WHITE); }
+            riscar(frame, Path::line(Point::new(b.x - 4.5, b.y), Point::new(b.x + 4.5, b.y)), (2.0, Color::WHITE));
+            riscar(frame, Path::line(Point::new(b.x, b.y - 4.5), Point::new(b.x, b.y + 4.5)), (2.0, Color::WHITE));
+        }
         if let Some(e) = self.unico_selecionado(quadro_pintado) {
             let acento = crate::tema::COR_AZUL_ACENTO();
             // A alça de girar; o passo de fluxograma não tem (os "+" ficam no lugar dela).
@@ -1161,7 +1186,7 @@ mod testes_proporcao {
             regua: false, ondulados: vec![], celula: None, caixas: vec![],
             zoom: 1.5, arrastando_slide: None, pan: (28.0, -14.0),
             ids_caixas: vec![], ajustando_recorte: None,
-            pegando_cor: false, desenho_livre: false, conectando: false, fluxo_mais: None,
+            pegando_cor: false, desenho_livre: false, conectando: false, fluxo_mais: None, diagrama_mais: false,
         };
         let quadro = Quadro {
             versao: 0,
@@ -1188,7 +1213,7 @@ mod testes_proporcao {
             ondulados: vec![], celula: None, caixas: vec![], zoom: 1.0,
             arrastando_slide: None, pan: (0.0, 0.0), ids_caixas: vec![],
             ajustando_recorte: None, pegando_cor: false,
-            desenho_livre: false, conectando: false, fluxo_mais: None,
+            desenho_livre: false, conectando: false, fluxo_mais: None, diagrama_mais: false,
         };
         let quadro = Quadro {
             versao: 0, largura: 960.0, altura: 540.0,
@@ -1223,7 +1248,7 @@ fn linha_gradiente(e:&featherslide_core::quadro::ElementoDesenhado,g:&crate::for
 fn pontos_gradiente_respondem_a_arrasto_no_canvas(){
     let mut sessao=featherslide_core::sessao::Sessao::default();sessao.elemento_inserir(featherslide_core::modelo::Tipo::Retangulo,Some([200.0,150.0,200.0,120.0]),None).unwrap();let id=sessao.slide().elementos.last().unwrap().id;
     let q=sessao.quadro(sessao.atual(),None,true).unwrap().unwrap();let g=crate::formato_forma::ControleGradiente{angulo:0.0,radial:false,pontos:vec![(0.0,"#000000".into()),(1.0,"#ffffff".into())],selecionado:0};
-    let programa=PalcoPrograma{controle_gradiente:Some(g.clone()),quadro:Some(q.clone()),selecao:vec![id],editando:None,texto_edicao:String::new(),cursor_edicao:0,selecao_texto:None,grade:false,guias:false,regua:false,ondulados:vec![],celula:None,caixas:vec![],zoom:1.0,arrastando_slide:None,pan:(0.0,0.0),ids_caixas:vec![id],ajustando_recorte:None,pegando_cor:false,desenho_livre:false,conectando:false,fluxo_mais:None};
+    let programa=PalcoPrograma{controle_gradiente:Some(g.clone()),quadro:Some(q.clone()),selecao:vec![id],editando:None,texto_edicao:String::new(),cursor_edicao:0,selecao_texto:None,grade:false,guias:false,regua:false,ondulados:vec![],celula:None,caixas:vec![],zoom:1.0,arrastando_slide:None,pan:(0.0,0.0),ids_caixas:vec![id],ajustando_recorte:None,pegando_cor:false,desenho_livre:false,conectando:false,fluxo_mais:None,diagrama_mais:false};
     let bounds=Rectangle::new(Point::ORIGIN,Size::new(960.0,540.0));let (s,ox,oy)=programa.geometria(bounds.size(),&q);let e=q.elementos.iter().find(|e|e.id==id).unwrap();let (p0,p1)=linha_gradiente(e,&g,ox,oy,s);let mut state=PalcoEstado::default();
     let (status,msg)=programa.atualizar(&mut state,&Event::MousePressed(MouseButton::Left),bounds,Cursor(Some(p0)));assert_eq!(status,Captured::Yes);assert!(matches!(msg,Some(PalcoMensagem::GradientePonto{indice:0,..})));
     let p=Point::new(p0.x+(p1.x-p0.x)*0.4,p0.y+(p1.y-p0.y)*0.4);let (_,msg)=programa.atualizar(&mut state,&Event::CursorMoved(p),bounds,Cursor(Some(p)));assert!(matches!(msg,Some(PalcoMensagem::GradientePonto{indice:0,posicao}) if (posicao-40.0).abs()<0.01));
