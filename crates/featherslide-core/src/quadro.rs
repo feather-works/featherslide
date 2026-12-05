@@ -353,8 +353,13 @@ fn com_escala(e: &Elemento, f: f32) -> Elemento {
 
 /// Um elemento pronto para desenhar.
 fn desenhar(e: &Elemento, dicas: &Dicas, editor: bool) -> ElementoDesenhado {
+    desenhar_com(e, dicas, editor, None)
+}
+
+/// `escala`: a fração da letra já decidida (o grupo todo usa a mesma); `None` = a desta forma.
+fn desenhar_com(e: &Elemento, dicas: &Dicas, editor: bool, escala: Option<f32>) -> ElementoDesenhado {
     let (texto, dica) = texto_a_mostrar(e, dicas, editor);
-    let escala = escala_para(&caixa_visivel(e), texto);
+    let escala = escala.unwrap_or_else(|| escala_para(&caixa_visivel(e), texto));
     let divisas = if e.tipo == Tipo::Tabela { dados::divisas(e) } else { Default::default() };
     let encolhido;
     let e = if escala < 1.0 {
@@ -480,7 +485,20 @@ pub fn quadro(slide: &Slide, tamanho: (f32, f32), versao: u64, dicas: &Dicas, ed
     let cor = if slide.fundo.is_empty() { "#ffffff" } else { &slide.fundo };
     let cor_fundo = if fundo.tipo != "solido" { "#ffffff".to_string() } else if fundo.opacidade < 1.0 { crate::configuracao_slide::cor_alpha(cor, fundo.opacidade) } else { cor.to_string() };
     let mut elementos: Vec<_> = crate::configuracao_slide::elementos_fundo(slide, tamanho).iter().map(|e| desenhar(e, dicas, false)).collect();
-    elementos.extend(slide.elementos.iter().filter(|e| !e.oculto && !(slide.ocultar_mestre && e.papel == Papel::Fundo)).map(|e| desenhar(e, dicas, editor)));
+    // As formas de um grupo (diagrama, fluxograma) que encolhem a letra encolhem todas igual, como o
+    // SmartArt: a menor fração do grupo vale para as que têm o mesmo tamanho de letra.
+    let visiveis: Vec<&Elemento> = slide.elementos.iter().filter(|e| !e.oculto && !(slide.ocultar_mestre && e.papel == Papel::Fundo)).collect();
+    let propria: Vec<f32> = visiveis.iter().map(|e| escala_para(&caixa_visivel(e), texto_a_mostrar(e, dicas, editor).0)).collect();
+    let mut menor: std::collections::HashMap<(u32, u32), f32> = std::collections::HashMap::new();
+    for (e, f) in visiveis.iter().zip(&propria).filter(|(e, _)| e.grupo != 0 && e.tipo != Tipo::Texto && !e.texto.is_empty()) {
+        let m = menor.entry((e.grupo, e.estilo.tamanho.to_bits())).or_insert(1.0);
+        *m = m.min(*f);
+    }
+    elementos.extend(visiveis.iter().zip(&propria).map(|(e, f)| {
+        let do_grupo = menor.get(&(e.grupo, e.estilo.tamanho.to_bits())).copied().unwrap_or(1.0);
+        let escala = if e.grupo != 0 && e.tipo != Tipo::Texto && !e.texto.is_empty() { f.min(do_grupo) } else { *f };
+        desenhar_com(e, dicas, editor, Some(escala))
+    }));
     Quadro {
         versao,
         largura: tamanho.0,
@@ -602,6 +620,12 @@ mod testes {
         // Espelhada, a forma com pouco texto não encolhe (a conta usa a caixa visível).
         let espelhada = Elemento { texto: "Pouco".into(), x: forma.x + forma.largura, largura: -forma.largura, ..forma.clone() };
         assert_eq!(escala_do_texto(&espelhada), 1.0);
+        // No grupo, as formas com a mesma letra encolhem igual (a menor fração vale para todas).
+        let curta = Elemento { id: 2, texto: "Ok".into(), ..forma.clone() };
+        let slide = crate::modelo::Slide { elementos: vec![forma.clone(), curta], ..crate::sessao::Sessao::default().apresentacao().slides[0].clone() };
+        let q = quadro(&slide, (960.0, 540.0), 1, &Dicas::default(), true);
+        assert_eq!(q.elementos[0].tamanho, q.elementos[1].tamanho, "mesmo tamanho no grupo");
+        assert!(q.elementos[1].tamanho < 32.0);
         // Uma palavra mais larga que a forma de diagrama encolhe até caber inteira na linha.
         let estreita = Elemento { texto: "Preparar".into(), largura: 80.0, altura: 200.0, ..forma.clone() };
         let f = escala_do_texto(&estreita);

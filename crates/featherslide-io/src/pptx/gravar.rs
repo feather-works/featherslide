@@ -145,6 +145,7 @@ fn corpo(e: &Elemento) -> String {
         emu(baixo),
         if est.colunas == 2 { r#" numCol="2""# } else { "" },
         // A letra que o slide encolheu para caber encolhe igual no PowerPoint.
+        // shortcut: a fração é a da forma; na tela o grupo usa a menor de todas (`quadro::quadro`). Passar o slide até aqui se o PowerPoint mostrar tamanhos diferentes num diagrama.
         match featherslide_core::quadro::escala_do_texto(e) {
             f if f < 1.0 => format!(r#"<a:normAutofit fontScale="{}"/>"#, (f * 100_000.0).round() as i64),
             _ => "<a:noAutofit/>".into(),
