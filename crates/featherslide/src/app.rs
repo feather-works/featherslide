@@ -1276,6 +1276,11 @@ impl FeatherSlideApp {
                     self.passo_captura = 2;
                     // Sem janela: o pelicano desenha a mesma árvore direto num PNG.
                     if let Some(caminho) = std::env::var_os("FEATHERSLIDE_CAPTURAR") {
+                        // Menu aberto: um desenho antes (jogado fora) mede os botões, e o menu sai embaixo do dele
+                        // como na janela (sem isso, na posição de reserva).
+                        if self.menu_fonte.is_some() {
+                            let _ = pelicano::capture(&self.view(WindowId::MAIN), Size::new(1280.0, 800.0), 1.0, &crate::tema::tema(), &mut pelicano::Renderer::new(), None);
+                        }
                         // `FEATHERSLIDE_CAPTURAR_TELA=config|ajuda`: a janela de Configurações ou da Ajuda.
                         let tela = match std::env::var("FEATHERSLIDE_CAPTURAR_TELA").as_deref() {
                             Ok("config") => {

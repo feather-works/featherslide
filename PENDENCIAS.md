@@ -30,7 +30,5 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   negrito, valores verdes); caixa com dois estilos (título + rótulo miúdo) fica com um; marcadores sem cor própria.
 - **Tabela do "petro" (slide 25):** o estilo próprio pinta por célula, que o modelo
   não tem (só cabeçalho e faixas).
-- **Conferir com clique real:** se os menus Design → Substituir fonte e Revisão → Acessibilidade abrem logo abaixo do
-  botão (na captura saem na posição de reserva, porque o menu abre antes de medir o botão). Em 07/12 a tela estava em uso.
 - **Loop / ChatGPT:** funciona servindo a captura por `python3 -I -m http.server --bind 127.0.0.1` e abrindo
   `http://127.0.0.1:PORTA/tela.png` no Chrome (screenshot → `upload_image`). A imagem chega pequena (aba de 463 px). Em 07/12 o envio da pergunta foi negado pela permissão do modo automático (etapa pulada).
