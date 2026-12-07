@@ -552,7 +552,8 @@ fn quebrar_personalizado(e: &Elemento, texto: &str, primeira: f32, resto: f32) -
         }
         let av = crate::texto_formato::avancar(e, i, c);
         let maximo = if abre { primeira } else { resto };
-        if largura + av > maximo && i > inicio {
+        // O espaçamento depois da última letra da linha não ocupa lugar (o desenho também o desconta).
+        if largura + av - e.espacamento_letras > maximo && i > inicio {
             let corte = espaco.filter(|p| *p > inicio && *p < i).unwrap_or(i);
             linhas.push((texto[inicio..corte].to_string(), abre));
             abre = false;
@@ -594,6 +595,18 @@ mod testes {
         // Veio de um .pptx (o PowerPoint já decidiu o tamanho): não encolhe por cima.
         e.sem_encolher = true;
         assert_eq!(escala_do_texto(&e), 1.0);
+    }
+
+    /// O espaçamento entre letras depois da última letra não faz a linha quebrar ("INDICADORES DO CASO" no "j").
+    #[test]
+    fn espacamento_da_ultima_letra_nao_quebra_a_linha() {
+        let mut e = Elemento { tipo: Tipo::Texto, largura: 1000.0, altura: 40.0, texto: "ABCDE".into(), margem: Some([0.0; 4]), espacamento_letras: 2.0, ..Elemento::default() };
+        e.estilo.tamanho = 10.0;
+        let justo: f32 = e.texto.char_indices().map(|(i, c)| crate::texto_formato::avancar(&e, i, c)).sum::<f32>() - 2.0;
+        e.largura = justo + 0.5;
+        assert_eq!(quebrar_caixa(&e, "ABCDE").linhas.len(), 1);
+        e.largura = justo - 0.5;
+        assert_eq!(quebrar_caixa(&e, "ABCDE").linhas.len(), 2);
     }
 
     /// Mudar o texto desliga a marca do .pptx: dali em diante a caixa encolhe como as outras.
