@@ -404,6 +404,13 @@ pub const FONTES: [&str; 10] = [
     "Courier New",
 ];
 
+/// As famílias para escolher: todas as instaladas no PC (o pelicano lista ao abrir a primeira janela);
+/// antes disso, ou sem nenhuma, as dez de sempre.
+pub fn fontes_do_sistema() -> &'static [&'static str] {
+    let instaladas = pelicano::system_fonts();
+    if instaladas.is_empty() { &FONTES } else { instaladas }
+}
+
 fn dica_cor<'a>(conteudo: impl Into<Element<'a, FaixaMensagem>>, texto: &'static str) -> Element<'a, FaixaMensagem> {
     feather_ui::formatacao::dica(conteudo, texto)
 }
@@ -588,7 +595,7 @@ pub fn view_faixa<'a>(
             // índices e cores, em blocos separados (como no PowerPoint).
             let grupo_fonte = {
                 use crate::menu_fonte::MenuFonte;
-                let atual = FONTES.iter().copied().find(|n| n.eq_ignore_ascii_case(fonte_atual));
+                let atual = fontes_do_sistema().iter().copied().find(|n| n.eq_ignore_ascii_case(fonte_atual));
                 let cor = |ativo: bool| if ativo { "#1a73e8" } else { "#202124" };
                 let menu = |m: MenuFonte| crate::menu_fonte::botao(m, ctx.menu_fonte == Some(m), tem_selecao);
                 let separador = || container(Space::new(Length::Fixed(1.0), Length::Fixed(16.0))).style(|_| Style {
@@ -596,7 +603,8 @@ pub fn view_faixa<'a>(
                     ..Style::default()
                 });
                 let linha_1 = row![
-                    pick_list(&FONTES[..], atual, |n| FaixaMensagem::FonteEscolhida(n.to_string()))
+                    pick_list(fontes_do_sistema(), atual, |n| FaixaMensagem::FonteEscolhida(n.to_string()))
+                        .menu_height(360.0)
                         .placeholder(if fonte_atual.is_empty() { tr("Fonte").to_string() } else { fonte_atual.to_string() })
                         .size(12)
                         .padding([4, 8])

@@ -143,9 +143,17 @@ fn itens_substituir<'a>(usadas: &[String], de: &str) -> Vec<Element<'a, FaixaMen
         v.push(item(None, f.clone(), f.eq_ignore_ascii_case(de), FaixaMensagem::FonteSubstituirDe(f.clone())));
     }
     v.push(secao(tr("Por")));
-    for f in crate::faixa::FONTES.iter().filter(|f| !f.eq_ignore_ascii_case(de)) {
-        v.push(item(None, (*f).to_string(), false, FaixaMensagem::FonteSubstituirPor((*f).to_string())));
-    }
+    // Todas as fontes do PC: a lista rola numa altura fixa.
+    let por: Vec<Element<'a, FaixaMensagem>> = crate::faixa::fontes_do_sistema()
+        .iter()
+        .filter(|f| !f.eq_ignore_ascii_case(de))
+        .map(|f| item(None, (*f).to_string(), false, FaixaMensagem::FonteSubstituirPor((*f).to_string())))
+        .collect();
+    v.push(
+        container(pelicano::scrollable(column(por).spacing(1)).scrollbar_width(8).scrollbar_track(COR_TRILHO_ROLAGEM()).scrollbar_color(COR_POLEGAR_ROLAGEM()))
+            .height(Length::Fixed(300.0))
+            .into(),
+    );
     v
 }
 

@@ -3979,6 +3979,8 @@ impl FeatherSlideApp {
             }
             FaixaMensagem::FonteEscolhida(nome) => {
                 let _ = self.sessao.formatar(Formatacao::Fonte(nome));
+                // Fonte do PC escolhida agora: medida pelas larguras dela já no próximo quadro.
+                crate::desenho::medir_fontes_do_sistema(self.sessao.apresentacao());
             }
             FaixaMensagem::TamanhoTexto(t) => {
                 self.tamanho_txt = t.chars().filter(|c| c.is_ascii_digit() || *c == '.' || *c == ',').collect();
@@ -4620,6 +4622,7 @@ impl FeatherSlideApp {
                     Ok(_) => crate::localidade::trf("Fonte {} trocada por {} em todos os slides.", &[&de, &para]),
                     Err(e) => e,
                 };
+                crate::desenho::medir_fontes_do_sistema(self.sessao.apresentacao());
             }
             FaixaMensagem::FundoTodos(_cor) => {
                 let _ = self.sessao.fundo_aplicar_todos();
