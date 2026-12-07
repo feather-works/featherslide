@@ -406,9 +406,31 @@ pub const FONTES: [&str; 10] = [
 
 /// As famílias para escolher: todas as instaladas no PC (o pelicano lista ao abrir a primeira janela);
 /// antes disso, ou sem nenhuma, as dez de sempre.
+/// Junto vão as fontes embutidas dos documentos abertos (a Barlow de um `.pptx`), que o pelicano já desenha.
 pub fn fontes_do_sistema() -> &'static [&'static str] {
+    use std::cell::RefCell;
     let instaladas = pelicano::system_fonts();
-    if instaladas.is_empty() { &FONTES } else { instaladas }
+    let base: &'static [&'static str] = if instaladas.is_empty() { &FONTES } else { instaladas };
+    let embutidas = crate::desenho::nomes_embutidos();
+    if embutidas.is_empty() {
+        return base;
+    }
+    thread_local! {
+        static LISTA: RefCell<(usize, usize, &'static [&'static str])> = const { RefCell::new((0, 0, &[])) };
+    }
+    LISTA.with(|l| {
+        let mut l = l.borrow_mut();
+        if (l.0, l.1) != (base.len(), embutidas.len()) {
+            // shortcut: a lista nova vaza (alguns KB) só quando entra uma fonte embutida nova; trocar por posse na faixa se um dia abrirem milhares.
+            let mut v: Vec<&'static str> = base.to_vec();
+            for n in embutidas.iter().filter(|n| !base.iter().any(|b| b.eq_ignore_ascii_case(n))) {
+                v.push(Box::leak(n.clone().into_boxed_str()));
+            }
+            v.sort_by_key(|n| n.to_lowercase());
+            *l = (base.len(), embutidas.len(), Box::leak(v.into_boxed_slice()));
+        }
+        l.2
+    })
 }
 
 fn dica_cor<'a>(conteudo: impl Into<Element<'a, FaixaMensagem>>, texto: &'static str) -> Element<'a, FaixaMensagem> {

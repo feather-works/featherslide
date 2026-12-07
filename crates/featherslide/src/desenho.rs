@@ -27,6 +27,11 @@ const FORMAS_GUARDADAS: usize = 96;
 
 /// Entrega ao pelicano as fontes embutidas no documento (uma vez cada família), para o palco
 /// desenhar com a mesma letra que o motor usou para quebrar as linhas (issue #1).
+/// Os nomes das fontes embutidas já registradas no pelicano (de todos os documentos abertos nesta execução).
+pub fn nomes_embutidos() -> Vec<String> {
+    EMBUTIDAS.with(|f| f.borrow().iter().cloned().collect())
+}
+
 pub fn registrar_fontes(fontes: &[featherslide_core::modelo::FonteEmbutida]) {
     EMBUTIDAS.with(|feitas| {
         for f in fontes {
