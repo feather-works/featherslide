@@ -198,7 +198,8 @@ pub fn espacamento_letras(corpo: Option<&No>, h: &Heranca, escala: f32) -> f32 {
     let mut contagem: Vec<(i64, usize)> = Vec::new();
     for p in corpo.into_iter().flat_map(|c| c.filhos("a:p")) {
         let niveis = h.niveis(nivel_de(p));
-        for r in p.filhos("a:r") {
+        // O campo (`a:fld`: número do slide, data) conta como trecho: senão o número sozinho saía no tamanho padrão.
+        for r in p.filhos.iter().filter(|r| matches!(r.nome.as_str(), "a:r" | "a:fld")) {
             let letras = r.filho("a:t").map_or(0, |t| t.texto.trim().chars().count());
             if letras == 0 {
                 continue;
@@ -227,7 +228,8 @@ pub fn estilo(corpo: Option<&No>, h: &Heranca, tema: &Tema, escala: f32) -> Esti
     let mut contagem: Vec<(EstiloDoTexto, usize)> = Vec::new();
     for p in corpo.into_iter().flat_map(|c| c.filhos("a:p")) {
         let niveis = h.niveis(nivel_de(p));
-        for r in p.filhos("a:r") {
+        // O campo (`a:fld`: número do slide, data) conta como trecho: senão o número sozinho saía no tamanho padrão.
+        for r in p.filhos.iter().filter(|r| matches!(r.nome.as_str(), "a:r" | "a:fld")) {
             let letras = r.filho("a:t").map_or(0, |t| t.texto.trim().chars().count());
             if letras == 0 {
                 continue;
