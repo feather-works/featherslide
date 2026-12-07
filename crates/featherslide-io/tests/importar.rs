@@ -1007,3 +1007,28 @@ fn pptx_tabela_volta_com_as_opcoes_e_a_fonte() {
     assert_eq!(opcoes_tabela(t), [false, true, false]);
     assert_eq!(t.estilo.fonte, "Barlow");
 }
+
+/// A caixa de texto solta (sem `p:ph`) segue o `p:defaultTextStyle` da apresentação, como no LibreOffice: no
+/// "aula" ele diz Arial e o `otherStyle` do mestre aponta a fonte do tema (Georgia), que saía no lugar.
+#[test]
+fn pptx_caixa_solta_usa_o_estilo_padrao_da_apresentacao() {
+    let pres = format!(r#"<p:presentation {NS}><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst><p:sldSz cx="9144000" cy="6858000"/><p:defaultTextStyle><a:lvl1pPr><a:defRPr sz="1400"><a:latin typeface="Arial"/></a:defRPr></a:lvl1pPr></p:defaultTextStyle></p:presentation>"#);
+    let tema = r#"<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements><a:clrScheme name="x"><a:dk1><a:srgbClr val="111111"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1></a:clrScheme><a:fontScheme name="f"><a:majorFont><a:latin typeface="Trebuchet MS"/></a:majorFont><a:minorFont><a:latin typeface="Georgia"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>"#;
+    let mestre = format!(r#"<p:sldMaster {NS}><p:cSld><p:spTree/></p:cSld><p:clrMap bg1="lt1" tx1="dk1"/><p:txStyles><p:titleStyle/><p:bodyStyle/><p:otherStyle><a:lvl1pPr><a:defRPr sz="1800"><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>"#);
+    let layout = format!(r#"<p:sldLayout {NS}><p:cSld><p:spTree/></p:cSld></p:sldLayout>"#);
+    let slide = format!(r#"<p:sld {NS}><p:cSld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id="3" name="c"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="600000" y="2000000"/><a:ext cx="8000000" cy="1000000"/></a:xfrm><a:prstGeom prst="rect"/></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:rPr lang="pt-BR"/><a:t>Caixa solta</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>"#);
+    let bytes = zip(&[
+        ("ppt/presentation.xml", &pres),
+        ("ppt/_rels/presentation.xml.rels", &rels(&[("rId1", "slideMasters/slideMaster1.xml"), ("rId2", "slides/slide1.xml")])),
+        ("ppt/slides/slide1.xml", &slide),
+        ("ppt/slides/_rels/slide1.xml.rels", &rels(&[("rId1", "../slideLayouts/slideLayout1.xml")])),
+        ("ppt/slideLayouts/slideLayout1.xml", &layout),
+        ("ppt/slideLayouts/_rels/slideLayout1.xml.rels", &rels(&[("rId1", "../slideMasters/slideMaster1.xml")])),
+        ("ppt/slideMasters/slideMaster1.xml", &mestre),
+        ("ppt/slideMasters/_rels/slideMaster1.xml.rels", &rels(&[("rId1", "../theme/theme1.xml")])),
+        ("ppt/theme/theme1.xml", tema),
+    ]);
+    let ap = pptx::ler(&bytes).unwrap();
+    let e = ap.slides[0].elementos.iter().find(|e| e.texto == "Caixa solta").unwrap();
+    assert_eq!(e.estilo.fonte, "Arial");
+}

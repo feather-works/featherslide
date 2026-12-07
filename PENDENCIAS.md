@@ -26,5 +26,8 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   negrito, valores verdes); caixa com dois estilos (título + rótulo miúdo) fica com um; marcadores sem cor própria.
 - **Tabela do "petro" (slide 25):** o estilo próprio pinta por célula, que o modelo
   não tem (só cabeçalho e faixas).
+- **Caixa solta do `.pptx`:** herda o `defaultTextStyle` da apresentação como o LibreOffice (07/12, "aula": Arial em vez
+  da Georgia do tema). Não conferido no PowerPoint, que pode seguir o `otherStyle` do mestre. No "aula", slide 5: parágrafo
+  com quebras de linha (`a:br`) que o LibreOffice junta e justifica sai em linhas soltas no app.
 - **Loop / ChatGPT:** funciona servindo a captura por `python3 -I -m http.server --bind 127.0.0.1` e abrindo
   `http://127.0.0.1:PORTA/tela.png` no Chrome (screenshot → `upload_image`). A imagem chega pequena (aba de 463 px). Em 07/12 o envio da pergunta foi negado pela permissão do modo automático (etapa pulada).

@@ -145,6 +145,8 @@ struct Leitor<'a> {
     slides: Vec<String>,
     /// O `id` de cada forma do slide que se lê (`p:cNvPr`) → os elementos que ela virou (para as animações).
     spids: HashMap<String, Vec<u64>>,
+    /// O `p:defaultTextStyle` da apresentação: o estilo da caixa de texto que não é do layout (como no LibreOffice).
+    padrao_texto: Option<Rc<No>>,
 }
 
 /// Lê um `.pptx`. Arquivo malformado dá erro em português, nunca pânico.
@@ -166,7 +168,7 @@ pub fn ler(bytes: &[u8]) -> Result<Apresentacao, String> {
     let caminhos: Vec<String> = pres.filho("p:sldIdLst").map(|l| l.filhos("p:sldId").filter_map(|s| s.attr("r:id")).filter_map(|id| rels.get(id).cloned()).collect()).unwrap_or_default();
     let fontes = fontes::ler_fontes(&pres, &mut pac, &rels);
     let (titulo, autor, metadados) = crate::metadados_externos::pptx(&mut pac);
-    let mut leitor = Leitor { pac, t: Transformacao::nova(sx, sy), escala: (sx.min(sy) * EMU_POR_PT) as f32, proximo: 1, temas: HashMap::new(), slides: caminhos.clone(), spids: HashMap::new() };
+    let mut leitor = Leitor { pac, t: Transformacao::nova(sx, sy), escala: (sx.min(sy) * EMU_POR_PT) as f32, proximo: 1, temas: HashMap::new(), slides: caminhos.clone(), spids: HashMap::new(), padrao_texto: pres.filho("p:defaultTextStyle").cloned().map(Rc::new) };
     let mut slides = Vec::new();
     for c in caminhos {
         slides.push(leitor.slide(&c)?);
@@ -653,7 +655,10 @@ impl Leitor<'_> {
             }
         }
         let corpo = f.filho("p:txBody");
+        let padrao_texto = self.padrao_texto.clone();
         let estilo_mestre = ctx.mestre.as_deref().and_then(|m| m.filho("p:txStyles")).and_then(|ts| match tipo_ph.as_deref() {
+            // Caixa de texto solta: o estilo padrão da apresentação (Arial no "aula"), senão o "outro" do mestre.
+            None if padrao_texto.is_some() => padrao_texto.as_deref(),
             Some("title" | "ctrTitle") => ts.filho("p:titleStyle"),
             // Data, rodapé, número e cabeçalho seguem o "outro" estilo (sem os marcadores do corpo).
             Some("dt" | "ftr" | "sldNum" | "hdr") | None => ts.filho("p:otherStyle"),
