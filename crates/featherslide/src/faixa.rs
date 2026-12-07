@@ -293,6 +293,8 @@ pub enum FaixaMensagem {
     /// Design → Substituir fonte: a fonte usada que vai sair, e a que entra (aplica).
     FonteSubstituirDe(String),
     FonteSubstituirPor(String),
+    /// Revisão → Acessibilidade: ir ao slide do aviso e selecionar o elemento.
+    AcessibilidadeIr(usize, Option<u64>),
     /// Solta as formas do fundo do layout (bolinhas, barras…) para editar.
     FundoLiberar,
     // Link e comentários

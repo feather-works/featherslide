@@ -12,6 +12,7 @@
 //!   suíte): `Tipo` ↔ `TipoForma`, item de diagrama → `Elemento`, geometria → `Primitiva`.
 
 pub mod configuracao_slide;
+pub mod acessibilidade;
 pub mod busca;
 pub mod ferramentas_texto;
 pub mod fluxograma;

@@ -1521,5 +1521,13 @@
  "Trocar a fonte": "Reemplazar la fuente",
  "Nenhuma caixa escolheu uma fonte.": "Ningún cuadro tiene una fuente elegida.",
  "Por": "Por",
- "Fonte {} trocada por {} em todos os slides.": "Fuente {} reemplazada por {} en todas las diapositivas."
+ "Fonte {} trocada por {} em todos os slides.": "Fuente {} reemplazada por {} en todas las diapositivas.",
+ "Verificar acessibilidade": "Comprobar accesibilidad",
+ "Acessibilidade": "Accesibilidad",
+ "Nada a corrigir.": "Nada que corregir.",
+ "slide sem título": "diapositiva sin título",
+ "imagem sem texto alternativo": "imagen sin texto alternativo",
+ "texto com pouco contraste ({}:1)": "texto con poco contraste ({}:1)",
+ "Slide {}: {}": "Diapositiva {}: {}",
+ "e mais {}": "y {} más"
 }

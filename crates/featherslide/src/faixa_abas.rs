@@ -1446,7 +1446,12 @@ pub fn revisao<'a>(c: &Contexto) -> Element<'a, Msg> {
             pequeno(icone_ortografia(13.0, "#5f6368"), crate::localidade::texto("contar"), Some(Msg::FerramentasTexto(Modo::Contagem)), false),
         ].spacing(2),
     ].spacing(8).into(), crate::localidade::texto("grupo"));
-    row![texto, ferramentas, comentarios].spacing(8).into()
+    let acessivel = crate::menu_fonte::MenuFonte::Acessibilidade;
+    let acessibilidade = grupo(
+        crate::medido::marcar("menu_acessibilidade", grande(icone_letras("accessible", 22.0, "#1a73e8"), tr("Acessibilidade"), Some(Msg::AbrirMenuFonte(acessivel)), c.menu_fonte == Some(acessivel))),
+        tr("Acessibilidade"),
+    );
+    row![texto, ferramentas, comentarios, acessibilidade].spacing(8).into()
 }
 
 pub fn exibir<'a>(c: &Contexto) -> Element<'a, Msg> {

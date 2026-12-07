@@ -22,6 +22,8 @@ pub enum MenuFonte {
     Paragrafo,
     /// Design → Substituir fonte: troca uma família em todos os slides.
     Substituir,
+    /// Revisão → Acessibilidade: a lista de avisos.
+    Acessibilidade,
 }
 
 impl MenuFonte {
@@ -32,6 +34,7 @@ impl MenuFonte {
             MenuFonte::Tracos => "menu_tracos",
             MenuFonte::Paragrafo => "menu_paragrafo",
             MenuFonte::Substituir => "menu_substituir_fonte",
+            MenuFonte::Acessibilidade => "menu_acessibilidade",
         }
     }
 }
@@ -64,6 +67,7 @@ pub fn botao<'a>(menu: MenuFonte, aberto: bool, ligado: bool) -> Element<'a, Fai
         MenuFonte::Tracos => (icone_sublinhado_duplo(14.0, cor), tr("Sublinhado e tachado duplos")),
         MenuFonte::Paragrafo => (icone_letras("line-height", 15.0, cor), tr("Espaçamento e recuo do parágrafo")),
         MenuFonte::Substituir => (icone_letras("typography", 15.0, cor), tr("Trocar uma fonte em todos os slides")),
+        MenuFonte::Acessibilidade => (icone_letras("accessible", 15.0, cor), tr("Verificar acessibilidade")),
     };
     let b = button(
         row![icone, icone_seta_baixo(9.0, "#5f6368")]
@@ -145,11 +149,37 @@ fn itens_substituir<'a>(usadas: &[String], de: &str) -> Vec<Element<'a, FaixaMen
     v
 }
 
+/// Os avisos de acessibilidade: cada um leva ao slide (e seleciona o elemento). No máximo 12; o resto é contado.
+fn itens_acessibilidade<'a>(avisos: &[featherslide_core::acessibilidade::Aviso]) -> Vec<Element<'a, FaixaMensagem>> {
+    use featherslide_core::acessibilidade::Problema;
+    use crate::localidade::trf;
+    if avisos.is_empty() {
+        return vec![secao(tr("Nada a corrigir."))];
+    }
+    let mut v: Vec<Element<'a, FaixaMensagem>> = avisos
+        .iter()
+        .take(12)
+        .map(|a| {
+            let o_que = match a.problema {
+                Problema::SemTitulo => tr("slide sem título").to_string(),
+                Problema::SemTextoAlternativo => tr("imagem sem texto alternativo").to_string(),
+                Problema::Contraste(r) => trf("texto com pouco contraste ({}:1)", &[&format!("{r:.1}")]),
+            };
+            let rotulo = trf("Slide {}: {}", &[&(a.slide + 1), &o_que]);
+            item(None, rotulo, false, FaixaMensagem::AcessibilidadeIr(a.slide, a.elemento))
+        })
+        .collect();
+    if avisos.len() > 12 {
+        v.push(secao(&trf("e mais {}", &[&(avisos.len() - 12)])));
+    }
+    v
+}
+
 /// `substituir`: as fontes usadas no documento e a escolhida para sair (menu Substituir fonte).
 #[allow(clippy::too_many_arguments)]
-pub fn sobrepor<'a>(base: Element<'a, Mensagem>, menu: MenuFonte, espacamento_atual: f32, duplos: (bool, bool), formato: Option<&featherslide_core::sessao::Formato>, substituir: (&[String], &str), largura_janela: f32) -> Element<'a, Mensagem> {
-    const LARGURA: f32 = 250.0;
-    let (esquerda, topo) = crate::medido::ancora(menu.ancora(), LARGURA, largura_janela, (420.0, 128.0));
+pub fn sobrepor<'a>(base: Element<'a, Mensagem>, menu: MenuFonte, espacamento_atual: f32, duplos: (bool, bool), formato: Option<&featherslide_core::sessao::Formato>, substituir: (&[String], &str), avisos: &[featherslide_core::acessibilidade::Aviso], largura_janela: f32) -> Element<'a, Mensagem> {
+    let largura: f32 = if menu == MenuFonte::Acessibilidade { 360.0 } else { 250.0 };
+    let (esquerda, topo) = crate::medido::ancora(menu.ancora(), largura, largura_janela, (420.0, 128.0));
     let (titulo, itens): (&str, Vec<Element<'a, FaixaMensagem>>) = match menu {
         MenuFonte::Caixa => (
             tr("Maiúsculas e minúsculas"),
@@ -176,6 +206,7 @@ pub fn sobrepor<'a>(base: Element<'a, Mensagem>, menu: MenuFonte, espacamento_at
         ),
         MenuFonte::Paragrafo => (tr("Parágrafo"), itens_paragrafo(formato)),
         MenuFonte::Substituir => (tr("Substituir fonte"), itens_substituir(substituir.0, substituir.1)),
+        MenuFonte::Acessibilidade => (tr("Verificar acessibilidade"), itens_acessibilidade(avisos)),
         MenuFonte::Tracos => (
             tr("Traço duplo"),
             vec![
@@ -187,7 +218,7 @@ pub fn sobrepor<'a>(base: Element<'a, Mensagem>, menu: MenuFonte, espacamento_at
     let conteudo = column![text(titulo).size(11).color(COR_TEXTO_MUTED())].push(column(itens).spacing(1)).spacing(6);
     let painel = container(Element::from(conteudo).map(Mensagem::Faixa))
         .padding(8)
-        .width(Length::Fixed(LARGURA))
+        .width(Length::Fixed(largura))
         .style(|_| Style {
             background: Some(Background::Color(COR_PAINEL())),
             text_color: Some(COR_TEXTO()),

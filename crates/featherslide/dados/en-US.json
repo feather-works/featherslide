@@ -1521,5 +1521,13 @@
  "Trocar a fonte": "Replace the font",
  "Nenhuma caixa escolheu uma fonte.": "No box has a font chosen.",
  "Por": "With",
- "Fonte {} trocada por {} em todos os slides.": "Font {} replaced with {} on every slide."
+ "Fonte {} trocada por {} em todos os slides.": "Font {} replaced with {} on every slide.",
+ "Verificar acessibilidade": "Check accessibility",
+ "Acessibilidade": "Accessibility",
+ "Nada a corrigir.": "Nothing to fix.",
+ "slide sem título": "slide without a title",
+ "imagem sem texto alternativo": "picture without alt text",
+ "texto com pouco contraste ({}:1)": "low-contrast text ({}:1)",
+ "Slide {}: {}": "Slide {}: {}",
+ "e mais {}": "and {} more"
 }

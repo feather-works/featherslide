@@ -1206,7 +1206,7 @@ impl FeatherSlideApp {
                     }
                     if let Ok(m) = std::env::var("FEATHERSLIDE_CAPTURAR_MENU") {
                         use crate::menu_fonte::MenuFonte;
-                        self.menu_fonte = match m.as_str() { "caixa" => Some(MenuFonte::Caixa), "espacamento" => Some(MenuFonte::Espacamento), "tracos" => Some(MenuFonte::Tracos), "paragrafo" => Some(MenuFonte::Paragrafo), "substituir" => Some(MenuFonte::Substituir), _ => None };
+                        self.menu_fonte = match m.as_str() { "caixa" => Some(MenuFonte::Caixa), "espacamento" => Some(MenuFonte::Espacamento), "tracos" => Some(MenuFonte::Tracos), "paragrafo" => Some(MenuFonte::Paragrafo), "substituir" => Some(MenuFonte::Substituir), "acessibilidade" => Some(MenuFonte::Acessibilidade), _ => None };
                     }
                     // `FEATHERSLIDE_CAPTURAR_TELA=fluxograma`: um fluxograma inserido num slide em branco, com
                     // um passo selecionado (os "+" em volta dele).
@@ -4606,6 +4606,13 @@ impl FeatherSlideApp {
                 let _ = self.sessao.selecao_para_fundo();
             }
             FaixaMensagem::FonteSubstituirDe(f) => self.fonte_substituir_de = f,
+            FaixaMensagem::AcessibilidadeIr(slide, elemento) => {
+                self.menu_fonte = None;
+                let _ = self.sessao.slide_ir(slide);
+                if let Some(id) = elemento {
+                    self.sessao.selecionar_por_id(id);
+                }
+            }
             FaixaMensagem::FonteSubstituirPor(para) => {
                 let de = self.fonte_substituir_atual();
                 self.menu_fonte = None;
@@ -5036,7 +5043,8 @@ impl FeatherSlideApp {
                 let duplos = f.as_ref().map_or((false, false), |f| (f.sublinhado_duplo, f.tachado_duplo));
                 let usadas = if m == crate::menu_fonte::MenuFonte::Substituir { self.sessao.fontes_usadas() } else { Vec::new() };
                 let de = self.fonte_substituir_atual();
-                crate::menu_fonte::sobrepor(tela, m, esp, duplos, f.as_ref(), (&usadas, &de), self.tamanho_janela.width)
+                let avisos = if m == crate::menu_fonte::MenuFonte::Acessibilidade { self.sessao.acessibilidade() } else { Vec::new() };
+                crate::menu_fonte::sobrepor(tela, m, esp, duplos, f.as_ref(), (&usadas, &de), &avisos, self.tamanho_janela.width)
             }
             None => tela,
         };
