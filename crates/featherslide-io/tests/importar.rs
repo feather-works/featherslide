@@ -750,13 +750,26 @@ fn pptx_gravado_leva_o_fluxograma_com_setas() {
     let mut slide = String::new();
     std::io::Read::read_to_string(&mut z.by_name("ppt/slides/slide2.xml").unwrap(), &mut slide).unwrap();
     assert_eq!(slide.matches("<a:tailEnd type=\"triangle\"/>").count(), caminhos.len(), "cada seta leva a ponta");
-    // Reabre: os traços voltam como formas livres na mesma caixa.
+    // As setas retas vão como conector do PowerPoint, preso às formas pelos lados certos (acompanha a forma arrastada).
+    let retas = slide.matches("<p:cxnSp>").count();
+    assert!(retas >= 2 && retas < caminhos.len(), "{retas} de {}", caminhos.len());
+    assert_eq!(slide.matches("<a:stCxn id=").count(), retas);
+    assert_eq!(slide.matches("<a:endCxn id=").count(), retas);
+    assert!(slide.contains(r#"idx="2"/><a:endCxn"#), "sai de baixo de um passo");
+    assert!(!slide.contains('⟦'));
+    for cxn in slide.split("Cxn id=\"").skip(1) {
+        let id = &cxn[..cxn.find('"').unwrap()];
+        assert!(slide.contains(&format!(r#"<p:cNvPr id="{id}" name="Forma"#)), "liga a uma forma que existe: {id}");
+    }
+    // Reabre: as curvas voltam como formas livres na mesma caixa; as retas, como linhas com a ponta.
     let lida = pptx::ler(&g.bytes).unwrap();
     let livres: Vec<_> = lida.slides[1].elementos.iter().filter(|e| e.tipo == Tipo::Caminho).collect();
-    assert_eq!(livres.len(), caminhos.len());
+    assert_eq!(livres.len(), caminhos.len() - retas);
+    assert_eq!(lida.slides[1].elementos.iter().filter(|e| e.tipo == Tipo::Linha).count(), retas);
     assert!(livres.iter().all(|e| e.dados.lines().any(|l| l == "#SETA")), "a ponta volta ao reabrir");
-    let (a, b) = (&caminhos[0], livres[0]);
-    assert!((a.x - b.x).abs() < 0.1 && (a.y - b.y).abs() < 0.1 && (a.largura - b.largura).abs() < 0.1, "{a:?}\n{b:?}");
+    let a = caminhos.iter().find(|e| !e.dados.contains("\nL ") || e.dados.matches("\nL ").count() > 1 || e.dados.contains("\nC ")).unwrap();
+    let b = livres.iter().find(|b| (a.x - b.x).abs() < 0.1 && (a.y - b.y).abs() < 0.1).unwrap_or_else(|| panic!("{a:?}"));
+    assert!((a.largura - b.largura).abs() < 0.1, "{a:?}\n{b:?}");
 }
 
 /// Comentários dos slides vão ao `.pptx` (formato `p:cm`) e voltam ao abrir; o formato do

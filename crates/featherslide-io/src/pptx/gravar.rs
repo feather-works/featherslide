@@ -235,6 +235,9 @@ fn caminho(e: &Elemento, id: usize) -> Option<String> {
     if segmentos.is_empty() || e.largura.abs() < 0.01 || e.altura.abs() < 0.01 {
         return None;
     }
+    if let Some(x) = conector_reto(e, id, &segmentos) {
+        return Some(x);
+    }
     let (w, h) = (emu(e.largura.abs()), emu(e.altura.abs()));
     // Pela caixa sem virar: o `flipH`/`flipV` do `xfrm` faz o espelho, como no slide.
     let pt = |p: &[f32; 2]| format!(r#"<a:pt x="{}" y="{}"/>"#, ((p[0] - e.x) / e.largura * w as f32).round() as i64, ((p[1] - e.y) / e.altura * h as f32).round() as i64);
@@ -253,6 +256,70 @@ fn caminho(e: &Elemento, id: usize) -> Option<String> {
     // A seta do fluxograma (`#SETA`) vira a ponta do traço.
     let seta = if e.dados.lines().any(|l| l == "#SETA") { r#"<a:tailEnd type="triangle"/>"# } else { "" };
     Some(forma_com(e, id, "custGeom", &geom, seta, 1.0))
+}
+
+/// Seta reta de um `#CON a b` (fluxograma, conector reto) como conector de verdade (`p:cxnSp`): no PowerPoint
+/// ela acompanha a forma arrastada. As pontas vão como marcas `⟦CXN st|end id x y⟧` que `ligar_conectores`
+/// troca pelo `a:stCxn`/`a:endCxn` depois que se sabe o id de cada forma no slide.
+fn conector_reto(e: &Elemento, id: usize, segmentos: &[featherslide_core::vetores::Segmento]) -> Option<String> {
+    use featherslide_core::vetores::Segmento;
+    let con = e.dados.lines().find(|l| l.starts_with("#CON "))?;
+    let mut partes = con.split_whitespace().skip(1).map(|t| t.parse::<u64>().ok());
+    let (a, b) = (partes.next()??, partes.next()??);
+    let [Segmento::M(p0), Segmento::L(p1)] = segmentos else { return None };
+    if e.rotacao.rem_euclid(360.0) > 0.01 {
+        return None;
+    }
+    let flip = |v: bool, n: &str| if v { format!(r#" {n}="1""#) } else { String::new() };
+    let pontas = if e.dados.lines().any(|l| l == "#SETA") { r#"<a:tailEnd type="triangle"/>"# } else { "" };
+    let ln = match hex(&e.contorno) {
+        Some(c) => format!(r#"<a:ln w="{}"><a:solidFill><a:srgbClr val="{c}"/></a:solidFill>{pontas}</a:ln>"#, emu(e.espessura.max(0.25))),
+        None => "<a:ln><a:noFill/></a:ln>".into(),
+    };
+    Some(format!(
+        r#"<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="{id}" name="Conector {id}"/><p:cNvCxnSpPr>⟦CXN st {a} {} {}⟧⟦CXN end {b} {} {}⟧</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm{}{}><a:off x="{}" y="{}"/><a:ext cx="{}" cy="{}"/></a:xfrm><a:prstGeom prst="straightConnector1"><a:avLst/></a:prstGeom>{ln}</p:spPr></p:cxnSp>"#,
+        p0[0], p0[1], p1[0], p1[1],
+        flip(p1[0] < p0[0], "flipH"), flip(p1[1] < p0[1], "flipV"),
+        emu(p0[0].min(p1[0])), emu(p0[1].min(p1[1])), emu((p1[0] - p0[0]).abs()), emu((p1[1] - p0[1]).abs()),
+    ))
+}
+
+/// Troca as marcas de `conector_reto` pelo `a:stCxn`/`a:endCxn`, com o ponto de ligação do lado da forma mais
+/// perto da ponta. Forma que não foi ao arquivo ou de pontos desconhecidos: a ponta fica solta.
+/// `conectores`: onde começa cada `p:cxnSp` em `arvore` (só ali se procura a marca: um texto com "⟦CXN" fica como está).
+fn ligar_conectores(arvore: &mut String, conectores: &[usize], formas: &std::collections::HashMap<u64, (usize, &Elemento)>) {
+    for &inicio in conectores.iter().rev() {
+        let Some(limite) = arvore[inicio..].find("</p:cNvCxnSpPr>").map(|f| f + inicio) else { continue };
+        let trecho = &arvore[inicio..limite];
+        let mut novo = String::new();
+        for marca in trecho.split('⟦').skip(1) {
+            let c: Vec<&str> = marca.trim_end_matches(|ch| ch != '⟧').trim_end_matches('⟧').split(' ').collect();
+            let alvo = c.get(2).and_then(|t| t.parse::<u64>().ok()).and_then(|a| formas.get(&a));
+            let ponto = (c.get(3).and_then(|t| t.parse::<f32>().ok()), c.get(4).and_then(|t| t.parse::<f32>().ok()));
+            if let (Some(&(sid, f)), (Some(x), Some(y))) = (alvo, ponto) {
+                if let Some(idx) = ponto_de_ligacao(f, x, y) {
+                    let _ = write!(novo, r#"<a:{}Cxn id="{sid}" idx="{idx}"/>"#, c[1]);
+                }
+            }
+        }
+        let Some(i) = trecho.find('⟦').map(|i| i + inicio) else { continue };
+        arvore.replace_range(i..limite, &novo);
+    }
+}
+
+/// O `idx` do ponto de ligação da forma no lado mais perto de (x, y): cima, esquerda, baixo, direita.
+/// shortcut: só as formas cujos pontos do PowerPoint conhecemos (retângulos, losango, elipse); as outras ficam soltas.
+fn ponto_de_ligacao(f: &Elemento, x: f32, y: f32) -> Option<usize> {
+    let passo = match geometria(f.tipo)? {
+        "rect" | "roundRect" | "diamond" | "flowChartDocument" | "plaque" => 1,
+        "ellipse" => 2,
+        _ => return None,
+    };
+    let (x0, x1) = (f.x.min(f.x + f.largura), f.x.max(f.x + f.largura));
+    let (y0, y1) = (f.y.min(f.y + f.altura), f.y.max(f.y + f.altura));
+    let lados = [(y - y0).abs(), (x - x0).abs(), (y - y1).abs(), (x - x1).abs()];
+    let lado = (0..4).min_by(|&i, &j| lados[i].total_cmp(&lados[j]))?;
+    Some(lado * passo)
 }
 
 /// Uma foto (`p:pic`) ligada à mídia `rid`.
@@ -486,10 +553,17 @@ fn slide(sl: &Slide, n: usize, total: usize, midia: &mut Midia, graficos: &mut G
     let mut animados = Vec::new();
     let visiveis: Vec<&Elemento> = sl.elementos.iter().filter(|e| !e.oculto).collect();
     let escalas = featherslide_core::quadro::escalas_dos_textos(&visiveis, &featherslide_core::quadro::Dicas::default(), false);
+    let (mut formas, mut conectores) = (std::collections::HashMap::new(), Vec::new());
     for (e, escala) in visiveis.into_iter().zip(escalas) {
         id += 1;
         let inicio = arvore.len();
         elemento(e, escala, id, n, &mut ligacoes, &mut arvore, midia, graficos, de_fora);
+        if arvore.len() > inicio {
+            formas.insert(e.id, (id, e));
+            if arvore[inicio..].starts_with("<p:cxnSp>") {
+                conectores.push(inicio);
+            }
+        }
         if arvore.len() > inicio && e.papel != featherslide_core::modelo::Papel::Fundo {
             animados.push((id, e));
         }
@@ -512,6 +586,7 @@ fn slide(sl: &Slide, n: usize, total: usize, midia: &mut Midia, graficos: &mut G
             }
         }
     }
+    ligar_conectores(&mut arvore, &conectores, &formas);
     let foto_de_fundo = de_data_url(&sl.fundo_config.imagem).filter(|_| sl.fundo_config.tipo == "imagem");
     let fundo = match foto_de_fundo {
         Some((mime, bytes)) => {
