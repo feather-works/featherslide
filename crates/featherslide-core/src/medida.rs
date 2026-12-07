@@ -21,6 +21,61 @@ fn embutidas() -> &'static Mutex<Larguras> {
     M.get_or_init(Default::default)
 }
 
+/// O ajuste entre pares de letras (kerning) de cada fonte registrada, em milésimos de em; só os pares que mudam.
+type Pares = HashMap<(String, bool, bool), HashMap<(char, char), i16>>;
+
+fn pares() -> &'static Mutex<Pares> {
+    static M: OnceLock<Mutex<Pares>> = OnceLock::new();
+    M.get_or_init(Default::default)
+}
+
+/// O kerning da fonte entre as letras do latim (até o Latin-1 e as aspas/travessões): o recurso `kern` do `GPOS` e,
+/// sem ele, a tabela `kern` antiga. O desenho (pelicano) e o PowerPoint aplicam; sem ele o título que cabe por pouco
+/// quebrava antes da hora ("Uma lojinha para cada artesã").
+fn kerning(face: &ttf_parser::Face, em: f32) -> HashMap<(char, char), i16> {
+    use ttf_parser::gpos::{PairAdjustment, PositioningSubtable};
+    let letras: Vec<(char, ttf_parser::GlyphId)> = (' '..='\u{ff}').chain(['‘', '’', '“', '”', '–', '—'])
+        .filter_map(|c| Some((c, face.glyph_index(c)?)))
+        .collect();
+    let mut pares_gpos: Vec<PairAdjustment> = Vec::new();
+    if let Some(gpos) = face.tables().gpos {
+        for f in gpos.features.into_iter().filter(|f| &f.tag.to_bytes() == b"kern") {
+            for i in f.lookup_indices {
+                let Some(l) = gpos.lookups.get(i) else { continue };
+                pares_gpos.extend((0..l.subtables.len()).filter_map(|j| match l.subtables.get::<PositioningSubtable>(j) {
+                    Some(PositioningSubtable::Pair(p)) => Some(p),
+                    _ => None,
+                }));
+            }
+        }
+    }
+    let ajuste = |a: ttf_parser::GlyphId, b: ttf_parser::GlyphId| -> Option<i16> {
+        // A primeira subtabela que cobre o par vale (como no OpenType).
+        for p in &pares_gpos {
+            let v = match p {
+                PairAdjustment::Format1 { coverage, sets } => coverage.get(a).and_then(|i| sets.get(i)).and_then(|s| s.get(b)),
+                PairAdjustment::Format2 { coverage, classes, matrix } => coverage.contains(a).then(|| matrix.get((classes.0.get(a), classes.1.get(b)))).flatten(),
+            };
+            if let Some((v, _)) = v {
+                return Some(v.x_advance);
+            }
+        }
+        if !pares_gpos.is_empty() {
+            return None;
+        }
+        face.tables().kern?.subtables.into_iter().filter(|t| t.horizontal && !t.variable).find_map(|t| t.glyphs_kerning(a, b))
+    };
+    let mut m = HashMap::new();
+    for &(ca, ga) in &letras {
+        for &(cb, gb) in &letras {
+            if let Some(k) = ajuste(ga, gb).filter(|k| *k != 0) {
+                m.insert((ca, cb), (f32::from(k) * 1000.0 / em).round() as i16);
+            }
+        }
+    }
+    m
+}
+
 /// Lê as larguras das fontes embutidas (uma vez por família e variante).
 /// shortcut: a chave é o nome; duas fontes diferentes com o mesmo nome dividem a primeira lida.
 pub fn registrar_embutidas(fontes: &[FonteEmbutida]) {
@@ -39,6 +94,7 @@ pub fn registrar_embutidas(fontes: &[FonteEmbutida]) {
             let tabela = (' '..='\u{24f}').chain('\u{2000}'..='\u{206f}')
                 .filter_map(|c| Some((c, (f32::from(face.glyph_hor_advance(face.glyph_index(c)?)?) * 1000.0 / em).round() as u16)))
                 .collect();
+            pares().lock().unwrap_or_else(|e| e.into_inner()).insert(chave.clone(), kerning(&face, em));
             m.insert(chave, tabela);
         }
     }
@@ -50,8 +106,13 @@ fn largura_embutida(texto: &str, negrito: bool, italico: bool, fonte: &str, fam:
     if m.is_empty() {
         return None;
     }
-    let t = m.get(&(fonte.to_lowercase(), negrito, italico))?;
-    Some(texto.chars().map(|c| t.get(&c).map_or_else(|| largura_do_caractere(c, negrito, italico, fam), |&l| f32::from(l))).sum())
+    let chave = (fonte.to_lowercase(), negrito, italico);
+    let t = m.get(&chave)?;
+    let soma: f32 = texto.chars().map(|c| t.get(&c).map_or_else(|| largura_do_caractere(c, negrito, italico, fam), |&l| f32::from(l))).sum();
+    let ajuste: i32 = pares().lock().unwrap_or_else(|e| e.into_inner()).get(&chave).map_or(0, |k| {
+        texto.chars().zip(texto.chars().skip(1)).map(|p| i32::from(k.get(&p).copied().unwrap_or(0))).sum()
+    });
+    Some(soma + ajuste as f32)
 }
 
 /// De `' '` (32) a `'~'` (126), em milésimos de em.
@@ -244,6 +305,18 @@ pub fn quebrar_na_fonte(paragrafo: &str, tamanho: f32, negrito: bool, italico: b
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    /// O kerning da fonte registrada entra na medida: "AV" fica mais estreito que "A" + "V" (o desenho já aplicava).
+    #[test]
+    fn kerning_da_fonte_registrada_entra_na_medida() {
+        let ttf = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fontes/LiberationSans-Regular.ttf")).unwrap();
+        let inicio = std::time::Instant::now();
+        registrar_embutidas(&[FonteEmbutida { nome: "Kern Teste".into(), regular: Some(ttf.into()), negrito: None, italico: None, negrito_italico: None }]);
+        assert!(inicio.elapsed().as_millis() < 500, "registrar levou {:?}", inicio.elapsed());
+        let l = |t: &str| largura_na_fonte(t, 100.0, false, false, "Kern Teste");
+        assert!(l("AV") < l("A") + l("V") - 1.0, "AV {} A+V {}", l("AV"), l("A") + l("V"));
+        assert!((l("ab") - (l("a") + l("b"))).abs() < 0.01, "par sem kerning fica igual");
+    }
 
     #[test]
     fn quebra_por_palavra_e_mantem_as_que_cabem() {

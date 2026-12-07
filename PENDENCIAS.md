@@ -28,9 +28,7 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   apagada quando o texto muda. Uma linha só já não encolhe (07/12).
 - **Fidelidade do "petro" (07/12):** gráficos já com a cor de cada série e fatia (07/12), mas sem a cor por barra (`c:dPt` fora da pizza) nem degradê; tabela sem o estilo próprio (1ª coluna em
   negrito, valores verdes); caixa com dois estilos (título + rótulo miúdo) fica com um; marcadores sem cor própria.
-- **Medida sem kerning:** `medida` soma as larguras das letras sem o ajuste entre pares (`kern`/`GPOS`); o desenho
-  (pelicano) e o LibreOffice aplicam. Título que cabe por pouco quebra antes ("Uma lojinha para cada artesã", slide 8 do
-  "De Mãos", ~472 pt numa caixa de 478). Tabela do "petro" (slide 25): o estilo próprio pinta por célula, que o modelo
+- **Tabela do "petro" (slide 25): o estilo próprio pinta por célula, que o modelo
   não tem (só cabeçalho e faixas).
 - **Conferir com clique real:** se os menus Design → Substituir fonte e Revisão → Acessibilidade abrem logo abaixo do
   botão (na captura saem na posição de reserva, porque o menu abre antes de medir o botão). Em 07/12 a tela estava em uso.

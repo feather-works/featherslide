@@ -161,7 +161,8 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   `busca.rs`; menu `MenuFonte::Substituir`). Revisão → Acessibilidade (`core/src/acessibilidade.rs`: sem título, foto sem
   ALT, contraste WCAG; menu `MenuFonte::Acessibilidade`, clicar = `AcessibilidadeIr`). Fotos: `FEATHERSLIDE_CAPTURAR_ABA=design
   FEATHERSLIDE_CAPTURAR_MENU=substituir` / `ABA=revisao MENU=acessibilidade` (a captura abre o menu antes de medir o botão:
-  sai na posição de reserva). Gráfico com cores do arquivo: `dados::Grafico::cores` (3º campo do cabeçalho, `;`; vazia = paleta), lidas de `c:ser/c:spPr`
+  sai na posição de reserva). Kerning na medida: `medida::kerning` lê os pares (`GPOS` `kern` ou tabela `kern`, latim até
+  Latin-1) de toda fonte registrada (embutida ou do sistema) e `largura_embutida` soma. Gráfico com cores do arquivo: `dados::Grafico::cores` (3º campo do cabeçalho, `;`; vazia = paleta), lidas de `c:ser/c:spPr`
   (pizza/rosca: `c:dPt`) e gravadas no `.pptx` e no SVG. `spc` do `.pptx` lido e gravado como `Elemento::espacamento_letras` (o do trecho com mais
   letras; `texto::espacamento_letras`). PDF de conferência: `examples/zz_pdf_tmp.rs` não aplica o recorte das fotos (o app aplica).
   **Lançamento sai como v0.5.0** (o usuário vetou 1.0.0 em 02/12); notas em `pacote/notas-0.5.0.md`.
