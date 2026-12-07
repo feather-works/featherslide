@@ -41,7 +41,7 @@ fn emu(pt: f32) -> i64 {
     (f64::from(pt) * EMU_POR_PT).round() as i64
 }
 
-fn esc(t: &str) -> String {
+pub(super) fn esc(t: &str) -> String {
     let mut s = String::with_capacity(t.len());
     for c in t.chars() {
         match c {
@@ -781,10 +781,16 @@ pub fn gravar(ap: &Apresentacao, hoje: &str) -> Result<Gravado, String> {
         let rid = format!("rId{}", rels_pres.len() + 1);
         rels_pres.push((rid, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/commentAuthors", "commentAuthors.xml".into()));
     }
+    // As fontes que o documento leva (vieram embutidas no arquivo aberto): sem elas o título sai em Calibri no outro PC.
+    let fontes = super::fontes::gravar(&ap.fontes, &mut rels_pres, &mut partes);
+    if !fontes.is_empty() {
+        tipos.push_str(r#"<Default Extension="fntdata" ContentType="application/x-fontdata"/>"#);
+    }
+    let embutir = if fontes.is_empty() { "" } else { r#" embedTrueTypeFonts="1""# };
     tipos.push_str("</Types>");
     let (cx, cy) = (emu(w), emu(h));
     let pres = format!(
-        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation {NS} saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:notesMasterIdLst><p:notesMasterId r:id="rId3"/></p:notesMasterIdLst><p:sldIdLst>{lista_slides}</p:sldIdLst><p:sldSz cx="{cx}" cy="{cy}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>"#
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation {NS} saveSubsetFonts="1"{embutir}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:notesMasterIdLst><p:notesMasterId r:id="rId3"/></p:notesMasterIdLst><p:sldIdLst>{lista_slides}</p:sldIdLst><p:sldSz cx="{cx}" cy="{cy}"/><p:notesSz cx="6858000" cy="9144000"/>{fontes}</p:presentation>"#
     );
     let mestre = format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster {NS}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>{GRUPO_VAZIO}</p:spTree></p:cSld>{MAPA_CORES}<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr><a:defRPr sz="4400"/></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr><a:defRPr sz="2400"/></a:lvl1pPr></p:bodyStyle><p:otherStyle><a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>"#

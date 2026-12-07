@@ -895,3 +895,23 @@ fn odp_le_formas_espelhadas() {
     let visivel = featherslide_core::escala::visivel([e[0].x, e[0].y, e[0].largura, e[0].altura]);
     assert!((visivel[2] - e[2].largura).abs() < 0.01 && visivel[0] < e[2].x, "mesmo tamanho, à esquerda: {visivel:?}");
 }
+
+/// As fontes embutidas do documento vão ao `.pptx` exportado (`.fntdata` EOT) e voltam ao abrir.
+#[test]
+fn pptx_gravado_leva_as_fontes_embutidas() {
+    use featherslide_core::modelo::FonteEmbutida;
+    let mut ap = featherslide_core::sessao::Sessao::default().apresentacao().clone();
+    let ttf = |n: &str| std::fs::read(format!("{}/../../assets/fontes/{n}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    ap.fontes = vec![FonteEmbutida { nome: "Liberation Sans".into(), regular: Some(ttf("LiberationSans-Regular.ttf").into()), negrito: Some(ttf("LiberationSans-Bold.ttf").into()), italico: None, negrito_italico: None }];
+    let g = pptx::gravar::gravar(&ap, "").unwrap();
+    let lida = pptx::ler(&g.bytes).unwrap();
+    assert_eq!(lida.fontes, ap.fontes);
+    let mut z = zip::ZipArchive::new(Cursor::new(g.bytes)).unwrap();
+    let mut pres = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("ppt/presentation.xml").unwrap(), &mut pres).unwrap();
+    assert!(pres.contains(r#"embedTrueTypeFonts="1""#) && pres.contains(r#"<p:font typeface="Liberation Sans"/><p:regular r:id="#));
+    // Sem fontes, nada muda no arquivo.
+    ap.fontes.clear();
+    let g = pptx::gravar::gravar(&ap, "").unwrap();
+    assert!(zip::ZipArchive::new(Cursor::new(g.bytes)).unwrap().file_names().all(|n| !n.starts_with("ppt/fonts/")));
+}

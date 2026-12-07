@@ -16,5 +16,11 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   nossa liga centro a centro e mudaria o desenho). Regra par/ímpar (furos de SVG) não existe no `.pptx`.
   Não conferido no PowerPoint.
 - **Comentários no `.pptx`:** gravados no formato antigo (`p:cm`), sem o "resolvido".
+- **Ideias do brainstorm de 07/12** (a 1, fontes no `.pptx` exportado, foi feita): "Substituir fonte" na apresentação
+  inteira (Design; trocar `estilo.fonte` em todos os slides num desfazer); Verificar acessibilidade (foto sem texto
+  alternativo, slide sem título, contraste baixo; clicar leva ao elemento); ao abrir `.pptx`, ligar os conectores às
+  formas (falta rota que respeite o ponto de ligação); comentários no formato moderno com "resolvido" (`modernComment`).
+- **Fontes no `.pptx` exportado:** `.fntdata` EOT 2.1 sem compressão (conferido no LibreOffice com a Barlow, que não
+  está instalada). Fonte com licença "restrita" (`fsType` = 2) não vai. Não conferido no PowerPoint.
 - **Loop / ChatGPT:** funciona servindo a captura por `python3 -I -m http.server --bind 127.0.0.1` e abrindo
-  `http://127.0.0.1:PORTA/tela.png` no Chrome (screenshot → `upload_image`). A imagem chega pequena (aba de 463 px).
+  `http://127.0.0.1:PORTA/tela.png` no Chrome (screenshot → `upload_image`). A imagem chega pequena (aba de 463 px). Em 07/12 o envio da pergunta foi negado pela permissão do modo automático (etapa pulada).
