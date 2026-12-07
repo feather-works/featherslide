@@ -16,7 +16,7 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   chamava `featherslide-pelicano` e convivia com o `featherslide-gui` (Iced), apagado nessa data
   junto com o `featherslide-ponte` (sem uso); os dois ficam no histórico do git. Menções ao
   Iced abaixo são registro histórico.
-- Dependências: pelicano 0.1.34 (crates.io) e feather-ui pela tag v0.3.16.
+- Dependências: pelicano 0.1.36 (crates.io; `system_fonts()` alimenta as listas de fonte via `faixa::fontes_do_sistema`) e feather-ui pela tag v0.3.16.
 - **24/11/2026, depois da v0.3.0 (no `main`):** `.pptx` pula formas `hidden="1"` (guias de modelo), troca o campo
   `slidenum` pelo número, marcador de espaço invisível não vira "•", `alphaModFix` vira `Elemento::opacidade`; fonte que
   não existe (nem embutida) desenha na Liberation/Arial com que `medida` mediu (`desenho::fonte_para_desenhar`, via `fontdb`).
