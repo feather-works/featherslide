@@ -316,6 +316,11 @@ fn escala_para(e: &Elemento, texto: &str) -> f32 {
         1.0
     };
     let altura = |f: f32| quebrar_caixa(&com_escala(e, f), texto).altura;
+    // Uma linha só numa caixa do layout não encolhe: o rótulo baixinho com entrelinha herdada (12 pt numa caixa de
+    // 14 pt, linha de 18 pt) saía a 70 %; o PowerPoint e o LibreOffice o desenham inteiro (o `fontScale` do arquivo já vem lido).
+    if !no_grupo && quebrar_caixa(e, texto).linhas.len() <= 1 {
+        return 1.0;
+    }
     if cabe <= 0.0 || altura(1.0) <= cabe + 0.01 {
         return if pela_palavra < 1.0 { ((pela_palavra * 40.0).floor() / 40.0).max(ENCOLHER_ATE) } else { 1.0 };
     }
@@ -563,6 +568,17 @@ mod testes {
         let mut e = Elemento { papel, largura: 400.0, altura: 100.0, texto: texto.into(), ..Default::default() };
         e.estilo.tamanho = 32.0;
         e
+    }
+
+    /// Rótulo de uma linha numa caixa do layout mais baixa que a entrelinha: fica do tamanho dele (o "petro" saía a 70 %);
+    /// texto de várias linhas que não cabe continua encolhendo.
+    #[test]
+    fn uma_linha_do_layout_nao_encolhe_pela_entrelinha() {
+        let mut e = Elemento { tipo: Tipo::Texto, papel: crate::modelo::Papel::Corpo, largura: 500.0, altura: 14.0, texto: "GUIA DO TEMPLATE".into(), margem: Some([0.0; 4]), ..Elemento::default() };
+        (e.estilo.tamanho, e.estilo.entrelinha) = (12.0, 1.56);
+        assert_eq!(escala_do_texto(&e), 1.0);
+        e.texto = "uma linha\noutra linha\nmais uma".into();
+        assert!(escala_do_texto(&e) < 1.0);
     }
 
     #[test]

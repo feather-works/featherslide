@@ -165,7 +165,8 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   letras; `texto::espacamento_letras`). PDF de conferência: `examples/zz_pdf_tmp.rs` não aplica o recorte das fotos (o app aplica).
   **Lançamento sai como v0.5.0** (o usuário vetou 1.0.0 em 02/12); notas em `pacote/notas-0.5.0.md`.
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
-  caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
+  caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Uma linha só não encolhe
+  pela altura (07/12: rótulo de 12 pt numa caixa de 14 pt com entrelinha herdada saía a 70 %). Só no
   desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não
   encolhe a letra: cresce para baixo ao receber texto (`quadro::altura_para_caber` em `texto_definir`; nunca diminui).
   Tabela: arrastar a divisa entre duas colunas (tabela selecionada, sem giro) muda a largura delas (`PalcoMensagem::Divisa` →
