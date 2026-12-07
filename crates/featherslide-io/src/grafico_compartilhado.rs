@@ -72,6 +72,8 @@ pub struct GraficoCompartilhadoSlide {
     pub rosca: bool,
     /// As cores por índice (série; na pizza, fatia): as do arquivo e, onde não há, as da paleta.
     pub paleta: Vec<Cor>,
+    /// Colunas/barras de uma série com uma cor por barra (`dados::cor_por_barra`): a cor de cada categoria.
+    pub cores_das_barras: Vec<Cor>,
 }
 
 /// A cor `i` do gráfico: a que veio do arquivo (`#rrggbb`) ou a da paleta do slide.
@@ -105,6 +107,12 @@ impl GraficoCompartilhadoSlide {
             paleta: self.paleta.clone(),
             // A rosca do slide tem furo de 55 % do raio: anel de 45 %.
             pizza: self.rosca.then(|| feather_charts::EstiloPizza { espessura_anel: Some(0.45), ..Default::default() }),
+            series: if self.cores_das_barras.is_empty() {
+                Vec::new()
+            } else {
+                let pontos = self.cores_das_barras.iter().enumerate().map(|(indice, &cor)| feather_charts::CorPonto { indice, cor }).collect();
+                vec![feather_charts::EstiloSerie { pontos, ..Default::default() }]
+            },
             ..Default::default()
         };
         Ok(self.grafico.cena_estilizada(self.largura, self.altura, &aparencia)?)
@@ -279,6 +287,7 @@ pub fn converter_elemento(e: &Elemento) -> Result<GraficoCompartilhadoSlide, Err
         grafico: g,
         rosca: legado.tipo == "rosca",
         paleta: (0..legado.cores.len().max(CORES_SLIDE.len())).map(|i| cor_legada(&legado, i)).collect(),
+        cores_das_barras: if dados::cor_por_barra(&legado) { (0..legado.cores.len()).map(|i| cor_legada(&legado, i)).collect() } else { Vec::new() },
     })
 }
 

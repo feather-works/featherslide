@@ -1086,4 +1086,9 @@ fn pptx_colunas_com_cor_por_barra() {
     for c in &cores {
         assert!(primitivas_grafico(e).iter().any(|p| matches!(p, Primitiva::Ret { preenchimento, .. } if preenchimento == c)), "{c}");
     }
+    // O SVG exportado (motor comum) também pinta cada barra na sua cor.
+    let svg = featherslide_io::grafico_compartilhado::converter_elemento(e).unwrap().exportar_svg().unwrap();
+    for c in &cores {
+        assert!(svg.contains(c.as_str()), "{c} fora do SVG");
+    }
 }
