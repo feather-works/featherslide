@@ -192,8 +192,8 @@ fn estilo_do_trecho(trecho: Option<&No>, niveis: &[&No], h: &Heranca, tema: &Tem
     }
 }
 
-/// O espaçamento entre letras da caixa (`spc`, centésimos de ponto), em pontos do slide: o dos trechos com mais
-/// letras ("T É C N I C O" num rótulo). Antes ficava de fora e o rótulo saía colado.
+/// O espaçamento entre letras da caixa (`spc`, centésimos de ponto), em pontos do slide: o dos trechos que mais
+/// pesam (letras × tamanho, como o estilo predominante; "T É C N I C O" num rótulo). Antes ficava de fora e o rótulo saía colado.
 pub fn espacamento_letras(corpo: Option<&No>, h: &Heranca, escala: f32) -> f32 {
     let mut contagem: Vec<(i64, usize)> = Vec::new();
     for p in corpo.into_iter().flat_map(|c| c.filhos("a:p")) {
@@ -203,10 +203,15 @@ pub fn espacamento_letras(corpo: Option<&No>, h: &Heranca, escala: f32) -> f32 {
             if letras == 0 {
                 continue;
             }
-            let spc = r.filho("a:rPr").into_iter().chain(niveis.iter().filter_map(|n| n.filho("a:defRPr"))).find_map(|n| n.num("spc")).filter(|v| v.is_finite()).unwrap_or(0.0) as i64;
+            let fontes = || r.filho("a:rPr").into_iter().chain(niveis.iter().filter_map(|n| n.filho("a:defRPr")));
+            let spc = fontes().find_map(|n| n.num("spc")).filter(|v| v.is_finite()).unwrap_or(0.0) as i64;
+            // O mesmo peso do estilo predominante (letras × tamanho): senão o rótulo miúdo e espaçado embaixo do
+            // título da caixa espalhava o título também ("Ação ou entrega" / "RESPONSÁVEL · PRAZO").
+            let sz = fontes().find_map(|n| n.num("sz")).filter(|v| v.is_finite() && *v > 0.0).map_or(1800, |v| v as usize);
+            let peso = letras * sz;
             match contagem.iter_mut().find(|(v, _)| *v == spc) {
-                Some((_, n)) => *n += letras,
-                None => contagem.push((spc, letras)),
+                Some((_, n)) => *n += peso,
+                None => contagem.push((spc, peso)),
             }
         }
     }
