@@ -592,6 +592,12 @@ mod testes {
         s.slide_mut().elementos.iter_mut().find(|e| e.id == id).unwrap().sem_encolher = true;
         s.texto_definir(id, "Outro título").unwrap();
         assert!(!s.slide().elementos.iter().find(|e| e.id == id).unwrap().sem_encolher);
+        // Também pelo Substituir (outro caminho que muda o texto).
+        s.slide_mut().elementos.iter_mut().find(|e| e.id == id).unwrap().sem_encolher = true;
+        s.busca_definir("Outro", Default::default());
+        s.busca_substituir_tudo("Novo").unwrap();
+        let e = s.slide().elementos.iter().find(|e| e.id == id).unwrap();
+        assert!(e.texto.starts_with("Novo") && !e.sem_encolher, "{e:?}");
     }
 
     #[test]

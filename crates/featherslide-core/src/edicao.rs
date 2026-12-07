@@ -54,6 +54,15 @@ impl Sessao {
                     seguir_destinos(&antes.ap.slides, &mut self.ap.slides);
                 }
                 for slide in &mut self.ap.slides { crate::outras_galerias::atualizar_conectores(slide); }
+                // Texto que mudou (digitado, Substituir, Tópicos, MCP…) deixa de ter o tamanho do .pptx: volta a caber sozinho.
+                for &i in &slides {
+                    let (Some(novo), Some(velho)) = (self.ap.slides.get_mut(i), antes.ap.slides.get(i)) else { continue };
+                    for e in novo.elementos.iter_mut().filter(|e| e.sem_encolher) {
+                        if velho.elementos.iter().find(|v| v.id == e.id).is_some_and(|v| v.texto != e.texto) {
+                            e.sem_encolher = false;
+                        }
+                    }
+                }
                 self.desfazer.push(antes);
                 if self.desfazer.len() > PASSOS {
                     self.desfazer.remove(0);

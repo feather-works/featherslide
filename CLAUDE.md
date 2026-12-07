@@ -168,7 +168,7 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   **Lançamento sai como v0.5.0** (o usuário vetou 1.0.0 em 02/12); notas em `pacote/notas-0.5.0.md`.
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Caixa do layout aberta de `.pptx` tem `Elemento::sem_encolher` (coluna
-  `sem_encolher` no `.fsdz`; o PowerPoint já aplicou o `fontScale`) e não encolhe até a pessoa mudar o texto. Uma linha só não encolhe
+  `sem_encolher` no `.fsdz`; o PowerPoint já aplicou o `fontScale`) e não encolhe até o texto mudar (o `editar` desliga a marca de quem teve o texto trocado). Uma linha só não encolhe
   pela altura (07/12: rótulo de 12 pt numa caixa de 14 pt com entrelinha herdada saía a 70 %). Só no
   desenho: o `estilo.tamanho` guardado não muda; o `.pptx` exportado leva `a:normAutofit fontScale`. A caixa de texto livre não
   encolhe a letra: cresce para baixo ao receber texto (`quadro::altura_para_caber` em `texto_definir`; nunca diminui).
