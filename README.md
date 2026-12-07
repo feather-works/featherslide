@@ -38,6 +38,7 @@ On `main`, not released yet:
 - **Flowcharts on the slide.** Insert ▸ Flowchart; the + buttons around a selected step add the
   next step or a decision; right-click a step to turn the chart or select all of it.
 - **Flip shapes** (Arrange ▸ Flip), and comments that travel with `.pptx`/`.odp`.
+- **Replace font** (Design ▸ Replace font): swap one font for another on every slide in one step — handy after opening a `.pptx` made in a font you don't have.
 
 ## The `.fsdz` format
 

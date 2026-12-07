@@ -20,6 +20,8 @@ pub enum MenuFonte {
     Tracos,
     /// Entrelinha, colunas, espaço entre parágrafos e recuos (grupo Parágrafo).
     Paragrafo,
+    /// Design → Substituir fonte: troca uma família em todos os slides.
+    Substituir,
 }
 
 impl MenuFonte {
@@ -29,6 +31,7 @@ impl MenuFonte {
             MenuFonte::Espacamento => "menu_espacamento",
             MenuFonte::Tracos => "menu_tracos",
             MenuFonte::Paragrafo => "menu_paragrafo",
+            MenuFonte::Substituir => "menu_substituir_fonte",
         }
     }
 }
@@ -60,6 +63,7 @@ pub fn botao<'a>(menu: MenuFonte, aberto: bool, ligado: bool) -> Element<'a, Fai
         MenuFonte::Espacamento => (icone_letras("letter-spacing", 15.0, cor), tr("Espaçamento entre letras")),
         MenuFonte::Tracos => (icone_sublinhado_duplo(14.0, cor), tr("Sublinhado e tachado duplos")),
         MenuFonte::Paragrafo => (icone_letras("line-height", 15.0, cor), tr("Espaçamento e recuo do parágrafo")),
+        MenuFonte::Substituir => (icone_letras("typography", 15.0, cor), tr("Trocar uma fonte em todos os slides")),
     };
     let b = button(
         row![icone, icone_seta_baixo(9.0, "#5f6368")]
@@ -124,7 +128,26 @@ fn itens_paragrafo<'a>(f: Option<&featherslide_core::sessao::Formato>) -> Vec<El
     v
 }
 
-pub fn sobrepor<'a>(base: Element<'a, Mensagem>, menu: MenuFonte, espacamento_atual: f32, duplos: (bool, bool), formato: Option<&featherslide_core::sessao::Formato>, largura_janela: f32) -> Element<'a, Mensagem> {
+/// As opções de Substituir fonte: as fontes usadas (marca a que vai sair) e as que podem entrar.
+fn itens_substituir<'a>(usadas: &[String], de: &str) -> Vec<Element<'a, FaixaMensagem>> {
+    let mut v = vec![secao(tr("Trocar a fonte"))];
+    if usadas.is_empty() {
+        v.push(secao(tr("Nenhuma caixa escolheu uma fonte.")));
+        return v;
+    }
+    for f in usadas {
+        v.push(item(None, f.clone(), f.eq_ignore_ascii_case(de), FaixaMensagem::FonteSubstituirDe(f.clone())));
+    }
+    v.push(secao(tr("Por")));
+    for f in crate::faixa::FONTES.iter().filter(|f| !f.eq_ignore_ascii_case(de)) {
+        v.push(item(None, (*f).to_string(), false, FaixaMensagem::FonteSubstituirPor((*f).to_string())));
+    }
+    v
+}
+
+/// `substituir`: as fontes usadas no documento e a escolhida para sair (menu Substituir fonte).
+#[allow(clippy::too_many_arguments)]
+pub fn sobrepor<'a>(base: Element<'a, Mensagem>, menu: MenuFonte, espacamento_atual: f32, duplos: (bool, bool), formato: Option<&featherslide_core::sessao::Formato>, substituir: (&[String], &str), largura_janela: f32) -> Element<'a, Mensagem> {
     const LARGURA: f32 = 250.0;
     let (esquerda, topo) = crate::medido::ancora(menu.ancora(), LARGURA, largura_janela, (420.0, 128.0));
     let (titulo, itens): (&str, Vec<Element<'a, FaixaMensagem>>) = match menu {
@@ -152,6 +175,7 @@ pub fn sobrepor<'a>(base: Element<'a, Mensagem>, menu: MenuFonte, espacamento_at
                 .collect(),
         ),
         MenuFonte::Paragrafo => (tr("Parágrafo"), itens_paragrafo(formato)),
+        MenuFonte::Substituir => (tr("Substituir fonte"), itens_substituir(substituir.0, substituir.1)),
         MenuFonte::Tracos => (
             tr("Traço duplo"),
             vec![

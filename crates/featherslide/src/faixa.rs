@@ -290,6 +290,9 @@ pub enum FaixaMensagem {
     // Design
     TemaAplicar(String),
     FundoTodos(String),
+    /// Design → Substituir fonte: a fonte usada que vai sair, e a que entra (aplica).
+    FonteSubstituirDe(String),
+    FonteSubstituirPor(String),
     /// Solta as formas do fundo do layout (bolinhas, barras…) para editar.
     FundoLiberar,
     // Link e comentários

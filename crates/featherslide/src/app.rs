@@ -183,6 +183,8 @@ pub struct FeatherSlideApp {
     pub seletor_cor: Option<crate::faixa::AlvoCor>,
     /// O menu Aa/Espaçamento aberto embaixo do botão.
     pub menu_fonte: Option<crate::menu_fonte::MenuFonte>,
+    /// Design → Substituir fonte: a fonte escolhida para sair (vazia = a primeira usada).
+    pub fonte_substituir_de: String,
     /// x²/x₂ ligado sem trecho marcado: (posição do cursor, nível) para o que for
     /// digitado ali. Mover o cursor desliga, porque a posição deixa de bater.
     pub indice_digitacao: Option<(usize, i8)>,
@@ -530,6 +532,7 @@ impl Default for FeatherSlideApp {
             busca_icones: String::new(),
             seletor_cor: None,
             menu_fonte: None,
+            fonte_substituir_de: String::new(),
             indice_digitacao: None,
             troca_automatica: None,
             formato_copiado: None,
@@ -1203,7 +1206,7 @@ impl FeatherSlideApp {
                     }
                     if let Ok(m) = std::env::var("FEATHERSLIDE_CAPTURAR_MENU") {
                         use crate::menu_fonte::MenuFonte;
-                        self.menu_fonte = match m.as_str() { "caixa" => Some(MenuFonte::Caixa), "espacamento" => Some(MenuFonte::Espacamento), "tracos" => Some(MenuFonte::Tracos), "paragrafo" => Some(MenuFonte::Paragrafo), _ => None };
+                        self.menu_fonte = match m.as_str() { "caixa" => Some(MenuFonte::Caixa), "espacamento" => Some(MenuFonte::Espacamento), "tracos" => Some(MenuFonte::Tracos), "paragrafo" => Some(MenuFonte::Paragrafo), "substituir" => Some(MenuFonte::Substituir), _ => None };
                     }
                     // `FEATHERSLIDE_CAPTURAR_TELA=fluxograma`: um fluxograma inserido num slide em branco, com
                     // um passo selecionado (os "+" em volta dele).
@@ -3047,6 +3050,12 @@ impl FeatherSlideApp {
         let _ = self.sessao.formatar_previa(Self::formatacao_da_cor(alvo, hex));
     }
 
+    /// A fonte que Substituir fonte vai trocar: a escolhida, se ainda é usada; senão, a primeira usada.
+    fn fonte_substituir_atual(&self) -> String {
+        let usadas = self.sessao.fontes_usadas();
+        usadas.iter().find(|f| f.eq_ignore_ascii_case(&self.fonte_substituir_de)).or(usadas.first()).cloned().unwrap_or_default()
+    }
+
     fn contexto_faixa(&self) -> crate::faixa_abas::Contexto {
         let estado = self.sessao.estado();
         let formato_vertical = estado.formato.as_ref().map(|f| f.vertical.clone()).unwrap_or_default();
@@ -4596,6 +4605,15 @@ impl FeatherSlideApp {
             FaixaMensagem::SelecaoParaFundo => {
                 let _ = self.sessao.selecao_para_fundo();
             }
+            FaixaMensagem::FonteSubstituirDe(f) => self.fonte_substituir_de = f,
+            FaixaMensagem::FonteSubstituirPor(para) => {
+                let de = self.fonte_substituir_atual();
+                self.menu_fonte = None;
+                self.status = match self.sessao.fonte_substituir(&de, &para) {
+                    Ok(_) => crate::localidade::trf("Fonte {} trocada por {} em todos os slides.", &[&de, &para]),
+                    Err(e) => e,
+                };
+            }
             FaixaMensagem::FundoTodos(_cor) => {
                 let _ = self.sessao.fundo_aplicar_todos();
             }
@@ -5016,7 +5034,9 @@ impl FeatherSlideApp {
                     .map_or(0.0, |e| e.espacamento_letras);
                 let f = self.sessao.estado().formato;
                 let duplos = f.as_ref().map_or((false, false), |f| (f.sublinhado_duplo, f.tachado_duplo));
-                crate::menu_fonte::sobrepor(tela, m, esp, duplos, f.as_ref(), self.tamanho_janela.width)
+                let usadas = if m == crate::menu_fonte::MenuFonte::Substituir { self.sessao.fontes_usadas() } else { Vec::new() };
+                let de = self.fonte_substituir_atual();
+                crate::menu_fonte::sobrepor(tela, m, esp, duplos, f.as_ref(), (&usadas, &de), self.tamanho_janela.width)
             }
             None => tela,
         };

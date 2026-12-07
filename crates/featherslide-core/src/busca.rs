@@ -280,3 +280,77 @@ impl Sessao {
         self.busca = None;
     }
 }
+
+impl Sessao {
+    /// As famílias de fonte usadas nos slides (e no mestre), em ordem alfabética; a vazia (padrão) fica de fora.
+    pub fn fontes_usadas(&self) -> Vec<String> {
+        let mut v: Vec<String> = self.ap.slides.iter().chain(&self.ap.mestre).flat_map(|s| &s.elementos).map(|e| e.estilo.fonte.clone()).filter(|f| !f.is_empty()).collect();
+        v.sort_by_key(|f| f.to_lowercase());
+        v.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+        v
+    }
+
+    /// Troca a fonte `de` por `para` em todos os slides e no mestre, num só passo do desfazer
+    /// (Design → Substituir fonte). Erro se nenhuma caixa usa `de`.
+    pub fn fonte_substituir(&mut self, de: &str, para: &str) -> Result<Mudanca, String> {
+        if para.trim().is_empty() || de.eq_ignore_ascii_case(para) {
+            return Err("Escolha outra fonte.".into());
+        }
+        if self.no_mestre {
+            return Err("Feche o slide mestre para trocar a fonte da apresentação.".into());
+        }
+        self.editar(|s| {
+            let mut tocados = Vec::new();
+            for (i, slide) in s.ap.slides.iter_mut().enumerate() {
+                let mut mudou = false;
+                for e in slide.elementos.iter_mut().filter(|e| e.estilo.fonte.eq_ignore_ascii_case(de)) {
+                    e.estilo.fonte = para.to_string();
+                    mudou = true;
+                }
+                if mudou {
+                    tocados.push(i);
+                }
+            }
+            let mut no_mestre = false;
+            for e in s.ap.mestre.iter_mut().flat_map(|m| &mut m.elementos).filter(|e| e.estilo.fonte.eq_ignore_ascii_case(de)) {
+                e.estilo.fonte = para.to_string();
+                no_mestre = true;
+            }
+            if no_mestre {
+                // O mestre aparece atrás de todos os slides.
+                tocados = (0..s.ap.slides.len()).collect();
+            }
+            if tocados.is_empty() {
+                return Err(format!("Nenhuma caixa usa a fonte {de}."));
+            }
+            Ok((tocados, false))
+        })
+    }
+}
+
+#[cfg(test)]
+mod fonte_testes {
+    use crate::modelo::Tipo;
+    use crate::sessao::Sessao;
+
+    #[test]
+    fn substituir_fonte_troca_em_todos_os_slides_num_desfazer() {
+        let mut s = Sessao::default();
+        s.slide_novo("em_branco").unwrap();
+        for _ in 0..2 {
+            s.elemento_inserir(Tipo::Texto, None, None).unwrap();
+            s.slide_mut().elementos.last_mut().unwrap().estilo.fonte = "Calibri".into();
+            s.slide_novo("em_branco").unwrap();
+        }
+        s.elemento_inserir(Tipo::Texto, None, None).unwrap();
+        s.slide_mut().elementos.last_mut().unwrap().estilo.fonte = "Georgia".into();
+        assert!(s.fontes_usadas().contains(&"Calibri".to_string()));
+        s.fonte_substituir("calibri", "Liberation Sans").unwrap();
+        let fontes: Vec<_> = s.apresentacao().slides.iter().flat_map(|sl| &sl.elementos).map(|e| e.estilo.fonte.as_str()).filter(|f| !f.is_empty()).collect();
+        assert!(!fontes.contains(&"Calibri") && fontes.iter().filter(|f| **f == "Liberation Sans").count() >= 2 && fontes.contains(&"Georgia"), "{fontes:?}");
+        assert!(!s.fontes_usadas().contains(&"Calibri".to_string()));
+        s.desfazer().unwrap();
+        assert!(s.fontes_usadas().contains(&"Calibri".to_string()), "um Ctrl+Z volta tudo");
+        assert!(s.fonte_substituir("Comic Sans", "Arial").is_err());
+    }
+}

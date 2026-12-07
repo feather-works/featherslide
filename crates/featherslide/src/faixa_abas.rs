@@ -1230,7 +1230,9 @@ pub fn design<'a>(c: &Contexto) -> Element<'a, Msg> {
         tr("Personalizar"),
     );
     let configurar = grupo(grande(icone_painel(22.0, "#1a73e8"), tr("Configurar slide…"), Some(Msg::ConfiguracaoSlide), false), tr("Tamanho e fundo"));
-    row![temas, variantes, tamanho, personalizar, configurar].spacing(4).align(Align::Center).into()
+    let substituir = crate::menu_fonte::MenuFonte::Substituir;
+    let fontes = grupo(crate::menu_fonte::botao(substituir, c.menu_fonte == Some(substituir), true), tr("Substituir fonte"));
+    row![temas, variantes, tamanho, fontes, personalizar, configurar].spacing(4).align(Align::Center).into()
 }
 
 // ------------------------------------------------------------------ Transições
