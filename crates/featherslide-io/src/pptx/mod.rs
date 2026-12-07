@@ -337,6 +337,25 @@ fn caminho_livre(cust: &No, xfrm: &No, flip_h: bool, flip_v: bool) -> Option<(St
     algum.then_some((svg, cheio))
 }
 
+/// Conector com dobra do PowerPoint (`bentConnector2`/`bentConnector3`) como caminho SVG1 de 0 a 1, já espelhado:
+/// antes virava uma linha reta na diagonal da caixa. O giro (`rot`) fica com o elemento, como numa forma.
+fn conector_dobrado(prst: &str, geom: Option<&No>, flip_h: bool, flip_v: bool) -> Option<(String, bool)> {
+    let pontos = match prst {
+        "bentConnector2" => vec![(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)],
+        "bentConnector3" => {
+            // A dobra pode ficar fora da caixa (laço que volta); um valor absurdo não leva o traço ao infinito.
+            let a = (ajuste(geom, "adj1", 50_000.0) / 100_000.0).clamp(-20.0, 20.0);
+            vec![(0.0, 0.0), (a, 0.0), (a, 1.0), (1.0, 1.0)]
+        }
+        _ => return None,
+    };
+    let mut svg = String::from("SVG1\nnormal\n");
+    for (i, (x, y)) in pontos.into_iter().enumerate() {
+        svg += &format!("{} {} {}\n", if i == 0 { "M" } else { "L" }, if flip_h { 1.0 - x } else { x }, if flip_v { 1.0 - y } else { y });
+    }
+    Some((svg, false))
+}
+
 /// O valor de um ajuste da geometria (`<a:gd name="adj1" fmla="val 50000"/>`).
 fn ajuste(geom: Option<&No>, nome: &str, padrao: f64) -> f64 {
     geom.and_then(|g| g.filho("a:avLst"))
@@ -567,7 +586,8 @@ impl Leitor<'_> {
         let geom = sp_geom.and_then(|s| s.filho("a:prstGeom"));
         let prst = geom.and_then(|g| g.attr("prst")).unwrap_or("rect");
         // Forma livre (`a:custGeom`): o caminho vetorial dela, não um retângulo cheio.
-        let livre = sp_geom.and_then(|s| s.filho("a:custGeom")).and_then(|c| caminho_livre(c, xfrm, (xfrm.attr("flipH") == Some("1")) != t.espelhada(), xfrm.attr("flipV") == Some("1")));
+        let (flip_h, flip_v) = ((xfrm.attr("flipH") == Some("1")) != t.espelhada(), xfrm.attr("flipV") == Some("1"));
+        let livre = sp_geom.and_then(|s| s.filho("a:custGeom")).and_then(|c| caminho_livre(c, xfrm, flip_h, flip_v)).or_else(|| conector_dobrado(prst, geom, flip_h, flip_v));
         let preenchimento = if livre.as_ref().is_some_and(|l| !l.1) { String::new() } else { preenchimento };
         let tipo = if livre.is_some() { Tipo::Caminho } else { tipo_da_forma(prst, !preenchimento.is_empty() || !contorno.is_empty()) };
         // Forma espelhada (`flipH`/`flipV`): largura/altura negativa, como o Organizar → Espelhar. A caixa

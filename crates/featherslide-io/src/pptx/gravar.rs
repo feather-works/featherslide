@@ -258,18 +258,37 @@ fn caminho(e: &Elemento, id: usize) -> Option<String> {
     Some(forma_com(e, id, "custGeom", &geom, seta, 1.0))
 }
 
-/// Seta reta de um `#CON a b` (fluxograma, conector reto) como conector de verdade (`p:cxnSp`): no PowerPoint
-/// ela acompanha a forma arrastada. As pontas vão como marcas `⟦CXN st|end id x y⟧` que `ligar_conectores`
+/// Seta de um `#CON a b` (fluxograma, conector) feita de retas como conector de verdade (`p:cxnSp`): no PowerPoint
+/// ela acompanha a forma arrastada. Reta = `straightConnector1`; deitada e depois em pé = `bentConnector2`;
+/// deitada, em pé, deitada = `bentConnector3` (a dobra no `adj1`). As que começam em pé ficam como caminho. As pontas vão como marcas `⟦CXN st|end id x y⟧` que `ligar_conectores`
 /// troca pelo `a:stCxn`/`a:endCxn` depois que se sabe o id de cada forma no slide.
 fn conector_reto(e: &Elemento, id: usize, segmentos: &[featherslide_core::vetores::Segmento]) -> Option<String> {
     use featherslide_core::vetores::Segmento;
     let con = e.dados.lines().find(|l| l.starts_with("#CON "))?;
     let mut partes = con.split_whitespace().skip(1).map(|t| t.parse::<u64>().ok());
     let (a, b) = (partes.next()??, partes.next()??);
-    let [Segmento::M(p0), Segmento::L(p1)] = segmentos else { return None };
+    let [Segmento::M(inicio), resto @ ..] = segmentos else { return None };
+    let mut pts = vec![*inicio];
+    for sg in resto {
+        let Segmento::L(p) = sg else { return None };
+        pts.push(*p);
+    }
     if e.rotacao.rem_euclid(360.0) > 0.01 {
         return None;
     }
+    let igual = |a: f32, b: f32| (a - b).abs() < 0.01;
+    let deitada = |i: usize| igual(pts[i][1], pts[i + 1][1]);
+    let em_pe = |i: usize| igual(pts[i][0], pts[i + 1][0]);
+    let (p0, p1) = (pts[0], pts[pts.len() - 1]);
+    let (prst, ajuste) = match pts.len() {
+        2 => ("straightConnector1", String::new()),
+        3 if deitada(0) && em_pe(1) => ("bentConnector2", String::new()),
+        4 if deitada(0) && em_pe(1) && deitada(2) && !igual(p0[0], p1[0]) => {
+            let a = ((pts[1][0] - p0[0]) / (p1[0] - p0[0]) * 100_000.0).round() as i64;
+            ("bentConnector3", format!(r#"<a:gd name="adj1" fmla="val {a}"/>"#))
+        }
+        _ => return None,
+    };
     let flip = |v: bool, n: &str| if v { format!(r#" {n}="1""#) } else { String::new() };
     let pontas = if e.dados.lines().any(|l| l == "#SETA") { r#"<a:tailEnd type="triangle"/>"# } else { "" };
     let ln = match hex(&e.contorno) {
@@ -277,7 +296,7 @@ fn conector_reto(e: &Elemento, id: usize, segmentos: &[featherslide_core::vetore
         None => "<a:ln><a:noFill/></a:ln>".into(),
     };
     Some(format!(
-        r#"<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="{id}" name="Conector {id}"/><p:cNvCxnSpPr>⟦CXN st {a} {} {}⟧⟦CXN end {b} {} {}⟧</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm{}{}><a:off x="{}" y="{}"/><a:ext cx="{}" cy="{}"/></a:xfrm><a:prstGeom prst="straightConnector1"><a:avLst/></a:prstGeom>{ln}</p:spPr></p:cxnSp>"#,
+        r#"<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="{id}" name="Conector {id}"/><p:cNvCxnSpPr>⟦CXN st {a} {} {}⟧⟦CXN end {b} {} {}⟧</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm{}{}><a:off x="{}" y="{}"/><a:ext cx="{}" cy="{}"/></a:xfrm><a:prstGeom prst="{prst}"><a:avLst>{ajuste}</a:avLst></a:prstGeom>{ln}</p:spPr></p:cxnSp>"#,
         p0[0], p0[1], p1[0], p1[1],
         flip(p1[0] < p0[0], "flipH"), flip(p1[1] < p0[1], "flipV"),
         emu(p0[0].min(p1[0])), emu(p0[1].min(p1[1])), emu((p1[0] - p0[0]).abs()), emu((p1[1] - p0[1]).abs()),

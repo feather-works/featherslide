@@ -750,26 +750,37 @@ fn pptx_gravado_leva_o_fluxograma_com_setas() {
     let mut slide = String::new();
     std::io::Read::read_to_string(&mut z.by_name("ppt/slides/slide2.xml").unwrap(), &mut slide).unwrap();
     assert_eq!(slide.matches("<a:tailEnd type=\"triangle\"/>").count(), caminhos.len(), "cada seta leva a ponta");
-    // As setas retas vão como conector do PowerPoint, preso às formas pelos lados certos (acompanha a forma arrastada).
-    let retas = slide.matches("<p:cxnSp>").count();
-    assert!(retas >= 2 && retas < caminhos.len(), "{retas} de {}", caminhos.len());
-    assert_eq!(slide.matches("<a:stCxn id=").count(), retas);
-    assert_eq!(slide.matches("<a:endCxn id=").count(), retas);
+    // As setas de retas (reta, com uma ou duas dobras) vão como conector do PowerPoint, preso às formas pelos
+    // lados certos: acompanha a forma arrastada.
+    let conectores = slide.matches("<p:cxnSp>").count();
+    assert_eq!(conectores, caminhos.len());
+    assert!(slide.contains("bentConnector2") && slide.contains("bentConnector3"), "o Não e o laço de volta");
+    assert_eq!(slide.matches("<a:stCxn id=").count(), conectores);
+    assert_eq!(slide.matches("<a:endCxn id=").count(), conectores);
     assert!(slide.contains(r#"idx="2"/><a:endCxn"#), "sai de baixo de um passo");
     assert!(!slide.contains('⟦'));
     for cxn in slide.split("Cxn id=\"").skip(1) {
         let id = &cxn[..cxn.find('"').unwrap()];
         assert!(slide.contains(&format!(r#"<p:cNvPr id="{id}" name="Forma"#)), "liga a uma forma que existe: {id}");
     }
-    // Reabre: as curvas voltam como formas livres na mesma caixa; as retas, como linhas com a ponta.
+    // Reabre: as retas voltam como linhas; as dobradas, como caminhos que passam pelos mesmos pontos, com a ponta.
     let lida = pptx::ler(&g.bytes).unwrap();
+    let pontos = |e: &featherslide_core::modelo::Elemento| -> Vec<[f32; 2]> {
+        featherslide_core::vetores::decodificar(e).unwrap().1.iter().filter_map(|sg| match sg {
+            featherslide_core::vetores::Segmento::M(p) | featherslide_core::vetores::Segmento::L(p) => Some(*p),
+            _ => None,
+        }).collect()
+    };
+    let dobradas: Vec<_> = caminhos.iter().filter(|e| pontos(e).len() > 2).collect();
     let livres: Vec<_> = lida.slides[1].elementos.iter().filter(|e| e.tipo == Tipo::Caminho).collect();
-    assert_eq!(livres.len(), caminhos.len() - retas);
-    assert_eq!(lida.slides[1].elementos.iter().filter(|e| e.tipo == Tipo::Linha).count(), retas);
+    assert_eq!(livres.len(), dobradas.len());
+    assert_eq!(lida.slides[1].elementos.iter().filter(|e| e.tipo == Tipo::Linha).count(), caminhos.len() - dobradas.len());
     assert!(livres.iter().all(|e| e.dados.lines().any(|l| l == "#SETA")), "a ponta volta ao reabrir");
-    let a = caminhos.iter().find(|e| !e.dados.contains("\nL ") || e.dados.matches("\nL ").count() > 1 || e.dados.contains("\nC ")).unwrap();
-    let b = livres.iter().find(|b| (a.x - b.x).abs() < 0.1 && (a.y - b.y).abs() < 0.1).unwrap_or_else(|| panic!("{a:?}"));
-    assert!((a.largura - b.largura).abs() < 0.1, "{a:?}\n{b:?}");
+    for a in dobradas {
+        let pa = pontos(a);
+        let perto = |p: &[f32; 2], q: &[f32; 2]| (p[0] - q[0]).abs() < 0.5 && (p[1] - q[1]).abs() < 0.5;
+        assert!(livres.iter().any(|b| pontos(b).len() == pa.len() && pontos(b).iter().zip(&pa).all(|(p, q)| perto(p, q))), "{pa:?} em {:?}", livres.iter().map(|b| pontos(b)).collect::<Vec<_>>());
+    }
 }
 
 /// Comentários dos slides vão ao `.pptx` (formato `p:cm`) e voltam ao abrir; o formato do
