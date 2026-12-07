@@ -1027,9 +1027,9 @@ fn formato_wordart<'a>(c: &Contexto) -> Element<'a, Msg> {
         pelicano::text_input(tr("Texto do WordArt"), c.wordart_texto.clone()).on_input(Msg::WordArtTexto).size(13).width(230),
         row![
             {
-                const FONTES_WORDART: [&str; 5] = ["Liberation Sans", "DejaVu Sans", "Liberation Serif", "DejaVu Serif", "Liberation Mono"];
-                let atual = FONTES_WORDART.iter().copied().find(|f| *f == c.fonte);
-                pick_list(&FONTES_WORDART, atual, |f: &str| Msg::FonteEscolhida(f.to_string())).size(12).width(170)
+                let fontes = crate::faixa::fontes_do_sistema();
+                let atual = fontes.iter().copied().find(|f| f.eq_ignore_ascii_case(&c.fonte));
+                pick_list(fontes, atual, |f: &str| Msg::FonteEscolhida(f.to_string())).size(12).width(170).menu_height(360.0)
             },
             pequeno(icone_menos(12.0, "#5f6368"), "", Some(Msg::DiminuirFonte), false),
             pequeno(icone_mais(12.0, "#5f6368"), "", Some(Msg::AumentarFonte), false),
