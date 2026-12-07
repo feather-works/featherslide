@@ -135,6 +135,7 @@ impl Sessao {
             if let Some(e) = s.slide_mut().elementos.iter_mut().find(|e| e.id == id) {
                 atualizar_indices(e, texto);
                 e.texto = texto.into();
+                e.sem_encolher = false;
                 definir_nivel(e, inicio, fim, valor);
                 if let Some(h) = crate::quadro::altura_para_caber(e) {
                     e.altura = h;

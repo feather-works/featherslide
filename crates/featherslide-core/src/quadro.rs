@@ -301,7 +301,7 @@ fn caixa_visivel(e: &Elemento) -> std::borrow::Cow<'_, Elemento> {
 
 fn escala_para(e: &Elemento, texto: &str) -> f32 {
     let no_grupo = e.grupo != 0 && e.tipo != Tipo::Texto;
-    if !(e.papel.do_layout() || no_grupo) || texto.is_empty() || !e.tipo.aceita_texto() || e.tipo == Tipo::WordArt {
+    if !(e.papel.do_layout() || no_grupo) || e.sem_encolher || texto.is_empty() || !e.tipo.aceita_texto() || e.tipo == Tipo::WordArt {
         return 1.0;
     }
     let [m_esq, m_cima, m_dir, m_baixo] = e.margens_do_texto();
@@ -579,6 +579,19 @@ mod testes {
         assert_eq!(escala_do_texto(&e), 1.0);
         e.texto = "uma linha\noutra linha\nmais uma".into();
         assert!(escala_do_texto(&e) < 1.0);
+        // Veio de um .pptx (o PowerPoint já decidiu o tamanho): não encolhe por cima.
+        e.sem_encolher = true;
+        assert_eq!(escala_do_texto(&e), 1.0);
+    }
+
+    /// Mudar o texto desliga a marca do .pptx: dali em diante a caixa encolhe como as outras.
+    #[test]
+    fn editar_o_texto_volta_a_encolher() {
+        let mut s = crate::sessao::Sessao::default();
+        let id = s.slide().elementos.iter().find(|e| e.papel.do_layout()).unwrap().id;
+        s.slide_mut().elementos.iter_mut().find(|e| e.id == id).unwrap().sem_encolher = true;
+        s.texto_definir(id, "Outro título").unwrap();
+        assert!(!s.slide().elementos.iter().find(|e| e.id == id).unwrap().sem_encolher);
     }
 
     #[test]

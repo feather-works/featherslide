@@ -697,6 +697,8 @@ impl Leitor<'_> {
             dados: livre.map(|l| if seta { l.0 + "#SETA\n" } else { l.0 }).unwrap_or_default(),
             estilo: texto::estilo(corpo, &heranca, tema, self.escala),
             espacamento_letras: texto::espacamento_letras(corpo, &heranca, self.escala),
+            // O PowerPoint já encolheu (ou não) a letra das caixas do layout; o nosso encolhimento ficaria por cima.
+            sem_encolher: papel.do_layout(),
             ajustes: ajustes_da_forma(prst, geom, xfrm),
             sombra: self.sombra(com(&["a:effectLst"]), tema),
             ..Elemento::default()

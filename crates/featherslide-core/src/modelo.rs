@@ -438,6 +438,10 @@ pub struct Elemento {
     /// Escondido: não aparece no slide nem na apresentação (volta pelo painel de seleção).
     #[serde(default)]
     pub oculto: bool,
+    /// A letra não encolhe sozinha para caber: o texto veio de um `.pptx` com o encolhimento do PowerPoint
+    /// já aplicado (`fontScale`). Desliga quando a pessoa muda o texto (`texto_definir`).
+    #[serde(default)]
+    pub sem_encolher: bool,
     /// Grupo (0 = sem grupo): os elementos do mesmo grupo se selecionam e se movem juntos.
     #[serde(default)]
     pub grupo: u32,
@@ -534,6 +538,7 @@ impl Default for Elemento {
             destino: 0,
             link: String::new(),
             oculto: false,
+            sem_encolher: false,
             grupo: 0,
             opacidade: 1.0,
             fundo_removido: 0.0,

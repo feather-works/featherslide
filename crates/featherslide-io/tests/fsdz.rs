@@ -49,6 +49,16 @@ fn ida_e_volta_igual() {
     assert_eq!(&lida, s.apresentacao());
 }
 
+/// A marca "não encolher" (texto vindo de .pptx) sobrevive ao .fsdz.
+#[test]
+fn ida_e_volta_com_sem_encolher() {
+    let mut ap = apresentacao_variada().apresentacao().clone();
+    ap.slides[0].elementos[0].sem_encolher = true;
+    let lida = fsdz::ler(&fsdz::gravar(&ap).unwrap()).unwrap();
+    assert!(lida.slides[0].elementos[0].sem_encolher);
+    assert_eq!(lida, ap);
+}
+
 #[test]
 fn ida_e_volta_com_setor_recorte_sombra_e_fundo() {
     let mut ap = apresentacao_variada().apresentacao().clone();

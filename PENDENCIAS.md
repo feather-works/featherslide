@@ -22,10 +22,6 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   formas (feito em 07/12 só para as setas retas que a nossa rota centro a centro refaz igual; as outras seguem soltas); comentários no formato moderno com "resolvido" (`modernComment`).
 - **Fontes no `.pptx` exportado:** `.fntdata` EOT 2.1 sem compressão (conferido no LibreOffice com a Barlow, que não
   está instalada). Fonte com licença "restrita" (`fsType` = 2) não vai. Não conferido no PowerPoint.
-- **Encolher texto de `.pptx` aberto:** o `quadro` encolhe as caixas do layout pela nossa medida (com a fonte
-  substituta), mas o PowerPoint já gravou o encolhimento dele (`fontScale`, que o leitor aplica). Subtítulos do "petro"
-  (slides 4 e 7) abrem menores que no LibreOffice. Pede uma marca por elemento ("encolhimento do arquivo", no `.fsdz`)
-  apagada quando o texto muda. Uma linha só já não encolhe (07/12).
 - **Fidelidade do "petro" (07/12):** gráficos já com a cor de cada série e fatia (07/12), mas sem a cor por barra (`c:dPt` fora da pizza) nem degradê; tabela sem o estilo próprio (1ª coluna em
   negrito, valores verdes); caixa com dois estilos (título + rótulo miúdo) fica com um; marcadores sem cor própria.
 - **Tabela do "petro" (slide 25):** o estilo próprio pinta por célula, que o modelo

@@ -396,6 +396,7 @@ struct Colunas {
     destino: Vec<u32>,
     link: Vec<String>,
     oculto: Vec<bool>,
+    sem_encolher: Vec<bool>,
     anim_saida: Vec<bool>,
     anim_paragrafo: Vec<bool>,
     anim_ordem: Vec<u32>,
@@ -451,6 +452,7 @@ impl Colunas {
         self.destino.push(e.destino);
         self.link.push(e.link.clone());
         self.oculto.push(e.oculto);
+        self.sem_encolher.push(e.sem_encolher);
         self.anim_saida.push(e.animacao.saida);
         self.anim_paragrafo.push(e.animacao.por_paragrafo);
         self.anim_ordem.push(e.animacao.ordem);
@@ -534,6 +536,7 @@ impl Colunas {
             ("destino", Arc::new(arrow::array::UInt32Array::from(self.destino))),
             ("link", Arc::new(StringArray::from(self.link))),
             ("oculto", Arc::new(BooleanArray::from(self.oculto))),
+            ("sem_encolher", Arc::new(BooleanArray::from(self.sem_encolher))),
             ("anim_saida", Arc::new(BooleanArray::from(self.anim_saida))),
             ("anim_paragrafo", Arc::new(BooleanArray::from(self.anim_paragrafo))),
             ("anim_ordem", Arc::new(arrow::array::UInt32Array::from(self.anim_ordem))),
@@ -795,6 +798,7 @@ fn ler_elemento(t: &Lida, i: usize) -> Result<Elemento, String> {
         destino: t.ou("destino", 0, |t| Ok(t.col::<arrow::array::UInt32Array>("destino")?.value(i)))?,
         link: t.ou("link", String::new(), |t| t.texto("link", i))?,
         oculto: t.ou("oculto", false, |t| t.bool("oculto", i))?,
+        sem_encolher: t.ou("sem_encolher", false, |t| t.bool("sem_encolher", i))?,
         opacidade: t.ou("opacidade", 1.0, |t| t.f32("opacidade", i))?,
         fundo_removido: t.ou("fundo_removido", 0.0, |t| t.f32("fundo_removido", i))?,
         fundo_cor: t.ou("fundo_cor", String::new(), |t| t.texto("fundo_cor", i))?,
