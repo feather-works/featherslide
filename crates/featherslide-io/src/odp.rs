@@ -314,6 +314,8 @@ impl Leitor<'_> {
             let mut v = Vec::new();
             n.todos("draw:frame", &mut v);
             v.into_iter().filter(|f| f.attr("presentation:class") == Some("notes")).filter_map(|f| f.filho("draw:text-box")).map(texto_da_caixa).collect::<Vec<_>>().join("\n")
+                // As anotações são texto simples: a quebra de linha vira parágrafo.
+                .replace(featherslide_core::quadro::QUEBRA_DE_LINHA, "\n")
         });
         // Comentários do Impress: `officeooo:annotation` na página (autor em `dc:creator`, texto em `text:p`).
         let comentarios = p

@@ -1037,6 +1037,7 @@ impl Leitor<'_> {
         arvore.todos("p:sp", &mut formas);
         let corpo = formas.into_iter().find(|f| ph_de(f).is_some_and(|(t, _)| t == "body"));
         let heranca = Heranca { proprio: None, layout: None, mestre: None, estilo_mestre: None, numero: 0 };
-        corpo.and_then(|f| f.filho("p:txBody")).map(|tx| texto::texto(tx, &heranca)).unwrap_or_default()
+        // As anotações são texto simples (o gravador separa só por `\n`): a quebra de linha vira parágrafo.
+        corpo.and_then(|f| f.filho("p:txBody")).map(|tx| texto::texto(tx, &heranca).replace(featherslide_core::quadro::QUEBRA_DE_LINHA, "\n")).unwrap_or_default()
     }
 }

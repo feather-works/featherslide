@@ -1092,3 +1092,34 @@ fn pptx_colunas_com_cor_por_barra() {
         assert!(svg.contains(c.as_str()), "{c} fora do SVG");
     }
 }
+
+/// Anotação com quebra de linha (`a:br`) abre com `\n`: as anotações são texto simples e o gravador separa só por
+/// `\n` (o caractere de quebra iria para dentro do texto no PowerPoint).
+#[test]
+fn pptx_anotacao_com_quebra_de_linha_abre_com_enter() {
+    use std::io::Read;
+    let mut s = featherslide_core::sessao::Sessao::default();
+    s.notas_definir("um\ndois").unwrap();
+    let bytes = pptx::gravar::gravar(s.apresentacao(), "").unwrap().bytes;
+    // Troca a separação dos dois parágrafos da anotação por um `a:br` no mesmo parágrafo.
+    let mut a = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let mut trocou = false;
+    for i in 0..a.len() {
+        let mut f = a.by_index(i).unwrap();
+        let nome = f.name().to_string();
+        let mut v = Vec::new();
+        f.read_to_end(&mut v).unwrap();
+        if nome.starts_with("ppt/notesSlides/") && nome.ends_with(".xml") {
+            let t = String::from_utf8(v).unwrap();
+            let novo = t.replacen("um</a:t></a:r></a:p><a:p><a:r>", "um</a:t></a:r><a:br/><a:r>", 1);
+            trocou = novo != t;
+            v = novo.into_bytes();
+        }
+        z.start_file(nome, SimpleFileOptions::default()).unwrap();
+        z.write_all(&v).unwrap();
+    }
+    assert!(trocou, "o formato da anotação gravada mudou");
+    let ap = pptx::ler(&z.finish().unwrap().into_inner()).unwrap();
+    assert_eq!(ap.slides[0].notas, "um\ndois");
+}
