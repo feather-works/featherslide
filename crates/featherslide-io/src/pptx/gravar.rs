@@ -506,6 +506,13 @@ fn grafico_xml(e: &Elemento) -> String {
             let _ = write!(series, r#"<c:spPr><a:ln w="28575"><a:solidFill><a:srgbClr val="{cor}"/></a:solidFill></a:ln></c:spPr><c:marker><c:symbol val="circle"/></c:marker>"#);
         } else {
             let _ = write!(series, r#"<c:spPr><a:solidFill><a:srgbClr val="{cor}"/></a:solidFill></c:spPr><c:invertIfNegative val="0"/>"#);
+            // Uma cor por barra (série única): cada ponto com a sua, como na pizza.
+            if featherslide_core::dados::cor_por_barra(&g) {
+                for (c, _) in cats.iter().enumerate() {
+                    let cor = cor_de(c);
+                    let _ = write!(series, r#"<c:dPt><c:idx val="{c}"/><c:invertIfNegative val="0"/><c:bubble3D val="0"/><c:spPr><a:solidFill><a:srgbClr val="{cor}"/></a:solidFill></c:spPr></c:dPt>"#);
+                }
+            }
         }
         // Na dispersão a 1ª coluna é o x (números); nos outros, o nome da categoria.
         let (tag_cat, tag_val) = if dispersao { ("c:xVal", "c:yVal") } else { ("c:cat", "c:val") };

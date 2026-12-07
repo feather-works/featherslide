@@ -895,7 +895,22 @@ impl Leitor<'_> {
             v
         } else {
             let linha = matches!(tipo.as_str(), "linhas" | "radar" | "dispersao");
-            series.iter().map(|s| cor(s.filho("c:spPr"), linha)).collect()
+            let mut v: Vec<String> = series.iter().map(|s| cor(s.filho("c:spPr"), linha)).collect();
+            // Colunas/barras de uma série com cor por barra (`c:dPt`, o "petro"): uma cor por categoria, a da série no resto.
+            let barras = matches!(featherslide_core::dados::modo_do_tipo(&tipo).0, "colunas" | "barras");
+            if barras && series.len() == 1 && linhas > 1 && series[0].filho("c:dPt").is_some() {
+                let da_serie = v[0].clone();
+                v = vec![da_serie; linhas];
+                for d in series[0].filhos("c:dPt") {
+                    if let Some(i) = d.filho("c:idx").and_then(|i| i.num("val")).map(|i| i as usize).filter(|i| *i < linhas) {
+                        let c = cor(d.filho("c:spPr"), false);
+                        if !c.is_empty() {
+                            v[i] = c;
+                        }
+                    }
+                }
+            }
+            v
         };
         let titulo = grafico.caminho(&["c:title", "c:tx", "c:rich"]).map(texto_rico).unwrap_or_default();
         let preenchimento = raiz.filho("c:spPr").and_then(|p| ctx.tema.preenchimento(p)).unwrap_or_default();

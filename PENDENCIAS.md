@@ -22,7 +22,7 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   formas (feito em 07/12 só para as setas retas que a nossa rota centro a centro refaz igual; as outras seguem soltas); comentários no formato moderno com "resolvido" (`modernComment`).
 - **Fontes no `.pptx` exportado:** `.fntdata` EOT 2.1 sem compressão (conferido no LibreOffice com a Barlow, que não
   está instalada). Fonte com licença "restrita" (`fsType` = 2) não vai. Não conferido no PowerPoint.
-- **Fidelidade do "petro" (07/12):** gráficos já com a cor de cada série e fatia (07/12), mas sem a cor por barra (`c:dPt` fora da pizza) nem degradê; tabela sem o estilo próprio (1ª coluna em
+- **Fidelidade do "petro" (07/12):** gráficos já com a cor de cada série, fatia e barra (série única com `c:dPt`, 07/12), mas sem degradê nem o visual dos eixos do arquivo; tabela sem o estilo próprio (1ª coluna em
   negrito, valores verdes); caixa com dois estilos (título + rótulo miúdo) fica com um; marcadores sem cor própria.
 - **Tabela do "petro" (slide 25):** o estilo próprio pinta por célula, que o modelo
   não tem (só cabeçalho e faixas).

@@ -527,8 +527,15 @@ pub fn modo_do_tipo(tipo: &str) -> (&str, Empilhar) {
     (base, modo)
 }
 
+/// Colunas ou barras de uma série só com mais de uma cor guardada: cada barra tem a sua (o `c:dPt` do .pptx),
+/// como as fatias da pizza.
+pub fn cor_por_barra(g: &Grafico) -> bool {
+    matches!(modo_do_tipo(&g.tipo).0, "colunas" | "barras") && g.grade.first().is_some_and(|l| l.len() == 2) && g.cores.len() > 1
+}
+
 pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
     let g = ler_grafico(e);
+    let por_barra = cor_por_barra(&g);
     let (x, y, w, h) = caixa(e);
     let fundo = if e.preenchimento.is_empty() { "#ffffff" } else { e.preenchimento.as_str() };
     let borda = if e.contorno.is_empty() { "#dadce0" } else { e.contorno.as_str() };
@@ -715,7 +722,7 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
                 for s in 0..series.len() {
                     let (de, ate) = faixa(c, s);
                     let fila = if modo == Empilhar::Nao { s } else { 0 };
-                    p.push(ret(px + pw * de / topo, gy + gh * 0.15 + fila as f32 * bh, pw * (ate - de) / topo, bh, cor_de(s), "", 0.0));
+                    p.push(ret(px + pw * de / topo, gy + gh * 0.15 + fila as f32 * bh, pw * (ate - de) / topo, bh, cor_de(if por_barra { c } else { s }), "", 0.0));
                 }
             }
             p.push(Primitiva::Linha { x1: px, y1: py, x2: px, y2: py + ph, cor: CINZA.into(), espessura: 1.0 });
@@ -771,7 +778,7 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
                         let altura = ph * (ate - de) / topo;
                         let fila = if modo == Empilhar::Nao { s } else { 0 };
                         let bx = px + c as f32 * gw + gw * 0.15 + fila as f32 * bw;
-                        p.push(ret(bx, py + ph - ph * ate / topo, bw, altura, cor_de(s), "", 0.0));
+                        p.push(ret(bx, py + ph - ph * ate / topo, bw, altura, cor_de(if por_barra { c } else { s }), "", 0.0));
                         if series.len() == 1 && cats.len() <= 8 {
                             p.push(texto(bx + bw / 2.0, py + ph - altura - 8.0, 10.0, CINZA, false, "c", &formatar(valor(c, s))));
                         }

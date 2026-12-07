@@ -1069,3 +1069,21 @@ fn pptx_quebra_de_linha_continua_o_paragrafo() {
     let de_volta = pptx::ler(&pptx::gravar::gravar(&ap, "").unwrap().bytes).unwrap();
     assert!(de_volta.slides[0].elementos.iter().any(|x| x.texto == e.texto));
 }
+
+/// Colunas de uma série só com uma cor por barra (`c:dPt`, o gráfico do "petro") abrem, desenham e voltam assim.
+#[test]
+fn pptx_colunas_com_cor_por_barra() {
+    use featherslide_core::dados::{gravar_grafico, ler_grafico, primitivas_grafico, Grafico, Primitiva};
+    let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    let cores = vec!["#00843d".to_string(), "#ffc82f".into(), "#123456".into()];
+    let g = Grafico { tipo: "colunas".into(), titulo: String::new(), grade: vec![s(&["", "Valor"]), s(&["A", "1"]), s(&["B", "2"]), s(&["C", "3"])], cores: cores.clone() };
+    let mut sessao = featherslide_core::sessao::Sessao::default();
+    sessao.slide_mut().elementos.push(featherslide_core::modelo::Elemento { id: 900, tipo: Tipo::Grafico, largura: 400.0, altura: 300.0, dados: gravar_grafico(&g), ..Default::default() });
+    let lido = pptx::ler(&pptx::gravar::gravar(sessao.apresentacao(), "").unwrap().bytes).unwrap();
+    let e = lido.slides[0].elementos.iter().find(|e| e.tipo == Tipo::Grafico).unwrap();
+    assert_eq!(ler_grafico(e).cores, cores);
+    // Cada barra na sua cor.
+    for c in &cores {
+        assert!(primitivas_grafico(e).iter().any(|p| matches!(p, Primitiva::Ret { preenchimento, .. } if preenchimento == c)), "{c}");
+    }
+}
