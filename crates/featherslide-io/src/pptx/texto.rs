@@ -192,6 +192,29 @@ fn estilo_do_trecho(trecho: Option<&No>, niveis: &[&No], h: &Heranca, tema: &Tem
     }
 }
 
+/// O espaçamento entre letras da caixa (`spc`, centésimos de ponto), em pontos do slide: o dos trechos com mais
+/// letras ("T É C N I C O" num rótulo). Antes ficava de fora e o rótulo saía colado.
+pub fn espacamento_letras(corpo: Option<&No>, h: &Heranca, escala: f32) -> f32 {
+    let mut contagem: Vec<(i64, usize)> = Vec::new();
+    for p in corpo.into_iter().flat_map(|c| c.filhos("a:p")) {
+        let niveis = h.niveis(nivel_de(p));
+        for r in p.filhos("a:r") {
+            let letras = r.filho("a:t").map_or(0, |t| t.texto.trim().chars().count());
+            if letras == 0 {
+                continue;
+            }
+            let spc = r.filho("a:rPr").into_iter().chain(niveis.iter().filter_map(|n| n.filho("a:defRPr"))).find_map(|n| n.num("spc")).filter(|v| v.is_finite()).unwrap_or(0.0) as i64;
+            match contagem.iter_mut().find(|(v, _)| *v == spc) {
+                Some((_, n)) => *n += letras,
+                None => contagem.push((spc, letras)),
+            }
+        }
+    }
+    let spc = contagem.into_iter().max_by_key(|(_, n)| *n).map_or(0, |(v, _)| v);
+    // Um valor absurdo do arquivo não espalha o texto pela tela.
+    (spc as f32 / 100.0 * escala).clamp(-20.0, 100.0)
+}
+
 /// O estilo da caixa, já com a herança resolvida: o **predominante** (o que cobre mais área: letras × tamanho),
 /// porque a caixa guarda um estilo só — um rótulo em negrito no começo não deixa tudo em negrito.
 /// `escala` converte pontos do `.pptx` para os do slide.

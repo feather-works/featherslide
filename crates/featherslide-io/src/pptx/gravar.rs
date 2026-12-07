@@ -163,6 +163,10 @@ fn corpo(e: &Elemento, escala: f32) -> String {
     if est.tachado || est.tachado_duplo {
         rpr.push_str(if est.tachado_duplo { r#" strike="dblStrike""# } else { r#" strike="sngStrike""# });
     }
+    // Espaçamento entre letras (`spc`, centésimos de ponto).
+    if e.espacamento_letras.abs() > 0.01 {
+        let _ = write!(rpr, r#" spc="{}""#, (e.espacamento_letras * 100.0).round() as i64);
+    }
     let mut dentro = String::new();
     if let Some(c) = hex(&est.cor) {
         let _ = write!(dentro, r#"<a:solidFill><a:srgbClr val="{c}"/></a:solidFill>"#);

@@ -695,8 +695,9 @@ fn pptx_le_entrelinha_e_caixa_alta() {
     let titulo = ap.slides[0].elementos.iter().find(|e| e.papel == Papel::Titulo).unwrap();
     assert_eq!(titulo.texto, "TÍTULO HERDADO");
     assert!((titulo.estilo.entrelinha - 1.08).abs() < 1e-4, "entrelinha {}", titulo.estilo.entrelinha);
-    // `spc` fica de fora: a tela põe letra a letra pela medida AFM e abre buracos na palavra quando a fonte é outra.
-    assert_eq!(titulo.espacamento_letras, 0.0);
+    // `spc` -150 (centésimos de ponto) na escala do slide (1,33): desde 07/12 é lido — com a medida pela própria fonte
+    // não abre mais buracos na palavra (antes ficava de fora por isso).
+    assert!((titulo.espacamento_letras + 2.0).abs() < 0.01, "{}", titulo.espacamento_letras);
 }
 
 #[test]
@@ -951,4 +952,18 @@ fn pptx_seta_reta_abre_com_a_ponta() {
     // Virada (`flipH`) e com a ponta no começo: vai do começo do traço (direita em cima) ao fim, ao contrário.
     assert!(setas[1].dados.contains("M 0 1\nL 1 0\n"), "{}", setas[1].dados);
     assert_eq!(els.iter().filter(|e| e.tipo == Tipo::Linha).count(), 1);
+}
+
+/// O espaçamento entre letras (`spc`) vai ao `.pptx` e volta ao abrir (o rótulo "T É C N I C O" saía colado).
+#[test]
+fn pptx_leva_e_traz_o_espacamento_entre_letras() {
+    let mut s = featherslide_core::sessao::Sessao::default();
+    s.elemento_inserir(Tipo::Texto, None, None).unwrap();
+    let e = s.slide_mut().elementos.last_mut().unwrap();
+    (e.texto, e.espacamento_letras) = ("TÉCNICO".into(), 3.0);
+    let g = pptx::gravar::gravar(s.apresentacao(), "").unwrap();
+    let lida = pptx::ler(&g.bytes).unwrap();
+    let e = lida.slides[0].elementos.iter().find(|e| e.texto == "TÉCNICO").unwrap();
+    assert!((e.espacamento_letras - 3.0).abs() < 0.05, "{}", e.espacamento_letras);
+    assert!(lida.slides[0].elementos.iter().filter(|e| e.texto != "TÉCNICO").all(|e| e.espacamento_letras == 0.0));
 }

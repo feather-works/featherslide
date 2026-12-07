@@ -696,6 +696,7 @@ impl Leitor<'_> {
             // Só no começo (`headEnd`): o caminho já veio ao contrário.
             dados: livre.map(|l| if seta { l.0 + "#SETA\n" } else { l.0 }).unwrap_or_default(),
             estilo: texto::estilo(corpo, &heranca, tema, self.escala),
+            espacamento_letras: texto::espacamento_letras(corpo, &heranca, self.escala),
             ajustes: ajustes_da_forma(prst, geom, xfrm),
             sombra: self.sombra(com(&["a:effectLst"]), tema),
             ..Elemento::default()
