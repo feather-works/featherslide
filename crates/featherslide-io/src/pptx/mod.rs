@@ -339,8 +339,11 @@ fn caminho_livre(cust: &No, xfrm: &No, flip_h: bool, flip_v: bool) -> Option<(St
 
 /// Conector com dobra do PowerPoint (`bentConnector2`/`3`/`4`) como caminho SVG1 de 0 a 1, já espelhado:
 /// antes virava uma linha reta na diagonal da caixa. O giro (`rot`) fica com o elemento, como numa forma.
-fn conector_dobrado(prst: &str, geom: Option<&No>, flip_h: bool, flip_v: bool) -> Option<(String, bool)> {
-    let pontos = match prst {
+/// `ponta`: o traço tem seta (`tailEnd`/`headEnd`): a reta também vira caminho, para a seta aparecer;
+/// `ao_contrario`: só no começo (`headEnd`), o caminho vai do fim ao começo (a `#SETA` fica no fim dele).
+fn conector_dobrado(prst: &str, geom: Option<&No>, flip_h: bool, flip_v: bool, ponta: bool, ao_contrario: bool) -> Option<(String, bool)> {
+    let mut pontos = match prst {
+        "line" | "straightConnector1" if ponta => vec![(0.0, 0.0), (1.0, 1.0)],
         "bentConnector2" => vec![(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)],
         "bentConnector3" => {
             // A dobra pode ficar fora da caixa (laço que volta); um valor absurdo não leva o traço ao infinito.
@@ -353,11 +356,49 @@ fn conector_dobrado(prst: &str, geom: Option<&No>, flip_h: bool, flip_v: bool) -
         }
         _ => return None,
     };
+    if ao_contrario {
+        pontos.reverse();
+    }
     let mut svg = String::from("SVG1\nnormal\n");
     for (i, (x, y)) in pontos.into_iter().enumerate() {
         svg += &format!("{} {} {}\n", if i == 0 { "M" } else { "L" }, if flip_h { 1.0 - x } else { x }, if flip_v { 1.0 - y } else { y });
     }
     Some((svg, false))
+}
+
+/// Seta reta do arquivo ligada a duas formas (`a:stCxn`/`a:endCxn`) vira conector nosso (`#CON a b reto`): arrastar
+/// a forma leva a seta junto. Só quando a nossa rota refaz as mesmas pontas (senão o desenho do arquivo mudaria na
+/// primeira edição); as outras ficam soltas como estão.
+fn prender_conectores(arvore: &No, spids: &HashMap<String, Vec<u64>>, slide: &mut Slide) {
+    use featherslide_core::vetores::{decodificar, Segmento};
+    let pontas = |e: &Elemento| -> Option<[[f32; 2]; 2]> {
+        match decodificar(e).ok()?.1.as_slice() {
+            [Segmento::M(a), Segmento::L(b)] => Some([*a, *b]),
+            _ => None,
+        }
+    };
+    let mut cxns = Vec::new();
+    arvore.todos("p:cxnSp", &mut cxns);
+    for c in cxns {
+        let Some(nv) = c.filho("p:nvCxnSpPr") else { continue };
+        let id_de = |n: Option<&No>| n.and_then(|n| n.attr("id")).and_then(|id| spids.get(id)).and_then(|v| v.first().copied());
+        let ligacao = nv.filho("p:cNvCxnSpPr");
+        let (Some(eu), Some(a), Some(b)) = (id_de(nv.filho("p:cNvPr")), id_de(ligacao.and_then(|l| l.filho("a:stCxn"))), id_de(ligacao.and_then(|l| l.filho("a:endCxn")))) else { continue };
+        let Some(i) = slide.elementos.iter().position(|e| e.id == eu && e.tipo == Tipo::Caminho && e.rotacao.abs() < 0.01 && !e.dados.contains("#CON ")) else { continue };
+        let Some(antes) = pontas(&slide.elementos[i]) else { continue };
+        let formas: Vec<Elemento> = slide.elementos.iter().filter(|e| e.id == a || e.id == b).cloned().collect();
+        if a == b || formas.len() != 2 {
+            continue;
+        }
+        let mut prova = Slide { elementos: formas, ..slide.clone() };
+        prova.elementos.push(Elemento { dados: format!("{}#CON {a} {b} reto\n", slide.elementos[i].dados), ..slide.elementos[i].clone() });
+        featherslide_core::outras_galerias::atualizar_conectores(&mut prova);
+        let Some(nova) = prova.elementos.pop() else { continue };
+        let perto = |p: [f32; 2], q: [f32; 2]| (p[0] - q[0]).abs() < 1.0 && (p[1] - q[1]).abs() < 1.0;
+        if pontas(&nova).is_some_and(|d| perto(d[0], antes[0]) && perto(d[1], antes[1])) {
+            slide.elementos[i] = nova;
+        }
+    }
 }
 
 /// O valor de um ajuste da geometria (`<a:gd name="adj1" fmla="val 50000"/>`).
@@ -487,7 +528,7 @@ impl Leitor<'_> {
         animacao::ler(&arvore, &self.spids, &mut elementos);
         let notas = self.notas(&ctx.ligacoes);
         let comentarios = self.comentarios(&ctx.ligacoes);
-        Ok(Slide {
+        let mut slide = Slide {
             id: self.novo_id(),
             layout: nome_do_layout(ctx.layout.as_deref()).into(),
             fundo: fundo(&[Some(&arvore), ctx.layout.as_deref(), ctx.mestre.as_deref()], &ctx.tema),
@@ -499,7 +540,9 @@ impl Leitor<'_> {
             transicao: transicao::ler(&arvore),
             secao: String::new(),
             comentarios,
-        })
+        };
+        prender_conectores(&arvore, &self.spids, &mut slide);
+        Ok(slide)
     }
 
     /// As formas de uma árvore de formas (o slide ou um grupo), em ordem de pintura.
@@ -591,7 +634,12 @@ impl Leitor<'_> {
         let prst = geom.and_then(|g| g.attr("prst")).unwrap_or("rect");
         // Forma livre (`a:custGeom`): o caminho vetorial dela, não um retângulo cheio.
         let (flip_h, flip_v) = ((xfrm.attr("flipH") == Some("1")) != t.espelhada(), xfrm.attr("flipV") == Some("1"));
-        let livre = sp_geom.and_then(|s| s.filho("a:custGeom")).and_then(|c| caminho_livre(c, xfrm, flip_h, flip_v)).or_else(|| conector_dobrado(prst, geom, flip_h, flip_v));
+        let ponta = |n: &str| ln.and_then(|l| l.filho(n)).and_then(|t| t.attr("type")).is_some_and(|t| t != "none");
+        let (cauda, cabeca) = (ponta("a:tailEnd"), ponta("a:headEnd"));
+        let do_arquivo = sp_geom.and_then(|s| s.filho("a:custGeom")).and_then(|c| caminho_livre(c, xfrm, flip_h, flip_v));
+        // A forma livre não se inverte: a seta só no começo dela fica de fora (como antes).
+        let seta = cauda || (cabeca && do_arquivo.is_none());
+        let livre = do_arquivo.or_else(|| conector_dobrado(prst, geom, flip_h, flip_v, cauda || cabeca, cabeca && !cauda));
         let preenchimento = if livre.as_ref().is_some_and(|l| !l.1) { String::new() } else { preenchimento };
         let tipo = if livre.is_some() { Tipo::Caminho } else { tipo_da_forma(prst, !preenchimento.is_empty() || !contorno.is_empty()) };
         // Forma espelhada (`flipH`/`flipV`): largura/altura negativa, como o Organizar → Espelhar. A caixa
@@ -645,7 +693,8 @@ impl Leitor<'_> {
             texto,
             margem,
             // A ponta no fim do traço (`a:tailEnd`) vira a seta que o caminho desenha (`#SETA`).
-            dados: livre.map(|l| if ln.and_then(|l| l.filho("a:tailEnd")).and_then(|t| t.attr("type")).is_some_and(|t| t != "none") { l.0 + "#SETA\n" } else { l.0 }).unwrap_or_default(),
+            // Só no começo (`headEnd`): o caminho já veio ao contrário.
+            dados: livre.map(|l| if seta { l.0 + "#SETA\n" } else { l.0 }).unwrap_or_default(),
             estilo: texto::estilo(corpo, &heranca, tema, self.escala),
             ajustes: ajustes_da_forma(prst, geom, xfrm),
             sombra: self.sombra(com(&["a:effectLst"]), tema),

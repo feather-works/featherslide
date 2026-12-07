@@ -772,8 +772,7 @@ fn fluxograma_ida_e_volta(texto: &str, deitado: bool, area: [f32; 4]) {
         let id = &cxn[..cxn.find('"').unwrap()];
         assert!(slide.contains(&format!(r#"<p:cNvPr id="{id}" name="Forma"#)), "liga a uma forma que existe: {id}");
     }
-    // Reabre: as retas voltam como linhas; as dobradas, como caminhos que passam pelos mesmos pontos (já com o
-    // giro do elemento), com a ponta.
+    // Reabre: caminhos que passam pelos mesmos pontos (já com o giro do elemento), com a ponta.
     let lida = pptx::ler(&g.bytes).unwrap();
     let pontos = |e: &featherslide_core::modelo::Elemento| -> Vec<[f32; 2]> {
         let (c, (sen, cos)) = ([e.x + e.largura / 2.0, e.y + e.altura / 2.0], e.rotacao.to_radians().sin_cos());
@@ -785,12 +784,23 @@ fn fluxograma_ida_e_volta(texto: &str, deitado: bool, area: [f32; 4]) {
             _ => None,
         }).collect()
     };
-    let dobradas: Vec<_> = caminhos.iter().filter(|e| pontos(e).len() > 2).collect();
+    // Todas voltam como caminho com a ponta (a reta com seta também: como linha, a ponta sumia).
     let livres: Vec<_> = lida.slides[1].elementos.iter().filter(|e| e.tipo == Tipo::Caminho).collect();
-    assert_eq!(livres.len(), dobradas.len());
-    assert_eq!(lida.slides[1].elementos.iter().filter(|e| e.tipo == Tipo::Linha).count(), caminhos.len() - dobradas.len());
+    assert_eq!(livres.len(), caminhos.len());
+    assert_eq!(lida.slides[1].elementos.iter().filter(|e| e.tipo == Tipo::Linha).count(), 0);
     assert!(livres.iter().all(|e| e.dados.lines().any(|l| l == "#SETA")), "a ponta volta ao reabrir");
-    for a in dobradas {
+    // As retas entre passos alinhados voltam presas aos passos (`#CON`): arrastar o passo leva a seta.
+    let presas: Vec<_> = livres.iter().filter(|e| e.dados.contains("#CON ")).collect();
+    assert!(presas.len() >= 2, "{} presas", presas.len());
+    let mut sessao = featherslide_core::sessao::Sessao::nova(lida.clone());
+    sessao.slide_ir(1).unwrap();
+    let alvo: u64 = presas[0].dados.lines().find(|l| l.starts_with("#CON ")).unwrap().split(' ').nth(2).unwrap().parse().unwrap();
+    let antes = pontos(presas[0]);
+    sessao.selecionar_por_id(alvo);
+    sessao.selecao_mover(0.0, 30.0).unwrap();
+    let depois = sessao.slide().elementos.iter().find(|e| e.id == presas[0].id).map(|e| pontos(e)).unwrap();
+    assert!(depois[1][1] - antes[1][1] > 10.0, "a ponta seguiu o passo: {antes:?} → {depois:?}");
+    for a in &caminhos {
         let pa = pontos(a);
         let perto = |p: &[f32; 2], q: &[f32; 2]| (p[0] - q[0]).abs() < 0.5 && (p[1] - q[1]).abs() < 0.5;
         assert!(livres.iter().any(|b| pontos(b).len() == pa.len() && pontos(b).iter().zip(&pa).all(|(p, q)| perto(p, q))), "{pa:?} em {:?}", livres.iter().map(|b| pontos(b)).collect::<Vec<_>>());
@@ -914,4 +924,31 @@ fn pptx_gravado_leva_as_fontes_embutidas() {
     ap.fontes.clear();
     let g = pptx::gravar::gravar(&ap, "").unwrap();
     assert!(zip::ZipArchive::new(Cursor::new(g.bytes)).unwrap().file_names().all(|n| !n.starts_with("ppt/fonts/")));
+}
+
+/// Seta reta do PowerPoint (`straightConnector1` com ponta) abre com a ponta — como linha, ela sumia; ponta só no
+/// começo (`headEnd`) fica no começo; linha sem ponta continua linha.
+#[test]
+fn pptx_seta_reta_abre_com_a_ponta() {
+    let cxn = |id: u32, flip: &str, pontas: &str| format!(r#"<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="{id}" name="c"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm{flip}><a:off x="0" y="0"/><a:ext cx="1270000" cy="635000"/></a:xfrm><a:prstGeom prst="straightConnector1"><a:avLst/></a:prstGeom><a:ln w="12700"><a:solidFill><a:srgbClr val="000000"/></a:solidFill>{pontas}</a:ln></p:spPr></p:cxnSp>"#);
+    let formas = cxn(20, "", r#"<a:tailEnd type="triangle"/>"#) + &cxn(21, r#" flipH="1""#, r#"<a:headEnd type="arrow"/>"#) + &cxn(22, "", "");
+    let mut z = zip::ZipArchive::new(Cursor::new(pptx_minimo())).unwrap();
+    let mut partes = Vec::new();
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).unwrap();
+        let mut c = String::new();
+        std::io::Read::read_to_string(&mut f, &mut c).unwrap();
+        partes.push((f.name().to_string(), c.replace("</p:grpSp>\n</p:spTree>", &format!("</p:grpSp>{formas}</p:spTree>"))));
+    }
+    let partes: Vec<(&str, &str)> = partes.iter().map(|(n, c)| (n.as_str(), c.as_str())).collect();
+    let ap = pptx::ler(&zip(&partes)).unwrap();
+    let els = &ap.slides[0].elementos;
+    let setas: Vec<_> = els.iter().filter(|e| e.tipo == Tipo::Caminho).collect();
+    assert_eq!(setas.len(), 2);
+    assert!(setas.iter().all(|e| e.dados.contains("#SETA")));
+    // Da esquerda em cima à direita embaixo, a ponta no fim.
+    assert!(setas[0].dados.contains("M 0 0\nL 1 1\n"), "{}", setas[0].dados);
+    // Virada (`flipH`) e com a ponta no começo: vai do começo do traço (direita em cima) ao fim, ao contrário.
+    assert!(setas[1].dados.contains("M 0 1\nL 1 0\n"), "{}", setas[1].dados);
+    assert_eq!(els.iter().filter(|e| e.tipo == Tipo::Linha).count(), 1);
 }

@@ -12,14 +12,14 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   (`stCxn`/`endCxn`): `straightConnector1` e `bentConnector2/3/4`, com o giro (`rot`) e os espelhos que levam a
   forma pronta aos pontos (conferido no LibreOffice: fluxograma em pé, deitado e em colunas viram conectores colados).
   Ficam como `a:custGeom` soltos: curvas, mais de três dobras, e pontas em formas de pontos desconhecidos (só
-  retângulos, losango, elipse, documento, placa). Ao abrir um `.pptx`, o conector volta solto (sem `#CON`: a rota
-  nossa liga centro a centro e mudaria o desenho). Regra par/ímpar (furos de SVG) não existe no `.pptx`.
+  retângulos, losango, elipse, documento, placa). Ao abrir um `.pptx`, só a seta reta que a nossa rota refaz igual volta presa
+  (`mod.rs::prender_conectores`); as dobradas voltam soltas. Regra par/ímpar (furos de SVG) não existe no `.pptx`.
   Não conferido no PowerPoint.
 - **Comentários no `.pptx`:** gravados no formato antigo (`p:cm`), sem o "resolvido".
 - **Ideias do brainstorm de 07/12** (a 1, fontes no `.pptx` exportado, foi feita): "Substituir fonte" na apresentação
   inteira (feita em 07/12: Design → Substituir fonte); Verificar acessibilidade (feita em 07/12:
   Revisão → Acessibilidade; fundo com foto/degradê e letra sobre outra forma ficam sem conta de contraste); ao abrir `.pptx`, ligar os conectores às
-  formas (falta rota que respeite o ponto de ligação); comentários no formato moderno com "resolvido" (`modernComment`).
+  formas (feito em 07/12 só para as setas retas que a nossa rota centro a centro refaz igual; as outras seguem soltas); comentários no formato moderno com "resolvido" (`modernComment`).
 - **Fontes no `.pptx` exportado:** `.fntdata` EOT 2.1 sem compressão (conferido no LibreOffice com a Barlow, que não
   está instalada). Fonte com licença "restrita" (`fsType` = 2) não vai. Não conferido no PowerPoint.
 - **Loop / ChatGPT:** funciona servindo a captura por `python3 -I -m http.server --bind 127.0.0.1` e abrindo
