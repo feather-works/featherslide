@@ -18,7 +18,7 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
 - **Comentários no `.pptx`:** gravados no formato antigo (`p:cm`), sem o "resolvido".
 - **Ideias do brainstorm de 07/12** (a 1, fontes no `.pptx` exportado, foi feita): "Substituir fonte" na apresentação
   inteira (feita em 07/12: Design → Substituir fonte); Verificar acessibilidade (feita em 07/12:
-  Revisão → Acessibilidade; fundo com foto/degradê e letra sobre outra forma ficam sem conta de contraste); ao abrir `.pptx`, ligar os conectores às
+  Revisão → Acessibilidade; letra sobre outra forma conta com a cor dela (07/12, pelo centro da caixa); sobre foto/degradê fica sem conta); ao abrir `.pptx`, ligar os conectores às
   formas (feito em 07/12 só para as setas retas que a nossa rota centro a centro refaz igual; as outras seguem soltas); comentários no formato moderno com "resolvido" (`modernComment`).
 - **Fontes no `.pptx` exportado:** `.fntdata` EOT 2.1 sem compressão (conferido no LibreOffice com a Barlow, que não
   está instalada). Fonte com licença "restrita" (`fsType` = 2) não vai. Não conferido no PowerPoint.

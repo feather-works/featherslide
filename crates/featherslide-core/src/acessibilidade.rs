@@ -47,14 +47,14 @@ impl Sessao {
             // Fundo com foto ou degradê: a cor atrás da letra varia; fica sem conta.
             let fundo_liso = s.fundo_config.tipo.is_empty() || s.fundo_config.tipo == "solido";
             let fundo = if s.fundo.is_empty() { "#ffffff" } else { &s.fundo };
-            for e in s.elementos.iter().filter(|e| !e.oculto && e.papel != Papel::Fundo) {
+            for (k, e) in s.elementos.iter().enumerate().filter(|(_, e)| !e.oculto && e.papel != Papel::Fundo) {
                 if e.tipo == Tipo::Imagem && e.texto_alternativo.trim().is_empty() {
                     avisos.push(Aviso { slide: i, elemento: Some(e.id), problema: Problema::SemTextoAlternativo });
                 }
                 if e.texto.trim().is_empty() || matches!(e.tipo, Tipo::Imagem | Tipo::Tabela | Tipo::Grafico) {
                     continue;
                 }
-                let atras = if e.preenchimento.is_empty() && fundo_liso { Some(fundo) } else if e.gradiente.is_none() && !e.preenchimento.is_empty() { Some(e.preenchimento.as_str()) } else { None };
+                let atras = if e.preenchimento.is_empty() { cor_atras(&s.elementos[..k], e).unwrap_or(fundo_liso.then_some(fundo)) } else if e.gradiente.is_none() { Some(e.preenchimento.as_str()) } else { None };
                 // Letra grande (18 pt, ou 14 pt em negrito) pede 3:1; a comum, 4,5:1.
                 let minimo = if e.estilo.tamanho >= 18.0 || (e.estilo.negrito && e.estilo.tamanho >= 14.0) { 3.0 } else { 4.5 };
                 if let Some(r) = atras.and_then(|a| contraste(&e.estilo.cor, a)).filter(|r| *r < minimo) {
@@ -64,6 +64,25 @@ impl Sessao {
         }
         avisos
     }
+}
+
+/// A cor da forma mais de cima, entre as de `antes` (as que ficam atrás), sob o centro da caixa `e`:
+/// `Some(Some(cor))` se é lisa, `Some(None)` se é foto ou degradê (sem conta), `None` se não há nenhuma (vale o fundo).
+/// shortcut: pelo centro e pela caixa (sem giro nem o contorno da forma); usar a forma exata se der falso aviso.
+fn cor_atras<'a>(antes: &'a [crate::modelo::Elemento], e: &crate::modelo::Elemento) -> Option<Option<&'a str>> {
+    let [x, y, w, h] = crate::escala::visivel([e.x, e.y, e.largura, e.altura]);
+    let (cx, cy) = (x + w / 2.0, y + h / 2.0);
+    antes.iter().rev().filter(|a| !a.oculto).find_map(|a| {
+        let [ax, ay, aw, ah] = crate::escala::visivel([a.x, a.y, a.largura, a.altura]);
+        let dentro = cx >= ax && cx <= ax + aw && cy >= ay && cy <= ay + ah;
+        if !dentro {
+            return None;
+        }
+        if a.tipo == Tipo::Imagem || a.gradiente.is_some() {
+            return Some(None);
+        }
+        (!a.preenchimento.is_empty()).then_some(Some(a.preenchimento.as_str()))
+    })
 }
 
 #[cfg(test)]
@@ -89,5 +108,12 @@ mod testes {
         // Letra escura na mesma caixa: sem aviso de contraste.
         s.slide_mut().elementos.iter_mut().find(|e| e.id == id).unwrap().estilo.cor = "#202124".into();
         assert!(!s.acessibilidade().iter().any(|a| a.elemento == Some(id)));
+        // Letra clara sobre um cartão escuro (atrás dela): o contraste é com o cartão, não com o fundo branco.
+        let cartao = crate::modelo::Elemento { id: 8_888, tipo: Tipo::Retangulo, preenchimento: "#1d252a".into(), x: -10.0, y: -10.0, largura: 2000.0, altura: 2000.0, ..Default::default() };
+        s.slide_mut().elementos.insert(0, cartao);
+        s.slide_mut().elementos.iter_mut().find(|e| e.id == id).unwrap().estilo.cor = "#ffffff".into();
+        assert!(!s.acessibilidade().iter().any(|a| a.elemento == Some(id)), "branco no cartão escuro");
+        s.slide_mut().elementos.iter_mut().find(|e| e.id == id).unwrap().estilo.cor = "#333333".into();
+        assert!(s.acessibilidade().iter().any(|a| a.elemento == Some(id) && matches!(a.problema, Problema::Contraste(_))), "escuro no cartão escuro");
     }
 }
