@@ -231,6 +231,10 @@ struct Quebra {
     altura: f32,
 }
 
+/// A quebra de linha dentro do parágrafo (U+2028, o `a:br` do PowerPoint, Shift+Enter): a linha seguinte continua
+/// o parágrafo (sem o espaço entre parágrafos). O `\n` separa parágrafos.
+pub const QUEBRA_DE_LINHA: char = '\u{2028}';
+
 /// O texto quebrado na largura da caixa, com os recuos e o espaço entre os parágrafos.
 fn quebrar_caixa(e: &Elemento, texto: &str) -> Quebra {
     let est = &e.estilo;
@@ -248,7 +252,13 @@ fn quebrar_caixa(e: &Elemento, texto: &str) -> Quebra {
         quebrar_personalizado(e, texto, primeira, resto)
     } else {
         let quebrar = |p: &str, w: f32| medida::quebrar_na_fonte(p, est.tamanho, est.negrito, est.italico, &est.fonte, w);
+        // A quebra de linha (`QUEBRA_DE_LINHA`, o `a:br` do .pptx) começa outra linha no mesmo parágrafo: sem o
+        // espaço entre parágrafos nem o recuo da 1ª linha.
+        let pedacos = |p: &str| p.split(QUEBRA_DE_LINHA).map(str::to_string).collect::<Vec<_>>();
         texto.split('\n').flat_map(|p| {
+            let mut pedacos = pedacos(p).into_iter();
+            let p = pedacos.next().unwrap_or_default();
+            let p = p.as_str();
             let mut ls = quebrar(p, primeira);
             if ls.len() > 1 && primeira != resto {
                 // Só a 1ª linha usa a largura dela; o resto do parágrafo quebra de novo na outra.
@@ -258,7 +268,9 @@ fn quebrar_caixa(e: &Elemento, texto: &str) -> Quebra {
                 ls.truncate(1);
                 ls.extend(quebrar(depois, resto));
             }
-            ls.into_iter().enumerate().map(|(i, l)| (l, i == 0))
+            let mut ls: Vec<(String, bool)> = ls.into_iter().enumerate().map(|(i, l)| (l, i == 0)).collect();
+            ls.extend(pedacos.flat_map(|q| quebrar(&q, resto)).map(|l| (l, false)));
+            ls
         }).collect()
     };
     let corte = if duas_colunas { linhas.len().div_ceil(2) } else { linhas.len() };
@@ -527,12 +539,12 @@ fn quebrar_personalizado(e: &Elemento, texto: &str, primeira: f32, resto: f32) -
     let mut espaco = None;
     let mut abre = true;
     for (i, c) in texto.char_indices() {
-        if c == '\n' {
+        if c == '\n' || c == QUEBRA_DE_LINHA {
             linhas.push((texto[inicio..i].to_string(), abre));
-            inicio = i + 1;
+            inicio = i + c.len_utf8();
             largura = 0.0;
             espaco = None;
-            abre = true;
+            abre = c == '\n';
             continue;
         }
         if c.is_whitespace() {

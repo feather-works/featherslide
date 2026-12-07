@@ -160,7 +160,7 @@ fn grade_da_tabela(t: &No, grade: &mut Vec<Vec<String>>, mescladas: &mut Vec<[us
                     if rs * cs > 1 && linha.len() < COLUNAS_MAX {
                         mescladas.push([grade.len(), linha.len(), rs, cs]);
                     }
-                    let texto = if c.nome == "table:table-cell" { c.filhos("text:p").map(texto_do_paragrafo).collect::<Vec<_>>().join("\n") } else { String::new() };
+                    let texto = if c.nome == "table:table-cell" { c.filhos("text:p").map(|p| texto_do_paragrafo(p).replace(featherslide_core::quadro::QUEBRA_DE_LINHA, "\n")).collect::<Vec<_>>().join("\n") } else { String::new() };
                     let vezes = c.attr("table:number-columns-repeated").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1).clamp(1, 64);
                     linha.extend(std::iter::repeat_n(texto, vezes.min(COLUNAS_MAX - linha.len())));
                     if linha.len() >= COLUNAS_MAX {
@@ -190,7 +190,7 @@ fn texto_do_paragrafo(p: &No) -> String {
             // Teto: `text:c="1e12"` num arquivo de poucos kB pedia memória sem fim.
             "text:s" => s.push_str(&" ".repeat(f.num("text:c").map_or(1, |n| n.clamp(0.0, 1000.0) as usize))),
             "text:tab" => s.push('\t'),
-            "text:line-break" => s.push('\n'),
+            "text:line-break" => s.push(featherslide_core::quadro::QUEBRA_DE_LINHA),
             _ => {}
         }
     }

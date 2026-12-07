@@ -2320,6 +2320,12 @@ impl FeatherSlideApp {
                                 let _ = self.sessao.texto_digitar(id, &self.texto_edicao);
                             }
                         }
+                        // Shift+Enter quebra a linha sem abrir parágrafo (como no PowerPoint: sem o espaço entre parágrafos).
+                        Key::Named(Named::Enter) if modifiers.shift_key() => {
+                            let quebra = featherslide_core::quadro::QUEBRA_DE_LINHA.to_string();
+                            cursor::substituir(&mut self.texto_edicao, &mut self.cursor_edicao, self.ancora_edicao.take(), &quebra);
+                            let _ = self.sessao.texto_digitar(id, &self.texto_edicao);
+                        }
                         Key::Named(Named::Enter) => {
                             cursor::substituir(&mut self.texto_edicao, &mut self.cursor_edicao, self.ancora_edicao.take(), "\n");
                             let cru = (self.texto_edicao.clone(), self.cursor_edicao);
@@ -6780,6 +6786,20 @@ mod testes_do_app {
         tecla(&mut app, N(ArrowRight), None, false);
         assert_eq!(app.sessao.atual(), 0);
         assert_eq!(app.sessao.slide().elementos.last().unwrap().x, 101.0);
+    }
+
+    /// Shift+Enter quebra a linha no mesmo parágrafo; Enter abre outro.
+    #[test]
+    fn shift_enter_quebra_a_linha_sem_abrir_paragrafo() {
+        use pelicano::Key::Named as N;
+        let mut app = FeatherSlideApp::default();
+        let id = app.sessao.apresentacao().slides[0].elementos[0].id;
+        app.sessao.texto_definir(id, "um").unwrap();
+        (app.editando_id, app.texto_edicao, app.cursor_edicao) = (Some(id), "um".into(), 2);
+        let _ = app.update(Mensagem::Teclado(Event::Key { key: N(NamedKey::Enter), text: None, modifiers: Modifiers::SHIFT, pressed: true }));
+        tecla(&mut app, N(NamedKey::Enter), None, false);
+        let texto = &app.sessao.slide().elementos.iter().find(|e| e.id == id).unwrap().texto;
+        assert_eq!(texto, &format!("um{}\n", featherslide_core::quadro::QUEBRA_DE_LINHA));
     }
 
     #[test]

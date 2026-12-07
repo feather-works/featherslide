@@ -1050,3 +1050,22 @@ fn pptx_campo_sozinho_leva_o_proprio_tamanho() {
     let e = ap.slides[0].elementos.iter().find(|e| e.texto == "1").unwrap();
     assert!((e.estilo.tamanho - 9.0).abs() < 0.2, "{}", e.estilo.tamanho);
 }
+
+/// A quebra de linha dentro do parágrafo (`a:br`) continua o parágrafo: abre como `QUEBRA_DE_LINHA`, a linha de
+/// baixo não ganha o espaço entre parágrafos (o "aula" saía com as linhas espalhadas) e volta ao `.pptx` como `a:br`.
+#[test]
+fn pptx_quebra_de_linha_continua_o_paragrafo() {
+    use featherslide_core::quadro::{self, Dicas, QUEBRA_DE_LINHA};
+    let par = r#"<a:pPr><a:spcAft><a:spcPts val="2000"/></a:spcAft></a:pPr><a:r><a:rPr lang="pt-BR"/><a:t>linha um</a:t></a:r><a:br><a:rPr lang="pt-BR"/></a:br><a:r><a:rPr lang="pt-BR"/><a:t>linha dois</a:t></a:r>"#;
+    let ap = pptx::ler(&pptx_com_formas_soltas("", &caixa_solta(3, 2_000_000, par))).unwrap();
+    let e = ap.slides[0].elementos.iter().find(|e| e.texto.starts_with("linha um")).unwrap();
+    assert_eq!(e.texto, format!("linha um{QUEBRA_DE_LINHA}linha dois"));
+    let q = quadro::quadro(&ap.slides[0], (960.0, 720.0), 1, &Dicas::default(), true);
+    let d = q.elementos.iter().find(|d| d.id == e.id).unwrap();
+    assert_eq!(d.linhas.len(), 2);
+    // Uma entrelinha só entre elas, sem os 20 pt de depois do parágrafo.
+    assert!(d.linhas[1].y - d.linhas[0].y < d.tamanho * 1.5, "{} {}", d.linhas[0].y, d.linhas[1].y);
+    assert_eq!(d.linhas[0].paragrafo, d.linhas[1].paragrafo);
+    let de_volta = pptx::ler(&pptx::gravar::gravar(&ap, "").unwrap().bytes).unwrap();
+    assert!(de_volta.slides[0].elementos.iter().any(|x| x.texto == e.texto));
+}

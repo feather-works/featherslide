@@ -84,7 +84,7 @@ fn texto_do_paragrafo(p: &No, niveis: &[&No], numero: usize) -> String {
                 // shortcut: caixa alta vira o próprio texto em maiúsculas (editar mostra maiúsculas); guardar a opção se pedirem.
                 if cap == Some("all") { s.push_str(&t.to_uppercase()) } else { s.push_str(t) }
             }
-            "a:br" => s.push('\n'),
+            "a:br" => s.push(featherslide_core::quadro::QUEBRA_DE_LINHA),
             _ => {}
         }
     }

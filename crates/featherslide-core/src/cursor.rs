@@ -162,8 +162,8 @@ fn inicios(t: &str, linhas: &[LinhaDeTexto]) -> Vec<usize> {
     for l in linhas {
         if l.texto.is_empty() {
             // Linha em branco: fica logo depois de uma quebra.
-            if t[pos..].starts_with('\n') {
-                pos += 1;
+            if let Some(q) = t[pos..].chars().next().filter(|c| *c == '\n' || *c == crate::quadro::QUEBRA_DE_LINHA) {
+                pos += q.len_utf8();
             }
             v.push(pos);
         } else if let Some(off) = t[pos..].find(&l.texto) {

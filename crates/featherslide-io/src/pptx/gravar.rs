@@ -183,8 +183,14 @@ fn corpo(e: &Elemento, escala: f32) -> String {
     let paragrafos: Vec<&str> = if e.texto.is_empty() { vec![""] } else { e.texto.split('\n').collect() };
     for p in paragrafos {
         let _ = write!(s, r#"<a:p><a:pPr algn="{algn}"{recuos}>{entrelinha}{espacos}</a:pPr>"#);
-        if !p.is_empty() {
-            let _ = write!(s, r#"<a:r><a:rPr{rpr}>{dentro}</a:rPr><a:t>{}</a:t></a:r>"#, esc(p));
+        // A quebra de linha dentro do parágrafo vai como `a:br` (o PowerPoint não põe o espaço do parágrafo).
+        for (i, linha) in p.split(featherslide_core::quadro::QUEBRA_DE_LINHA).enumerate() {
+            if i > 0 {
+                let _ = write!(s, r#"<a:br><a:rPr{rpr}>{dentro}</a:rPr></a:br>"#);
+            }
+            if !linha.is_empty() {
+                let _ = write!(s, r#"<a:r><a:rPr{rpr}>{dentro}</a:rPr><a:t>{}</a:t></a:r>"#, esc(linha));
+            }
         }
         let _ = write!(s, r#"<a:endParaRPr{rpr}/></a:p>"#);
     }
