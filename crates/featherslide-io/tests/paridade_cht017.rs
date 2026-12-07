@@ -15,6 +15,7 @@ const NOMES: [&str; 4] = ["colunas", "barras", "linhas", "pizza"];
 fn legado(tipo: &str) -> Elemento {
     let g = GraficoLegado {
         tipo: tipo.into(),
+        cores: Vec::new(),
         titulo: "Vendas 2026".into(),
         grade: vec![
             vec!["".into(), "Receita".into(), "Meta".into()],

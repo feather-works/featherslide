@@ -478,13 +478,15 @@ fn grafico_xml(e: &Elemento) -> String {
         featherslide_core::dados::Empilhar::Cem => "percentStacked",
     };
     let dispersao = base == "dispersao";
+    // A cor do arquivo (veio do .pptx) ou a da paleta; sem o `#`, como pede o `srgbClr`.
+    let cor_de = |i: usize| g.cores.get(i).filter(|c| !c.is_empty()).map_or_else(|| CORES_SERIES[i % CORES_SERIES.len()].to_string(), |c| c.trim_start_matches('#').to_string());
     let mut series = String::new();
     for (s, nome) in nomes.iter().enumerate() {
-        let cor = CORES_SERIES[s % CORES_SERIES.len()];
+        let cor = cor_de(s);
         let _ = write!(series, r#"<c:ser><c:idx val="{s}"/><c:order val="{s}"/><c:tx><c:v>{}</c:v></c:tx>"#, esc(nome));
         if pizza {
             for (c, _) in cats.iter().enumerate() {
-                let cor = CORES_SERIES[c % CORES_SERIES.len()];
+                let cor = cor_de(c);
                 let _ = write!(series, r#"<c:dPt><c:idx val="{c}"/><c:bubble3D val="0"/><c:spPr><a:solidFill><a:srgbClr val="{cor}"/></a:solidFill></c:spPr></c:dPt>"#);
             }
         } else if dispersao {

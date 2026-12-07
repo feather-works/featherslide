@@ -967,3 +967,28 @@ fn pptx_leva_e_traz_o_espacamento_entre_letras() {
     assert!((e.espacamento_letras - 3.0).abs() < 0.05, "{}", e.espacamento_letras);
     assert!(lida.slides[0].elementos.iter().filter(|e| e.texto != "TÉCNICO").all(|e| e.espacamento_letras == 0.0));
 }
+
+/// As cores das séries (e das fatias da pizza) vão ao `.pptx` e voltam ao abrir; sem cor, a paleta de sempre.
+#[test]
+fn pptx_leva_e_traz_as_cores_do_grafico() {
+    use featherslide_core::dados::{gravar_grafico, grafico_exemplo, ler_grafico};
+    for (tipo, cores) in [("colunas", vec!["#00843d".to_string(), "#ffc82f".to_string()]), ("pizza", vec!["#00843d".into(), String::new(), "#ffc82f".into()])] {
+        let mut s = featherslide_core::sessao::Sessao::default();
+        let mut g = grafico_exemplo(tipo);
+        g.cores = cores.clone();
+        s.slide_mut().elementos.push(featherslide_core::modelo::Elemento { id: 900, tipo: Tipo::Grafico, largura: 400.0, altura: 300.0, dados: gravar_grafico(&g), ..Default::default() });
+        let lido = pptx::ler(&pptx::gravar::gravar(s.apresentacao(), "").unwrap().bytes).unwrap();
+        let e = lido.slides[0].elementos.iter().find(|e| e.tipo == Tipo::Grafico).unwrap();
+        let volta = ler_grafico(e);
+        // O que não tinha cor vai com a da paleta: volta preenchido, as escolhidas ficam iguais.
+        for (i, c) in cores.iter().enumerate().filter(|(_, c)| !c.is_empty()) {
+            assert_eq!(&volta.cores[i], c, "{tipo} {:?}", volta.cores);
+        }
+        // E o desenho usa a cor do arquivo.
+        let prims = featherslide_core::dados::primitivas_grafico(e);
+        assert!(format!("{prims:?}").contains("#00843d"), "{tipo}");
+    }
+    // Gráfico antigo (sem o 3º campo): sem cores, e grava igual a antes.
+    let g = grafico_exemplo("colunas");
+    assert!(g.cores.is_empty() && !gravar_grafico(&g).contains(';'));
+}

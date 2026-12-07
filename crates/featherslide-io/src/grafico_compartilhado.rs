@@ -70,6 +70,14 @@ pub struct GraficoCompartilhadoSlide {
     pub grafico: Grafico,
     /// Rosca: o `grafico` é a pizza, desenhada com o furo do slide.
     pub rosca: bool,
+    /// As cores por índice (série; na pizza, fatia): as do arquivo e, onde não há, as da paleta.
+    pub paleta: Vec<Cor>,
+}
+
+/// A cor `i` do gráfico: a que veio do arquivo (`#rrggbb`) ou a da paleta do slide.
+fn cor_legada(g: &dados::Grafico, i: usize) -> Cor {
+    let hex = |c: &str, k: usize| u8::from_str_radix(&c[1 + 2 * k..3 + 2 * k], 16).ok();
+    g.cores.get(i).filter(|c| c.len() == 7).and_then(|c| Some(Cor::rgb(hex(c, 0)?, hex(c, 1)?, hex(c, 2)?))).unwrap_or(CORES_SLIDE[i % CORES_SLIDE.len()])
 }
 
 impl GraficoCompartilhadoSlide {
@@ -94,7 +102,7 @@ impl GraficoCompartilhadoSlide {
     /// originais do FeatherSlide. Não aplica translação nem rotação ao slide.
     pub fn cena(&self) -> Result<Cena, ErroAdaptacaoGrafico> {
         let aparencia = AparenciaGrafico {
-            paleta: CORES_SLIDE.to_vec(),
+            paleta: self.paleta.clone(),
             // A rosca do slide tem furo de 55 % do raio: anel de 45 %.
             pizza: self.rosca.then(|| feather_charts::EstiloPizza { espessura_anel: Some(0.45), ..Default::default() }),
             ..Default::default()
@@ -228,7 +236,7 @@ pub fn converter_grafico(g: &GraficoLegado) -> Result<Grafico, ErroAdaptacaoGraf
         series.push(Serie {
             nome,
             valores,
-            cor: CORES_SLIDE[i % CORES_SLIDE.len()],
+            cor: cor_legada(g, i),
         });
     }
     let resultado = Grafico {
@@ -270,6 +278,7 @@ pub fn converter_elemento(e: &Elemento) -> Result<GraficoCompartilhadoSlide, Err
         rotacao: e.rotacao,
         grafico: g,
         rosca: legado.tipo == "rosca",
+        paleta: (0..legado.cores.len().max(CORES_SLIDE.len())).map(|i| cor_legada(&legado, i)).collect(),
     })
 }
 
@@ -331,7 +340,7 @@ mod testes {
     #[test]
     fn nome_cor_valor_categoria_e_ordem_preservados() {
         let g = GraficoLegado {
-            tipo: "colunas".into(), titulo: "Vendas X".into(),
+            tipo: "colunas".into(), titulo: "Vendas X".into(), cores: Vec::new(),
             grade: vec![
                 vec!["".into(), "Real".into(), "Meta".into()],
                 vec!["Janeiro".into(), "12,5".into(), "20".into()],
@@ -371,7 +380,7 @@ mod testes {
     #[test]
     fn pizza_antiga_usa_primeira_serie_e_fatias_zero_nao_quebram() {
         let g = GraficoLegado {
-            tipo: "pizza".into(), titulo: String::new(),
+            tipo: "pizza".into(), titulo: String::new(), cores: Vec::new(),
             grade: vec![
                 vec!["".into(), "Quantidade".into(), "Ignorada".into()],
                 vec!["A".into(), "10".into(), "100".into()],
@@ -393,7 +402,7 @@ mod testes {
         e.tipo = TipoElemento::Grafico;
         e.largura = f32::NAN;
         assert_eq!(converter_elemento(&e), Err(ErroAdaptacaoGrafico::DimensaoInvalida));
-        let g = GraficoLegado { tipo: "radar".into(), titulo: String::new(),
+        let g = GraficoLegado { tipo: "radar".into(), titulo: String::new(), cores: Vec::new(),
             grade: vec![vec!["".into(), "A".into()], vec!["B".into(), "1".into()]] };
         assert_eq!(converter_grafico(&g), Err(ErroAdaptacaoGrafico::TipoNaoSuportado));
         let mut g = dados::grafico_exemplo("colunas");

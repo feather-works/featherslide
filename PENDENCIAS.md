@@ -26,7 +26,7 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   substituta), mas o PowerPoint já gravou o encolhimento dele (`fontScale`, que o leitor aplica). Subtítulos do "petro"
   (slides 4 e 7) abrem menores que no LibreOffice. Pede uma marca por elemento ("encolhimento do arquivo", no `.fsdz`)
   apagada quando o texto muda. Uma linha só já não encolhe (07/12).
-- **Fidelidade do "petro" (07/12):** gráficos sem as cores das séries; tabela sem o estilo próprio (1ª coluna em
+- **Fidelidade do "petro" (07/12):** gráficos já com a cor de cada série e fatia (07/12), mas sem a cor por barra (`c:dPt` fora da pizza) nem degradê; tabela sem o estilo próprio (1ª coluna em
   negrito, valores verdes); caixa com dois estilos (título + rótulo miúdo) fica com um; marcadores sem cor própria.
 - **Conferir com clique real:** se os menus Design → Substituir fonte e Revisão → Acessibilidade abrem logo abaixo do
   botão (na captura saem na posição de reserva, porque o menu abre antes de medir o botão). Em 07/12 a tela estava em uso.

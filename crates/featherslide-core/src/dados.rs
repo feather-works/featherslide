@@ -100,6 +100,14 @@ pub struct Grafico {
     pub tipo: String,
     pub titulo: String,
     pub grade: Grade,
+    /// A cor de cada série (na pizza e na rosca, de cada fatia), `#rrggbb`; vazia = a da paleta. Vem do `.pptx`;
+    /// fica no 3º campo do cabeçalho de `dados`, separada por `;` (arquivo antigo: sem o campo, a paleta de sempre).
+    pub cores: Vec<String>,
+}
+
+/// Uma cor `#rrggbb` que dá para pintar.
+fn cor_valida(c: &str) -> bool {
+    c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 pub fn ler_grafico(e: &Elemento) -> Grafico {
@@ -107,11 +115,17 @@ pub fn ler_grafico(e: &Elemento) -> Grafico {
     let cabeca = if linhas.is_empty() { Vec::new() } else { linhas.remove(0) };
     let tipo = cabeca.first().cloned().filter(|t| !t.is_empty()).unwrap_or_else(|| "colunas".into());
     let titulo = cabeca.get(1).cloned().unwrap_or_default();
-    Grafico { tipo, titulo, grade: retangular(linhas) }
+    // Até 256 cores; a que não é `#rrggbb` fica vazia (vale a da paleta), sem tirar as outras do lugar.
+    let cores = cabeca.get(2).map_or_else(Vec::new, |c| c.split(';').take(256).map(|c| if cor_valida(c) { c.to_string() } else { String::new() }).collect());
+    Grafico { tipo, titulo, grade: retangular(linhas), cores }
 }
 
 pub fn gravar_grafico(g: &Grafico) -> String {
-    let mut tudo = vec![vec![g.tipo.clone(), g.titulo.clone()]];
+    let mut cabeca = vec![g.tipo.clone(), g.titulo.clone()];
+    if g.cores.iter().any(|c| !c.is_empty()) {
+        cabeca.push(g.cores.join(";"));
+    }
+    let mut tudo = vec![cabeca];
     tudo.extend(g.grade.iter().cloned());
     codificar(&tudo)
 }
@@ -139,7 +153,7 @@ pub fn grafico_exemplo(tipo: &str) -> Grafico {
     } else {
         vec![s(&["", "Série 1", "Série 2"]), s(&["Categoria 1", "40", "28"]), s(&["Categoria 2", "55", "42"]), s(&["Categoria 3", "35", "60"]), s(&["Categoria 4", "70", "50"])]
     };
-    Grafico { tipo: tipo.into(), titulo: titulo.into(), grade }
+    Grafico { tipo: tipo.into(), titulo: titulo.into(), grade, cores: Vec::new() }
 }
 
 // ------------------------------------------------------------------ tabela
@@ -519,6 +533,9 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
     let fundo = if e.preenchimento.is_empty() { "#ffffff" } else { e.preenchimento.as_str() };
     let borda = if e.contorno.is_empty() { "#dadce0" } else { e.contorno.as_str() };
     let mut p = vec![ret(x, y, w, h, fundo, borda, 1.0)];
+    // A cor da série `i` (na pizza e na rosca, da fatia): a do arquivo ou a da paleta.
+    let cores = &g.cores;
+    let cor_de = |i: usize| -> &str { cores.get(i).map(String::as_str).filter(|c| !c.is_empty()).unwrap_or(CORES[i % CORES.len()]) };
 
     let cats: Vec<&str> = g.grade.iter().skip(1).map(|l| l[0].as_str()).collect();
     let series: Vec<&str> = g.grade[0].iter().skip(1).map(String::as_str).collect();
@@ -557,7 +574,7 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
     let desenhar_legenda = |p: &mut Vec<Primitiva>, nomes: &[&str], x0: f32, y0: f32, vertical: bool, largura: f32| {
         let mut cx = x0;
         for (i, n) in nomes.iter().enumerate() {
-            let cor = CORES[i % CORES.len()];
+            let cor = cor_de(i);
             let nome = caber(n, 11.0, largura.min(110.0));
             if vertical {
                 p.push(ret(x0, y0 + i as f32 * 20.0 - 5.0, 10.0, 10.0, cor, "", 0.0));
@@ -590,7 +607,7 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
                 v += passo_x;
             }
             for s in 0..series.len() {
-                let cor = CORES[s % CORES.len()];
+                let cor = cor_de(s);
                 for (c, vx) in xs.iter().enumerate() {
                     let (qx, qy) = (px + pw * vx / topo_x, py + ph - ph * valor(c, s) / topo);
                     p.push(Primitiva::Setor { cx: qx, cy: qy, r: 4.5, de: 0.0, ate: 359.99, preenchimento: cor.into(), contorno: "#ffffff".into(), espessura: 1.0 });
@@ -626,7 +643,7 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
                 p.push(texto(lx, ly, 11.0, CINZA, false, alinh, &caber(cat, 11.0, 90.0)));
             }
             for s in 0..series.len() {
-                let cor = CORES[s % CORES.len()];
+                let cor = cor_de(s);
                 let mut pontos: Vec<[f32; 2]> = (0..cats.len()).map(|c| ponto(c, valor(c, s) / topo)).collect();
                 p.push(Primitiva::Poligono { pontos: pontos.clone(), preenchimento: mistura_branco(cor, 0.7) });
                 pontos.push(pontos[0]);
@@ -658,7 +675,7 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
                 }
                 let varre = 360.0 * v / total;
                 let (de, ate) = (inicio.rem_euclid(360.0), (inicio + varre).rem_euclid(360.0));
-                let cor = CORES[c % CORES.len()];
+                let cor = cor_de(c);
                 if varre >= 359.9 {
                     p.push(Primitiva::Setor { cx, cy, r, de: 0.0, ate: 359.99, preenchimento: cor.into(), contorno: "#ffffff".into(), espessura: 1.5 });
                 } else {
@@ -698,7 +715,7 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
                 for s in 0..series.len() {
                     let (de, ate) = faixa(c, s);
                     let fila = if modo == Empilhar::Nao { s } else { 0 };
-                    p.push(ret(px + pw * de / topo, gy + gh * 0.15 + fila as f32 * bh, pw * (ate - de) / topo, bh, CORES[s % CORES.len()], "", 0.0));
+                    p.push(ret(px + pw * de / topo, gy + gh * 0.15 + fila as f32 * bh, pw * (ate - de) / topo, bh, cor_de(s), "", 0.0));
                 }
             }
             p.push(Primitiva::Linha { x1: px, y1: py, x2: px, y2: py + ph, cor: CINZA.into(), espessura: 1.0 });
@@ -727,7 +744,7 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
                 // série fica na frente (as de trás aparecem acima dela).
                 // Empilhada: cada faixa vai da linha de cima da anterior até a sua, sem transparência.
                 for s in 0..series.len() {
-                    let cor = CORES[s % CORES.len()];
+                    let cor = cor_de(s);
                     let em = |c: usize, v: f32| [px + c as f32 * gw + gw / 2.0, py + ph - ph * v / topo];
                     let pontos: Vec<[f32; 2]> = (0..cats.len()).map(|c| em(c, faixa(c, s).1)).collect();
                     let mut poligono = pontos.clone();
@@ -738,7 +755,7 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
                 }
             } else if tipo == "linhas" {
                 for s in 0..series.len() {
-                    let cor = CORES[s % CORES.len()];
+                    let cor = cor_de(s);
                     let pontos: Vec<[f32; 2]> = (0..cats.len()).map(|c| [px + c as f32 * gw + gw / 2.0, py + ph - ph * valor(c, s) / topo]).collect();
                     p.push(Primitiva::Poli { pontos: pontos.clone(), cor: cor.into(), espessura: 2.5 });
                     for q in pontos {
@@ -754,7 +771,7 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
                         let altura = ph * (ate - de) / topo;
                         let fila = if modo == Empilhar::Nao { s } else { 0 };
                         let bx = px + c as f32 * gw + gw * 0.15 + fila as f32 * bw;
-                        p.push(ret(bx, py + ph - ph * ate / topo, bw, altura, CORES[s % CORES.len()], "", 0.0));
+                        p.push(ret(bx, py + ph - ph * ate / topo, bw, altura, cor_de(s), "", 0.0));
                         if series.len() == 1 && cats.len() <= 8 {
                             p.push(texto(bx + bw / 2.0, py + ph - altura - 8.0, 10.0, CINZA, false, "c", &formatar(valor(c, s))));
                         }

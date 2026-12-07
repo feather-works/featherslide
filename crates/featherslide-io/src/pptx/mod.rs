@@ -854,6 +854,26 @@ impl Leitor<'_> {
                 l.truncate(2);
             }
         }
+        // As cores do arquivo: de cada série (`c:spPr`; na linha, a do traço) ou, na pizza e na rosca, de cada fatia (`c:dPt`).
+        let cor = |sp: Option<&No>, linha: bool| -> String {
+            let traco = || sp.and_then(|p| p.filho("a:ln")).and_then(|l| ctx.tema.preenchimento(l));
+            // Degradê (a área do "petro"): a primeira cor, como nas formas.
+            let cheia = || sp.and_then(|p| ctx.tema.preenchimento(p).or_else(|| ctx.tema.gradiente(p).and_then(|g| g.pontos.first().map(|p| p.cor.clone()))));
+            // Sem a transparência (`#rrggbbaa`): o gráfico pinta a cor cheia.
+            (if linha { traco().or_else(cheia) } else { cheia().or_else(traco) }).map(|c| c.chars().take(7).collect()).unwrap_or_default()
+        };
+        let cores: Vec<String> = if tipo == "pizza" || tipo == "rosca" {
+            let mut v = vec![String::new(); linhas];
+            for d in series[0].filhos("c:dPt") {
+                if let Some(i) = d.filho("c:idx").and_then(|i| i.num("val")).map(|i| i as usize).filter(|i| *i < linhas) {
+                    v[i] = cor(d.filho("c:spPr"), false);
+                }
+            }
+            v
+        } else {
+            let linha = matches!(tipo.as_str(), "linhas" | "radar" | "dispersao");
+            series.iter().map(|s| cor(s.filho("c:spPr"), linha)).collect()
+        };
         let titulo = grafico.caminho(&["c:title", "c:tx", "c:rich"]).map(texto_rico).unwrap_or_default();
         let preenchimento = raiz.filho("c:spPr").and_then(|p| ctx.tema.preenchimento(p)).unwrap_or_default();
         Some(Elemento {
@@ -865,7 +885,7 @@ impl Leitor<'_> {
             largura: w,
             altura: h,
             preenchimento,
-            dados: gravar_grafico(&Grafico { tipo, titulo, grade }),
+            dados: gravar_grafico(&Grafico { tipo, titulo, grade, cores }),
             ..Elemento::default()
         })
     }
