@@ -129,7 +129,7 @@
    "texto": {
     "titulo": "Texto",
     "corpo": [
-     "Doble clic en un cuadro (o Enter con él seleccionado) para escribir. Esc o un clic fuera terminan.",
+     "Doble clic en un cuadro (o Enter con él seleccionado) para escribir. Esc o un clic fuera terminan. Shift+Enter corta la línea sin abrir un párrafo.",
      "• Los cuadros vacíos del diseño muestran una pista en gris que no aparece en la presentación.",
      "• Fuente, tamaño, color, negrita, cursiva, subrayado y alineación se aplican a todo el texto del cuadro seleccionado.",
      "• El salto de línea usa el ancho real de las letras (Liberation Sans/Arial y Liberation Serif/Times, las mismas del PDF): el texto cae en las mismas líneas en pantalla y en el PDF."
