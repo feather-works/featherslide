@@ -152,6 +152,16 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   ao inserir; pirâmide, Venn, matriz, relações, imagens e comparação não). Reorganizar usa o lugar atual do diagrama.
   Forma de grupo também encolhe a letra para a palavra mais larga caber (não quebra no meio). Foto: `diagrama_mais`.
   Pendências do loop em `PENDENCIAS.md`.
+  07/12: setas de `#CON` feitas de retas vão ao `.pptx` como `p:cxnSp` presas às formas (`gravar::conector_reto`: acha
+  giro + espelhos que levam `straightConnector1`/`bentConnector2/3/4` aos pontos; pontas como marcas `⟦CXN…⟧` que
+  `ligar_conectores` troca por `stCxn`/`endCxn` com o lado mais perto, `ponto_de_ligacao` só para rect/roundRect/diamond/
+  ellipse/documento/placa); o leitor desenha `bentConnector2/3/4` como caminho (`mod.rs::conector_dobrado`; abria reto).
+  `.pptx` exportado leva `ap.fontes` como `.fntdata` EOT 2.1 sem compressão (`fontes::para_eot`/`gravar`; `fsType`
+  restrita fica de fora; o LibreOffice lê). Design → Substituir fonte (`Sessao::fontes_usadas`/`fonte_substituir` em
+  `busca.rs`; menu `MenuFonte::Substituir`). Revisão → Acessibilidade (`core/src/acessibilidade.rs`: sem título, foto sem
+  ALT, contraste WCAG; menu `MenuFonte::Acessibilidade`, clicar = `AcessibilidadeIr`). Fotos: `FEATHERSLIDE_CAPTURAR_ABA=design
+  FEATHERSLIDE_CAPTURAR_MENU=substituir` / `ABA=revisao MENU=acessibilidade` (a captura abre o menu antes de medir o botão:
+  sai na posição de reserva). PDF de conferência: `examples/zz_pdf_tmp.rs` não aplica o recorte das fotos (o app aplica).
   **Lançamento sai como v0.5.0** (o usuário vetou 1.0.0 em 02/12); notas em `pacote/notas-0.5.0.md`.
 - **Texto que passa da caixa (30/11/2026, no `main`):** nas caixas do layout (título, subtítulo, corpo) a letra encolhe até
   caber, como o "reduzir texto ao ultrapassar" do PowerPoint (`quadro::escala_do_texto`, mínimo 40 %, passos de 2,5 %). Só no
