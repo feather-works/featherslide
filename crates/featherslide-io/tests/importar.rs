@@ -992,3 +992,18 @@ fn pptx_leva_e_traz_as_cores_do_grafico() {
     let g = grafico_exemplo("colunas");
     assert!(g.cores.is_empty() && !gravar_grafico(&g).contains(';'));
 }
+
+/// As opções de estilo da tabela (`a:tblPr`: faixas, 1ª coluna, totais) e a letra das células voltam ao abrir.
+/// Antes, tabela sem `bandRow` abria com linhas alternadas e a letra das células caía na padrão.
+#[test]
+fn pptx_tabela_volta_com_as_opcoes_e_a_fonte() {
+    use featherslide_core::dados::{gravar_tabela, opcoes_tabela};
+    let mut s = featherslide_core::sessao::Sessao::default();
+    let mut e = featherslide_core::modelo::Elemento { id: 900, tipo: Tipo::Tabela, largura: 400.0, altura: 120.0, ajustes: vec![0.0, 1.0, 0.0], dados: gravar_tabela(&vec![vec!["A".into(), "B".into()], vec!["1".into(), "2".into()]]), ..Default::default() };
+    e.estilo.fonte = "Barlow".into();
+    s.slide_mut().elementos.push(e);
+    let lido = pptx::ler(&pptx::gravar::gravar(s.apresentacao(), "").unwrap().bytes).unwrap();
+    let t = lido.slides[0].elementos.iter().find(|e| e.tipo == Tipo::Tabela).unwrap();
+    assert_eq!(opcoes_tabela(t), [false, true, false]);
+    assert_eq!(t.estilo.fonte, "Barlow");
+}

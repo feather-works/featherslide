@@ -442,7 +442,7 @@ pub fn primitivas_tabela(e: &Elemento) -> Vec<Primitiva> {
             let negrito = est.negrito || destaque || (primeira_coluna && c == 0);
             let cor_texto = if destaque && cor_escura(cabecalho) { "#ffffff" } else { est.cor.as_str() };
             let util = (cw - 2.0 * MARGEM_CELULA).max(est.tamanho);
-            let mut linhas: Vec<String> = celula.split('\n').flat_map(|par| medida::quebrar(par, est.tamanho, negrito, util)).collect();
+            let mut linhas: Vec<String> = celula.split('\n').flat_map(|par| medida::quebrar_na_fonte(par, est.tamanho, negrito, false, &est.fonte, util)).collect();
             let cabem = ((rh / (est.tamanho * PASSO)).floor() as usize).max(1);
             linhas.truncate(cabem);
             let k = linhas.len() as f32;

@@ -1346,7 +1346,8 @@ fn pintar_primitivas(f: &mut Renderer, el: &ElementoDesenhado, ox: f32, oy: f32,
             }
             Primitiva::Texto { x, y, tamanho, cor: c, negrito, alinh, texto } => {
                 let Some(c) = cor(c) else { continue };
-                let (tamanho, fonte) = ((tamanho * escala).max(1.0), Font { weight: if *negrito { 700 } else { 400 }, ..Font::DEFAULT });
+                // A letra do elemento (a da tabela vinda do .pptx, por exemplo), com o negrito de cada peça.
+                let (tamanho, fonte) = ((tamanho * escala).max(1.0), Font { weight: if *negrito { 700 } else { 400 }, italic: false, ..fonte_do_elemento(el) });
                 // Âncora no meio da altura e, conforme `alinh`, à esquerda, no centro ou à direita.
                 let medida = f.measure(texto, tamanho, fonte, None);
                 let recuo = match *alinh { "c" => medida.width / 2.0, "d" => medida.width, _ => 0.0 };

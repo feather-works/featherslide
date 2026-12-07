@@ -754,6 +754,16 @@ impl Leitor<'_> {
         if let Some(sz) = sz {
             estilo.tamanho = (sz / 100.0) as f32 * self.escala;
         }
+        // A letra das células (a primeira com nome; "+mn-lt" e afins são do tema e ficam na nossa).
+        let mut latinas = Vec::new();
+        tbl.todos("a:latin", &mut latinas);
+        if let Some(fonte) = latinas.into_iter().filter_map(|l| l.attr("typeface")).find(|f| !f.is_empty() && !f.starts_with('+')) {
+            estilo.fonte = fonte.into();
+        }
+        // Faixas, 1ª coluna e totais (`a:tblPr`): sem `bandRow` a tabela não tem linhas alternadas.
+        let tbl_pr = tbl.filho("a:tblPr");
+        let opcao = |a: &str| f32::from(u8::from(tbl_pr.is_some_and(|p| matches!(p.attr(a), Some("1" | "true")))));
+        let opcoes = [opcao("bandRow"), opcao("firstCol"), opcao("lastRow")];
         // As larguras das colunas (`a:gridCol`) e as alturas das linhas (`a:tr h`), depois das opções de
         // estilo padrão; todas iguais, ficam de fora.
         let larguras: Vec<f32> = tbl.filho("a:tblGrid").map_or(Vec::new(), |g| g.filhos("a:gridCol").filter_map(|c| c.num("w")).map(|w| w as f32).collect());
@@ -763,7 +773,13 @@ impl Leitor<'_> {
         let desiguais = |v: &[f32]| v.iter().any(|w| (w - v[0]).abs() > 1.0);
         let larguras = if validas(&larguras, colunas) { larguras } else { vec![1.0; colunas] };
         let alturas = if validas(&alturas, grade.len()) && desiguais(&alturas) { alturas } else { Vec::new() };
-        let ajustes = if desiguais(&larguras) || !alturas.is_empty() { [1.0, 0.0, 0.0].into_iter().chain(larguras).chain(alturas).collect() } else { Vec::new() };
+        let ajustes = if desiguais(&larguras) || !alturas.is_empty() {
+            opcoes.into_iter().chain(larguras).chain(alturas).collect()
+        } else if opcoes != [1.0, 0.0, 0.0] {
+            opcoes.to_vec()
+        } else {
+            Vec::new()
+        };
         Some(Elemento {
             id: self.novo_id(),
             tipo: Tipo::Tabela,

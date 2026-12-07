@@ -424,6 +424,7 @@ fn tabela(e: &Elemento, id: usize) -> String {
         for (c, celula) in linha.iter().enumerate() {
             let cor = cor_de(destaque);
             let negrito = if est.negrito || destaque || (primeira_coluna && c == 0) { r#" b="1""# } else { "" };
+            let fonte = if est.fonte.is_empty() { String::new() } else { format!(r#"<a:latin typeface="{}"/>"#, esc(&est.fonte)) };
             let rpr = format!(r#" lang="pt-BR" sz="{}"{negrito}"#, (est.tamanho * 100.0).round().clamp(100.0, 400_000.0) as i64);
             // Mesclagem como o PowerPoint: a dona leva gridSpan/rowSpan, as cobertas hMerge/vMerge.
             let (dr, dc) = featherslide_core::dados::dona(&g, r, c);
@@ -441,7 +442,7 @@ fn tabela(e: &Elemento, id: usize) -> String {
             for p in celula.split('\n') {
                 let _ = write!(t, r#"<a:p><a:pPr algn="{algn}"/>"#);
                 if !p.is_empty() {
-                    let _ = write!(t, r#"<a:r><a:rPr{rpr}>{cor}</a:rPr><a:t>{}</a:t></a:r>"#, esc(p));
+                    let _ = write!(t, r#"<a:r><a:rPr{rpr}>{cor}{fonte}</a:rPr><a:t>{}</a:t></a:r>"#, esc(p));
                 }
                 t.push_str("</a:p>");
             }
