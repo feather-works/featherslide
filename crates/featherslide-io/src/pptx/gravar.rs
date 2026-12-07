@@ -260,7 +260,7 @@ fn caminho(e: &Elemento, id: usize) -> Option<String> {
 
 /// Seta de um `#CON a b` (fluxograma, conector) feita de retas como conector de verdade (`p:cxnSp`): no PowerPoint
 /// ela acompanha a forma arrastada. Reta = `straightConnector1`; deitada e depois em pé = `bentConnector2`;
-/// deitada, em pé, deitada = `bentConnector3` (a dobra no `adj1`). As que começam em pé ficam como caminho. As pontas vão como marcas `⟦CXN st|end id x y⟧` que `ligar_conectores`
+/// deitada, em pé, deitada = `bentConnector3` (a dobra no `adj1`), e mais uma em pé = `bentConnector4`; as que começam em pé vão giradas (`rot`). As pontas vão como marcas `⟦CXN st|end id x y⟧` que `ligar_conectores`
 /// troca pelo `a:stCxn`/`a:endCxn` depois que se sabe o id de cada forma no slide.
 fn conector_reto(e: &Elemento, id: usize, segmentos: &[featherslide_core::vetores::Segmento]) -> Option<String> {
     use featherslide_core::vetores::Segmento;
@@ -276,19 +276,46 @@ fn conector_reto(e: &Elemento, id: usize, segmentos: &[featherslide_core::vetore
     if e.rotacao.rem_euclid(360.0) > 0.01 {
         return None;
     }
-    let igual = |a: f32, b: f32| (a - b).abs() < 0.01;
-    let deitada = |i: usize| igual(pts[i][1], pts[i + 1][1]);
-    let em_pe = |i: usize| igual(pts[i][0], pts[i + 1][0]);
+    // Acha o giro e os espelhos que levam a forma pronta do PowerPoint (na caixa dela, antes de girar) aos pontos.
+    // A caixa vai de uma ponta à outra; a dobra pode passar dela (laço que volta).
     let (p0, p1) = (pts[0], pts[pts.len() - 1]);
-    let (prst, ajuste) = match pts.len() {
-        2 => ("straightConnector1", String::new()),
-        3 if deitada(0) && em_pe(1) => ("bentConnector2", String::new()),
-        4 if deitada(0) && em_pe(1) && deitada(2) && !igual(p0[0], p1[0]) => {
-            let a = ((pts[1][0] - p0[0]) / (p1[0] - p0[0]) * 100_000.0).round() as i64;
-            ("bentConnector3", format!(r#"<a:gd name="adj1" fmla="val {a}"/>"#))
+    let ([x0, y0], [x1, y1]) = ([p0[0].min(p1[0]), p0[1].min(p1[1])], [p0[0].max(p1[0]), p0[1].max(p1[1])]);
+    let centro = [(x0 + x1) / 2.0, (y0 + y1) / 2.0];
+    let perto = |a: f32, b: f32| (a - b).abs() < 0.05;
+    let mut achado = None;
+    'busca: for giro in [0u32, 90, 180, 270] {
+        let (w, h) = if giro % 180 == 0 { (x1 - x0, y1 - y0) } else { (y1 - y0, x1 - x0) };
+        let (sen, cos) = (giro as f32).to_radians().sin_cos();
+        for (fh, fv) in [(false, false), (true, false), (false, true), (true, true)] {
+            let l: Vec<[f32; 2]> = pts
+                .iter()
+                .map(|p| {
+                    let (dx, dy) = (p[0] - centro[0], p[1] - centro[1]);
+                    let (u, v) = (dx * cos + dy * sen + w / 2.0, -dx * sen + dy * cos + h / 2.0);
+                    [if fh { w - u } else { u }, if fv { h - v } else { v }]
+                })
+                .collect();
+            let comeca = perto(l[0][0], 0.0) && perto(l[0][1], 0.0) && perto(l[l.len() - 1][0], w) && perto(l[l.len() - 1][1], h);
+            let forma = match l.len() {
+                2 if comeca => Some(("straightConnector1", String::new())),
+                3 if comeca && perto(l[1][0], w) && perto(l[1][1], 0.0) => Some(("bentConnector2", String::new())),
+                4 if comeca && w > 0.05 && perto(l[1][1], 0.0) && perto(l[2][0], l[1][0]) && perto(l[2][1], h) => {
+                    Some(("bentConnector3", format!(r#"<a:gd name="adj1" fmla="val {}"/>"#, (l[1][0] / w * 100_000.0).round() as i64)))
+                }
+                5 if comeca && w > 0.05 && h > 0.05 && perto(l[1][1], 0.0) && perto(l[2][0], l[1][0]) && perto(l[3][1], l[2][1]) && perto(l[3][0], w) => Some((
+                    "bentConnector4",
+                    format!(r#"<a:gd name="adj1" fmla="val {}"/><a:gd name="adj2" fmla="val {}"/>"#, (l[1][0] / w * 100_000.0).round() as i64, (l[2][1] / h * 100_000.0).round() as i64),
+                )),
+                _ => None,
+            };
+            if let Some(f) = forma {
+                achado = Some((f, giro, fh, fv, w, h));
+                break 'busca;
+            }
         }
-        _ => return None,
-    };
+    }
+    let ((prst, ajuste), giro, fh, fv, w, h) = achado?;
+    let rot = if giro > 0 { format!(r#" rot="{}""#, giro * 60_000) } else { String::new() };
     let flip = |v: bool, n: &str| if v { format!(r#" {n}="1""#) } else { String::new() };
     let pontas = if e.dados.lines().any(|l| l == "#SETA") { r#"<a:tailEnd type="triangle"/>"# } else { "" };
     let ln = match hex(&e.contorno) {
@@ -296,10 +323,10 @@ fn conector_reto(e: &Elemento, id: usize, segmentos: &[featherslide_core::vetore
         None => "<a:ln><a:noFill/></a:ln>".into(),
     };
     Some(format!(
-        r#"<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="{id}" name="Conector {id}"/><p:cNvCxnSpPr>⟦CXN st {a} {} {}⟧⟦CXN end {b} {} {}⟧</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm{}{}><a:off x="{}" y="{}"/><a:ext cx="{}" cy="{}"/></a:xfrm><a:prstGeom prst="{prst}"><a:avLst>{ajuste}</a:avLst></a:prstGeom>{ln}</p:spPr></p:cxnSp>"#,
+        r#"<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="{id}" name="Conector {id}"/><p:cNvCxnSpPr>⟦CXN st {a} {} {}⟧⟦CXN end {b} {} {}⟧</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm{rot}{}{}><a:off x="{}" y="{}"/><a:ext cx="{}" cy="{}"/></a:xfrm><a:prstGeom prst="{prst}"><a:avLst>{ajuste}</a:avLst></a:prstGeom>{ln}</p:spPr></p:cxnSp>"#,
         p0[0], p0[1], p1[0], p1[1],
-        flip(p1[0] < p0[0], "flipH"), flip(p1[1] < p0[1], "flipV"),
-        emu(p0[0].min(p1[0])), emu(p0[1].min(p1[1])), emu((p1[0] - p0[0]).abs()), emu((p1[1] - p0[1]).abs()),
+        flip(fh, "flipH"), flip(fv, "flipV"),
+        emu(centro[0] - w / 2.0), emu(centro[1] - h / 2.0), emu(w), emu(h),
     ))
 }
 

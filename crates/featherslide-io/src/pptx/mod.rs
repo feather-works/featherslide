@@ -249,7 +249,7 @@ fn nome_do_layout(layout: Option<&No>) -> &'static str {
 /// O tipo do FeatherSlide para uma geometria pronta do PowerPoint.
 pub(crate) fn tipo_da_forma(prst: &str, preenchida: bool) -> Tipo {
     match prst {
-        "line" | "straightConnector1" | "bentConnector2" | "bentConnector3" | "curvedConnector3" => Tipo::Linha,
+        "line" | "straightConnector1" | "bentConnector2" | "bentConnector3" | "bentConnector4" | "curvedConnector3" => Tipo::Linha,
         "ellipse" | "circle" => Tipo::Elipse,
         "pie" => Tipo::Setor,
         "roundRect" | "round2SameRect" | "snipRoundRect" => Tipo::RetanguloArredondado,
@@ -337,7 +337,7 @@ fn caminho_livre(cust: &No, xfrm: &No, flip_h: bool, flip_v: bool) -> Option<(St
     algum.then_some((svg, cheio))
 }
 
-/// Conector com dobra do PowerPoint (`bentConnector2`/`bentConnector3`) como caminho SVG1 de 0 a 1, já espelhado:
+/// Conector com dobra do PowerPoint (`bentConnector2`/`3`/`4`) como caminho SVG1 de 0 a 1, já espelhado:
 /// antes virava uma linha reta na diagonal da caixa. O giro (`rot`) fica com o elemento, como numa forma.
 fn conector_dobrado(prst: &str, geom: Option<&No>, flip_h: bool, flip_v: bool) -> Option<(String, bool)> {
     let pontos = match prst {
@@ -346,6 +346,10 @@ fn conector_dobrado(prst: &str, geom: Option<&No>, flip_h: bool, flip_v: bool) -
             // A dobra pode ficar fora da caixa (laço que volta); um valor absurdo não leva o traço ao infinito.
             let a = (ajuste(geom, "adj1", 50_000.0) / 100_000.0).clamp(-20.0, 20.0);
             vec![(0.0, 0.0), (a, 0.0), (a, 1.0), (1.0, 1.0)]
+        }
+        "bentConnector4" => {
+            let (a, b) = ((ajuste(geom, "adj1", 50_000.0) / 100_000.0).clamp(-20.0, 20.0), (ajuste(geom, "adj2", 50_000.0) / 100_000.0).clamp(-20.0, 20.0));
+            vec![(0.0, 0.0), (a, 0.0), (a, b), (1.0, b), (1.0, 1.0)]
         }
         _ => return None,
     };

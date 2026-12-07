@@ -737,10 +737,17 @@ fn pptx_foto_com_cantos_arredondados_nao_sai_deslocada() {
 
 #[test]
 fn pptx_gravado_leva_o_fluxograma_com_setas() {
+    // Em pé, deitado (as dobras começam em pé: o conector vai girado) e comprido (continua numa coluna ao lado).
+    fluxograma_ida_e_volta("Início\nPago?\n  Não: Cobrar -> Pago?\nFim", false, [50.0, 50.0, 800.0, 440.0]);
+    fluxograma_ida_e_volta("Início\nPago?\n  Não: Cobrar -> Pago?\nFim", true, [50.0, 50.0, 800.0, 440.0]);
+    fluxograma_ida_e_volta("A\nB\nC\nD\nE\nF\nG\nH\nI\nJ", false, [50.0, 50.0, 800.0, 300.0]);
+}
+
+fn fluxograma_ida_e_volta(texto: &str, deitado: bool, area: [f32; 4]) {
     use featherslide_core::sessao::Sessao;
     let mut s = Sessao::default();
     s.slide_novo("em_branco").unwrap();
-    s.fluxograma_previa("Início\nPago?\n  Não: Cobrar -> Pago?\nFim", false, None, None, [50.0, 50.0, 800.0, 440.0]).unwrap();
+    s.fluxograma_previa(texto, deitado, None, None, area).unwrap();
     s.confirmar_previa();
     let caminhos: Vec<_> = s.apresentacao().slides[1].elementos.iter().filter(|e| e.tipo == Tipo::Caminho).cloned().collect();
     assert!(caminhos.len() >= 4);
@@ -753,21 +760,28 @@ fn pptx_gravado_leva_o_fluxograma_com_setas() {
     // As setas de retas (reta, com uma ou duas dobras) vão como conector do PowerPoint, preso às formas pelos
     // lados certos: acompanha a forma arrastada.
     let conectores = slide.matches("<p:cxnSp>").count();
-    assert_eq!(conectores, caminhos.len());
-    assert!(slide.contains("bentConnector2") && slide.contains("bentConnector3"), "o Não e o laço de volta");
+    assert_eq!(conectores, caminhos.len(), "{texto} deitado={deitado}");
+    if texto.contains("Pago?") {
+        assert!(slide.contains("bentConnector2") && slide.contains("bentConnector3"), "o Não e o laço de volta");
+    }
     assert_eq!(slide.matches("<a:stCxn id=").count(), conectores);
     assert_eq!(slide.matches("<a:endCxn id=").count(), conectores);
-    assert!(slide.contains(r#"idx="2"/><a:endCxn"#), "sai de baixo de um passo");
+    assert!(slide.contains(if deitado { r#"idx="3"/><a:endCxn"# } else { r#"idx="2"/><a:endCxn"# }), "sai do lado certo de um passo");
     assert!(!slide.contains('⟦'));
     for cxn in slide.split("Cxn id=\"").skip(1) {
         let id = &cxn[..cxn.find('"').unwrap()];
         assert!(slide.contains(&format!(r#"<p:cNvPr id="{id}" name="Forma"#)), "liga a uma forma que existe: {id}");
     }
-    // Reabre: as retas voltam como linhas; as dobradas, como caminhos que passam pelos mesmos pontos, com a ponta.
+    // Reabre: as retas voltam como linhas; as dobradas, como caminhos que passam pelos mesmos pontos (já com o
+    // giro do elemento), com a ponta.
     let lida = pptx::ler(&g.bytes).unwrap();
     let pontos = |e: &featherslide_core::modelo::Elemento| -> Vec<[f32; 2]> {
+        let (c, (sen, cos)) = ([e.x + e.largura / 2.0, e.y + e.altura / 2.0], e.rotacao.to_radians().sin_cos());
         featherslide_core::vetores::decodificar(e).unwrap().1.iter().filter_map(|sg| match sg {
-            featherslide_core::vetores::Segmento::M(p) | featherslide_core::vetores::Segmento::L(p) => Some(*p),
+            featherslide_core::vetores::Segmento::M(p) | featherslide_core::vetores::Segmento::L(p) => {
+                let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
+                Some([c[0] + dx * cos - dy * sen, c[1] + dx * sen + dy * cos])
+            }
             _ => None,
         }).collect()
     };
