@@ -229,3 +229,24 @@ fn slide_dados_preenche_tabela_e_grafico() {
     assert_eq!(chamar(&mut ag, &fonte, 10, "slide_dados", json!({ "id": tabela, "linhas": [] }))["result"]["isError"], true);
     assert_eq!(chamar(&mut ag, &fonte, 11, "slide_dados", json!({ "id": tabela, "linhas": "a;b" }))["result"]["isError"], true);
 }
+
+#[test]
+fn peca_de_grupo_muda_sozinha() {
+    let mut ag = Agente::default();
+    let fonte = Fonte::Basica;
+    chamar(&mut ag, &fonte, 1, "slide_inserir", json!({ "layout": "em_branco" }));
+    let id_de = |r: &Value| resposta(r)["id"].as_u64().expect("id");
+    let a = id_de(&chamar(&mut ag, &fonte, 2, "slide_elemento_inserir", json!({ "tipo": "retangulo", "x": 10.0, "y": 10.0, "largura": 50.0, "altura": 50.0 })));
+    let b = id_de(&chamar(&mut ag, &fonte, 3, "slide_elemento_inserir", json!({ "tipo": "retangulo", "x": 100.0, "y": 10.0, "largura": 50.0, "altura": 50.0 })));
+    ag.sessao.selecionar_tudo();
+    ag.sessao.agrupar().unwrap();
+    let cor = |ag: &Agente, id: u64| ag.sessao.slide().elementos.iter().find(|e| e.id == id).map(|e| e.preenchimento.clone());
+    let antes = cor(&ag, b);
+    let r = chamar(&mut ag, &fonte, 4, "slide_elemento_editar", json!({ "id": a, "preenchimento": "#ff0000" }));
+    assert_eq!(r["result"]["isError"], false, "{r}");
+    assert_eq!(cor(&ag, a).as_deref(), Some("#ff0000"));
+    assert_eq!(cor(&ag, b), antes, "a outra peça do grupo não muda");
+    let r = chamar(&mut ag, &fonte, 5, "slide_elemento_excluir", json!({ "id": a }));
+    assert_eq!(resposta(&r)["excluidos"], json!([a]));
+    assert!(cor(&ag, b).is_some(), "a outra peça fica");
+}

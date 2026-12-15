@@ -305,6 +305,10 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   `renderizar.rs::pintar_forma` partido em `pintar_imagem`/`recortar_imagem`/`pintar_forma_nativa`/`pintar_forma_simples`
   (o clippy do crate voltou a passar). Editor: setas seguidas são um passo do desfazer (`Sessao::selecao_empurrar`,
   como `texto_digitar`: mesma seleção, nada no meio, < 2 s).
+  Rodada 3 (15/12): fluxograma refeito (acrescentar, voltar, excluir passo, painel) guarda o arraste de cada passo
+  (`fluxograma_desvios`: posição menos o layout guardado, menos o que a área andou; por texto único; virar descarta).
+  MCP: `ir_ao_elemento` usa `Sessao::selecionar_so` (sem `expandir_grupos`): editar/excluir um #id de grupo age só na peça.
+  A célula em edição já seguia a grade trocada pelo agente (`acompanhar_texto_em_edicao`; teste com `slide_dados`).
 - **Estrutura de tópicos** (Exibir → Tópicos): `core/src/topicos.rs` (texto ↔ títulos e corpos, aplicar
   numa edição, nunca apaga slide) e o painel `featherslide/src/topicos.rs` (`text_editor` do pelicano).
 - **Medida do texto (Fila 4):** `core/src/medida.rs` tem as tabelas AFM do FeatherDocs (Helvetica =

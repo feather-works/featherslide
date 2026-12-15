@@ -751,6 +751,16 @@ impl Sessao {
         };
         let posicao = self.slide().elementos.iter().position(|e| e.grupo == grupo || Some(e.id) == substituir);
         let mut novos = elementos(&fluxo, Opcoes { area, deitado }, (destaque, escuro, fundo), fonte);
+        // O passo que a pessoa arrastou sozinho fica arrastado no desenho novo (antes voltava ao lugar).
+        let desvios = self.fluxograma_desvios(grupo, deitado, area);
+        let passos: Vec<String> = novos.iter().filter(|e| passo_de(e).is_some()).map(|e| e.texto.clone()).collect();
+        for e in novos.iter_mut().filter(|e| passo_de(e).is_some()) {
+            let unico = passos.iter().filter(|t| **t == e.texto).count() == 1;
+            if let Some((_, [dx, dy])) = desvios.iter().find(|(t, _)| unico && *t == e.texto) {
+                e.x += dx;
+                e.y += dy;
+            }
+        }
         let n_nos = fluxo.nos.len();
         if let Some(primeiro) = novos.first_mut() {
             let [x, y, w, h] = area;
@@ -771,6 +781,31 @@ impl Sessao {
         let atual = self.atual;
         self.mudou(vec![atual], false);
         Ok(grupo)
+    }
+
+    /// O quanto cada passo do fluxograma `grupo` foi arrastado sozinho, pelo texto da forma (só textos únicos):
+    /// a distância entre onde ele está e onde o layout guardado o pôs, menos o que a área nova (`area`) já andou
+    /// — o desenho arrastado inteiro anda pela área, não passo a passo. Virar (`deitado` mudou) refaz tudo.
+    fn fluxograma_desvios(&self, grupo: u32, deitado: bool, area: [f32; 4]) -> Vec<(String, [f32; 2])> {
+        let passos: Vec<&Elemento> = self.slide().elementos.iter().filter(|e| e.grupo == grupo && passo_de(e).is_some()).collect();
+        let guardado = self.slide().elementos.iter().filter(|e| e.grupo == grupo).find_map(fonte_do_elemento);
+        let Some((texto, deitado_antes, Some(antes))) = guardado else { return Vec::new() };
+        let Ok(fluxo) = self.fluxograma_ler(&texto) else { return Vec::new() };
+        if deitado_antes != deitado {
+            return Vec::new();
+        }
+        let layout = elementos(&fluxo, Opcoes { area: antes, deitado }, ("", "", ""), "");
+        let (ax, ay) = (area[0] - antes[0], area[1] - antes[1]);
+        passos
+            .iter()
+            .filter(|e| passos.iter().filter(|o| o.texto == e.texto).count() == 1)
+            .filter_map(|e| {
+                let k = passo_de(e)?;
+                let l = layout.iter().find(|l| passo_de(l) == Some(k))?;
+                let d = [e.x - l.x - ax, e.y - l.y - ay];
+                (d[0].abs() > 0.5 || d[1].abs() > 0.5).then(|| (e.texto.clone(), d))
+            })
+            .collect()
     }
 
     /// Onde o fluxograma vai: o lugar do fluxograma que se edita (ou da caixa que se converte);
@@ -1138,6 +1173,33 @@ mod testes {
         let mais = s.fluxograma_acrescentar(novo, false, ("Outro", "?", "Não")).unwrap();
         let outro = s.slide().elementos.iter().find(|e| e.id == mais).map(|e| e.x + e.largura / 2.0).unwrap();
         assert!((outro - (x0[2] + 40.0)).abs() < 1.0, "o passo novo entra no lugar arrastado: {outro} vs {}", x0[2] + 40.0);
+        s.desfazer().unwrap();
+        // Arrastar um passo sozinho e acrescentar outro: o desvio dele fica (e a seta o segue).
+        let centro = |s: &Sessao, t: &str| s.slide().elementos.iter().find(|e| e.texto == t).map(|e| (e.x + e.largura / 2.0, e.y)).unwrap();
+        let desvio = |s: &Sessao| centro(s, "Conferir").0 - centro(s, "Novo passo").0;
+        assert!(desvio(&s).abs() < 1.0, "na mesma coluna antes de arrastar");
+        s.slide_mut().elementos.iter_mut().find(|e| e.texto == "Conferir").unwrap().x += 120.0;
+        crate::outras_galerias::atualizar_conectores(s.slide_mut());
+        s.fluxograma_acrescentar(novo, false, ("Depois", "?", "Não")).unwrap();
+        assert!((desvio(&s) - 120.0).abs() < 1.0, "o passo arrastado não volta: {}", desvio(&s));
+        let id_conferir = s.slide().elementos.iter().find(|e| e.texto == "Conferir").unwrap().id;
+        let x_conferir = centro(&s, "Conferir").0;
+        let seta = s.slide().elementos.iter().find(|e| e.dados.contains(&format!("#CON {id_conferir} "))).expect("seta que sai do passo");
+        assert!(seta.x + seta.largura >= x_conferir - 1.0, "a seta sai do lugar novo");
+        // O desenho todo arrastado depois: anda inteiro (comparado com o mesmo acrescentar sem o arraste,
+        // porque o passo a mais pode quebrar o fluxo em colunas), e o desvio do passo continua.
+        let depois = s.slide().elementos.iter().find(|e| e.texto == "Depois").unwrap().id;
+        let mut controle = s.clone();
+        controle.fluxograma_acrescentar(depois, false, ("Mais um", "?", "Não")).unwrap();
+        for e in s.slide_mut().elementos.iter_mut().filter(|e| e.grupo != 0) {
+            e.x += 30.0;
+        }
+        s.fluxograma_acrescentar(depois, false, ("Mais um", "?", "Não")).unwrap();
+        for t in ["Início", "Conferir", "Mais um", "Fim"] {
+            assert!((centro(&s, t).0 - centro(&controle, t).0 - 30.0).abs() < 1.0, "{t} anda junto com o desenho");
+        }
+        assert!((desvio(&s) - 120.0).abs() < 1.0, "e o passo arrastado continua desviado: {}", desvio(&s));
+        s.desfazer().unwrap();
         s.desfazer().unwrap();
         // Virar: o mesmo passo segue selecionado, agora deitado, e um Ctrl+Z volta em pé.
         let y = |s: &Sessao| s.slide().elementos.iter().filter(|e| passo_de(e).is_some()).map(|e| e.y).collect::<Vec<_>>();

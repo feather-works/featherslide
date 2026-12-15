@@ -4,9 +4,11 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
 
 ## Abertas
 
-- **Fluxograma no slide:** acrescentar um passo refaz o layout inteiro (um passo arrastado sozinho volta ao
-  lugar; o desenho todo arrastado fica onde foi posto). Laço só pelo botão direito ("Voltar para:"), e só para passos de nome único (os novos já nascem
+- **Fluxograma no slide:** acrescentar um passo refaz o layout inteiro; desde 15/12 o passo arrastado sozinho
+  guarda o desvio (achado pelo texto da forma: dois passos com o mesmo texto voltam ao layout; virar refaz tudo). Laço só pelo botão direito ("Voltar para:"), e só para passos de nome único (os novos já nascem
   numerados: "Novo passo 2"…).
+- **Clippy do `featherslide-core`:** `dados.rs:536` (a função das primitivas do gráfico) passa de `too_many_lines`
+  (247/100) e `cognitive_complexity` (47/25), que o crate nega: `cargo clippy --lib` falha (antigo, visto em 15/12).
 - **Diagramas:** o "+" acrescenta só no fim (sem escolher o item, porque clicar pega o grupo todo).
 - **Caminhos no `.pptx`:** setas de um `#CON` feitas de retas saem como `p:cxnSp` presas às formas
   (`stCxn`/`endCxn`): `straightConnector1` e `bentConnector2/3/4`, com o giro (`rot`) e os espelhos que levam a
@@ -21,11 +23,6 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   Pesquisar ou do tamanho da fonte apaga a forma selecionada (Ctrl+Z volta). Por isso o Backspace ainda não exclui
   a seleção (a F1 dizia "Delete / Backspace"; desde 15/12 diz só "Delete"). Corrigir no pelicano (capturar as duas
   sempre que o campo tem foco) e então ligar o Backspace junto do Delete em `app.rs`.
-- **`slide_dados` ao vivo com célula em edição:** se a pessoa escreve numa célula enquanto o agente troca a grade,
-  a próxima tecla regrava só aquela célula com o texto antigo (Ctrl+Z volta). Seguir a célula como
-  `acompanhar_texto_em_edicao` segue a caixa.
-- **MCP e grupos:** editar ou excluir um `#id` que é peça de grupo (diagrama) age no grupo todo, como o clique na
-  tela; desde 15/12 o excluir devolve `excluidos`. Agir só na peça pede um seletor sem `expandir_grupos` no core.
 - **Ideias do brainstorm de 07/12** (a 1, fontes no `.pptx` exportado, foi feita): "Substituir fonte" na apresentação
   inteira (feita em 07/12: Design → Substituir fonte); Verificar acessibilidade (feita em 07/12:
   Revisão → Acessibilidade; letra sobre outra forma conta com a cor dela (07/12, pelo centro da caixa); sobre foto/degradê fica sem conta); ao abrir `.pptx`, ligar os conectores às

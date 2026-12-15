@@ -120,15 +120,16 @@ fn imagem_do_pedido(imagem: &str) -> Result<String, String> {
     Ok(featherslide_io::base64::para_data_url(formato.to_mime_type(), &bytes))
 }
 
-/// Vai ao slide que tem o elemento `id` e o seleciona.
+/// Vai ao slide que tem o elemento `id` e seleciona só ele: numa peça de diagrama o agente mexe na peça,
+/// não no grupo todo (o clique na tela pega o grupo; o #id do agente é exato).
 fn ir_ao_elemento(ag: &mut Agente, id: u64) -> Result<(), String> {
-    if ag.sessao.selecionar_por_id(id) {
+    if ag.sessao.selecionar_so(id) {
         return Ok(());
     }
     let idx = ag.sessao.apresentacao().slides.iter().position(|sl| sl.elementos.iter().any(|e| e.id == id));
     let idx = idx.ok_or_else(|| format!("Elemento #{id} não encontrado na apresentação (slide_resumo com `slide` lista os IDs)."))?;
     ag.sessao.slide_ir(idx)?;
-    ag.sessao.selecionar_por_id(id);
+    ag.sessao.selecionar_so(id);
     Ok(())
 }
 
@@ -543,7 +544,7 @@ fn slide_elemento_excluir(ag: &mut Agente, args: &Value) -> Result<Conteudo, Str
     let opt = args.get("slide").and_then(Value::as_u64).map(|n| n as usize);
     navegar_slide(&mut ag.sessao, opt)?;
     ir_ao_elemento(ag, id)?;
-    // Peça de um grupo (diagrama) leva o grupo junto, como o clique na tela: a resposta diz quais saíram.
+    // Um passo de fluxograma sai e o desenho se refaz; a resposta diz o que saiu.
     let excluidos = ag.sessao.estado().selecao;
     let mud = ag.sessao.selecao_excluir()?;
     Ok(texto(&json!({ "ok": true, "excluido": id, "excluidos": excluidos, "versao": mud.versao })))

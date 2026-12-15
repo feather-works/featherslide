@@ -228,6 +228,23 @@ mod testes {
     }
 
     #[test]
+    fn celula_em_edicao_segue_a_grade_que_o_agente_trocou() {
+        let mut app = FeatherSlideApp::default();
+        app.sessao.tabela_inserir(2, 2).unwrap();
+        let id = app.sessao.estado().selecao[0];
+        app.sessao.tabela_celula_definir(id, 1, 1, "da pessoa").unwrap();
+        app.editando_celula = Some((id, 1, 1));
+        app.texto_edicao = "da pessoa".into();
+        app.cursor_edicao = app.texto_edicao.len();
+        let r = chamar(&mut app, 1, "slide_dados", json!({ "id": id, "linhas": [["a", "b"], ["c", "do agente"]] }));
+        assert_ne!(r["result"]["isError"], true, "{r}");
+        assert_eq!(app.texto_edicao, "do agente", "a próxima tecla não regrava o texto velho");
+        // Grade menor: a célula sumiu e a edição acaba (a tecla seguinte não escreve fora da tabela).
+        chamar(&mut app, 2, "slide_dados", json!({ "id": id, "linhas": [["só"]] }));
+        assert_eq!(app.editando_celula, None);
+    }
+
+    #[test]
     fn salvar_do_agente_passa_pela_fila_do_app() {
         let pasta = std::env::temp_dir().join(format!("featherslide-vivo-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&pasta);

@@ -613,6 +613,13 @@ impl Sessao {
     }
 
     /// Seleciona o elemento pelo ID no slide atual (se existir).
+    /// Seleciona só o elemento `id`, sem puxar o resto do grupo (o agente do MCP aponta uma peça pelo #id).
+    pub fn selecionar_so(&mut self, id: u64) -> bool {
+        let achou = self.slide().elementos.iter().any(|e| e.id == id);
+        self.selecao = if achou { vec![id] } else { Vec::new() };
+        achou
+    }
+
     pub fn selecionar_por_id(&mut self, id: u64) -> bool {
         if self.slide().elementos.iter().any(|e| e.id == id) {
             self.selecao = vec![id];
