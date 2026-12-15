@@ -60,10 +60,11 @@ fn conferir_argumentos(nome: &str, args: &Value) -> Result<(), String> {
             "number" => v.is_number(),
             "integer" => v.is_u64(),
             "boolean" => v.is_boolean(),
+            "array" => v.is_array(),
             _ => true,
         };
         if !certo {
-            let esperado = match tipo { "string" => "um texto", "number" => "um número", "integer" => "um inteiro de 0 para cima", _ => "true ou false" };
+            let esperado = match tipo { "string" => "um texto", "number" => "um número", "integer" => "um inteiro de 0 para cima", "array" => "uma lista", _ => "true ou false" };
             return Err(format!("O argumento `{k}` de `{nome}` precisa ser {esperado} (veio {v})."));
         }
     }
@@ -271,6 +272,14 @@ fn slide_resumo(ag: &mut Agente, args: &Value) -> Result<Conteudo, String> {
                 "altura": e.altura,
                 "rotacao": e.rotacao,
                 "texto": e.texto,
+                "dados": match e.tipo {
+                    Tipo::Tabela => json!(featherslide_core::dados::ler_tabela(e)),
+                    Tipo::Grafico => {
+                        let g = featherslide_core::dados::ler_grafico(e);
+                        json!({ "tipo": g.tipo, "titulo": g.titulo, "linhas": g.grade })
+                    }
+                    _ => Value::Null,
+                },
                 "preenchimento": e.preenchimento,
                 "contorno": e.contorno,
                 "espessura": e.espessura,
@@ -540,6 +549,70 @@ fn slide_elemento_excluir(ag: &mut Agente, args: &Value) -> Result<Conteudo, Str
     Ok(texto(&json!({ "ok": true, "excluido": id, "excluidos": excluidos, "versao": mud.versao })))
 }
 
+/// A grade pedida em `linhas`: células em texto ou número, linhas completadas até a mais larga, nos tetos da tabela.
+fn grade_pedida(args: &Value) -> Result<featherslide_core::dados::Grade, String> {
+    use featherslide_core::dados::{COLUNAS_MAX, LINHAS_MAX};
+    let linhas = args.get("linhas").and_then(Value::as_array).ok_or("Faltou o argumento `linhas` (lista de linhas).")?;
+    if linhas.is_empty() || linhas.len() > LINHAS_MAX {
+        return Err(format!("`linhas` precisa ter de 1 a {LINHAS_MAX} linhas."));
+    }
+    let mut grade = Vec::with_capacity(linhas.len());
+    for (i, linha) in linhas.iter().enumerate() {
+        let celulas = linha.as_array().ok_or_else(|| format!("A linha {} não é uma lista de células.", i + 1))?;
+        if celulas.len() > COLUNAS_MAX {
+            return Err(format!("A linha {} passa de {COLUNAS_MAX} colunas.", i + 1));
+        }
+        let linha: Vec<String> = celulas.iter().map(|c| match c {
+            // Sem caracteres de controle: \u{1}/\u{2} marcam célula mesclada no modelo.
+            Value::String(t) => Ok(t.chars().filter(|ch| !ch.is_control() || *ch == '\n').collect()),
+            Value::Number(n) => Ok(n.to_string()),
+            Value::Null => Ok(String::new()),
+            _ => Err(format!("A linha {} tem uma célula que não é texto nem número.", i + 1)),
+        }).collect::<Result<_, String>>()?;
+        grade.push(linha);
+    }
+    let largura = grade.iter().map(Vec::len).max().unwrap_or(0);
+    if largura == 0 {
+        return Err("A grade não tem nenhuma célula.".into());
+    }
+    for linha in &mut grade {
+        linha.resize(largura, String::new());
+    }
+    Ok(grade)
+}
+
+fn slide_dados(ag: &mut Agente, args: &Value) -> Result<Conteudo, String> {
+    let id = args.get("id").and_then(Value::as_u64).ok_or("Faltou o argumento `id`.")?;
+    let opt = args.get("slide").and_then(Value::as_u64).map(|n| n as usize);
+    navegar_slide(&mut ag.sessao, opt)?;
+    let grade = grade_pedida(args)?;
+    ir_ao_elemento(ag, id)?;
+    let tipo = ag.sessao.slide().elementos.iter().find(|e| e.id == id).map(|e| e.tipo).ok_or("Elemento não encontrado no slide.")?;
+    let (linhas, colunas) = (grade.len(), grade[0].len());
+    let mud = match tipo {
+        Tipo::Tabela => {
+            if args.get("tipo").and_then(Value::as_str).is_some() || args.get("titulo").and_then(Value::as_str).is_some() {
+                return Err("`tipo` e `titulo` são só de gráfico; numa tabela, o título vai na 1ª linha.".into());
+            }
+            ag.sessao.tabela_dados_definir(id, &featherslide_core::dados::gravar_tabela(&grade))?
+        }
+        Tipo::Grafico => {
+            let mut g = ag.sessao.grafico_dados(id).ok_or("Elemento não encontrado no slide.")?;
+            if let Some(t) = args.get("tipo").and_then(Value::as_str) {
+                g.tipo = t.into();
+            }
+            if let Some(t) = args.get("titulo").and_then(Value::as_str) {
+                g.titulo = t.into();
+            }
+            g.grade = grade;
+            let tipo = g.tipo.clone();
+            ag.sessao.grafico_definir(id, g).map_err(|e| format!("{e} Use 'colunas', 'barras', 'linhas', 'area', 'pizza', 'rosca', 'dispersao' ou 'radar' (tipo pedido: '{tipo}')."))?
+        }
+        outro => return Err(format!("O elemento #{id} é '{}', não uma tabela nem um gráfico.", outro.nome())),
+    };
+    Ok(texto(&json!({ "ok": true, "id": id, "linhas": linhas, "colunas": colunas, "versao": mud.versao })))
+}
+
 fn slide_desfazer(ag: &mut Agente) -> Result<Conteudo, String> {
     match ag.sessao.desfazer() {
         Some(mud) => Ok(texto(&json!({ "ok": true, "desfeito": true, "versao": mud.versao }))),
@@ -568,6 +641,7 @@ pub fn chamar(ag: &mut Agente, fonte: &Fonte, nome: &str, args: &Value) -> Resul
         "slide_elemento_inserir" => slide_elemento_inserir(ag, args),
         "slide_elemento_editar" => slide_elemento_editar(ag, args),
         "slide_elemento_excluir" => slide_elemento_excluir(ag, args),
+        "slide_dados" => slide_dados(ag, args),
         "slide_desfazer" => slide_desfazer(ag),
         outro => Err(format!("Ferramenta desconhecida: `{outro}`")),
     }

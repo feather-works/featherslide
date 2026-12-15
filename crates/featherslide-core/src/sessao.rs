@@ -107,6 +107,8 @@ pub struct Sessao {
     pub(crate) ultima_edicao: Option<std::time::Instant>,
     /// A caixa e a versão da última tecla de `texto_digitar` (as teclas seguidas viram um passo).
     pub(crate) digitacao: Option<(u64, u64)>,
+    /// A seleção e a versão do último toque de seta de `selecao_empurrar` (os toques seguidos viram um passo).
+    pub(crate) empurrao: Option<(Vec<u64>, u64)>,
     /// Editando o slide mestre: `slide()` e `slide_mut()` são o mestre.
     pub(crate) no_mestre: bool,
 }
@@ -129,7 +131,7 @@ impl Sessao {
             let slide = slide_com_layout(&mut ap, "titulo");
             ap.slides.push(slide);
         }
-        Self { ap, atual: 0, selecao: Vec::new(), desfazer: Vec::new(), previa: None, previa_sujo: false, refazer: Vec::new(), versao: 1, versoes: HashMap::new(), sujo: false, dicas: Dicas::default(), transferencia: Vec::new(), busca: None, ultima_edicao: None, digitacao: None, no_mestre: false }
+        Self { ap, atual: 0, selecao: Vec::new(), desfazer: Vec::new(), previa: None, previa_sujo: false, refazer: Vec::new(), versao: 1, versoes: HashMap::new(), sujo: false, dicas: Dicas::default(), transferencia: Vec::new(), busca: None, ultima_edicao: None, digitacao: None, empurrao: None, no_mestre: false }
     }
 
     /// Uma cópia recuperada ainda precisa de um destino escolhido pelo usuário.

@@ -650,6 +650,22 @@ impl Sessao {
         })
     }
 
+    /// Empurrar a seleção com as setas: toques seguidos na mesma seleção, sem outra edição no meio e
+    /// com menos de 2 s entre eles, viram um passo do desfazer (segurar a seta não enche o Ctrl+Z).
+    pub fn selecao_empurrar(&mut self, dx: f32, dy: f32) -> Result<Mudanca, String> {
+        let juntar = self.empurrao.as_ref().is_some_and(|(sel, v)| *v == self.versao && *sel == self.selecao)
+            && self.ultima_edicao.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(2));
+        let antes = self.versao;
+        let m = self.selecao_mover(dx, dy)?;
+        if self.versao != antes {
+            if juntar {
+                self.desfazer.pop();
+            }
+            self.empurrao = Some((self.selecao.clone(), self.versao));
+        }
+        Ok(m)
+    }
+
     /// Dá ao elemento `id` o retângulo novo (redimensionar pelas alças). Fora a linha, o retângulo é a caixa
     /// visível: a forma espelhada continua espelhada.
     pub fn elemento_geometria(&mut self, id: u64, rect: [f32; 4]) -> Result<Mudanca, String> {

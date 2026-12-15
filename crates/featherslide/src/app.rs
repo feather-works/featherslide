@@ -2580,7 +2580,7 @@ impl FeatherSlideApp {
                                     NamedKey::ArrowUp => (0.0, -p),
                                     _ => (0.0, p),
                                 };
-                                let _ = self.sessao.selecao_mover(dx, dy);
+                                let _ = self.sessao.selecao_empurrar(dx, dy);
                             }
                         }
                         Key::Named(NamedKey::Escape) => {

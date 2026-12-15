@@ -31,6 +31,10 @@ fn prop_bool(desc: &'static str) -> Value {
     json!({ "type": "boolean", "description": desc })
 }
 
+fn prop_grade(desc: &'static str) -> Value {
+    json!({ "type": "array", "description": desc, "items": { "type": "array", "items": { "type": ["string", "number"] } } })
+}
+
 pub fn todas() -> Vec<Value> {
     vec![
         ferramenta("slide_abrir", "Abre uma apresentação salva em arquivo .fsdz (um .pptx ou .odp é importado, como em slide_importar).", json!({ "caminho": prop_str("Caminho do arquivo .fsdz, .pptx ou .odp no disco") }), &["caminho"]),
@@ -86,6 +90,13 @@ pub fn todas() -> Vec<Value> {
             "alinhamento": prop_str("Alinhamento horizontal: 'esquerda', 'centro', 'direita', 'justificado'"),
             "vertical": prop_str("Alinhamento vertical: 'topo', 'meio', 'base'")
         }), &["id"]),
+        ferramenta("slide_dados", "Preenche os dados de uma tabela ou de um gráfico (insira antes com slide_elemento_inserir tipo 'tabela' ou 'grafico'). Substitui a grade inteira num passo do desfazer.", json!({
+            "id": prop_int("ID da tabela ou do gráfico"),
+            "linhas": prop_grade("A grade, linha a linha (células em texto ou número; linhas curtas são completadas com vazio). Tabela: a 1ª linha é o cabeçalho. Gráfico: a 1ª linha tem os nomes das séries (a 1ª célula fica vazia) e a 1ª coluna as categorias, ex: [[\"\", \"2025\", \"2026\"], [\"Norte\", 10, 12]]. Até 1000 linhas × 64 colunas."),
+            "tipo": prop_str("Só gráfico: 'colunas', 'barras', 'linhas', 'area', 'pizza', 'rosca', 'dispersao' ou 'radar' (com '_empilhadas'/'_empilhada' ou '_100' para empilhar). Omitido: mantém o atual."),
+            "titulo": prop_str("Só gráfico: o título (omitido: mantém o atual; vazio: sem título)."),
+            "slide": prop_int("Número do slide (1-based, padrão: onde estiver o elemento)")
+        }), &["id", "linhas"]),
         ferramenta("slide_elemento_excluir", "Exclui um elemento pelo ID.", json!({ "id": prop_int("ID do elemento a excluir"), "slide": prop_int("Número do slide (1-based)") }), &["id"]),
         ferramenta("slide_desfazer", "Desfaz a última edição na apresentação.", json!({}), &[]),
     ]

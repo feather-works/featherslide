@@ -300,6 +300,11 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   as duas são recusadas acima de 40 MP (só o cabeçalho é lido). Tipo errado lista os tipos; x/y/largura/altura vão juntos.
   `slide_elemento_excluir` acha o id em qualquer slide (`ir_ao_elemento`, o mesmo do editar) e devolve `excluidos` (peça de
   grupo leva o grupo, como o clique). `slide_abrir` com `.pptx`/`.odp` importa.
+  Rodada 2 (15/12): `slide_dados` (id + `linhas`, grade de texto/número; `tipo`/`titulo` só no gráfico) usa
+  `tabela_dados_definir`/`grafico_definir` num passo; `slide_resumo` de um slide mostra `dados` de tabela e gráfico.
+  `renderizar.rs::pintar_forma` partido em `pintar_imagem`/`recortar_imagem`/`pintar_forma_nativa`/`pintar_forma_simples`
+  (o clippy do crate voltou a passar). Editor: setas seguidas são um passo do desfazer (`Sessao::selecao_empurrar`,
+  como `texto_digitar`: mesma seleção, nada no meio, < 2 s).
 - **Estrutura de tópicos** (Exibir → Tópicos): `core/src/topicos.rs` (texto ↔ títulos e corpos, aplicar
   numa edição, nunca apaga slide) e o painel `featherslide/src/topicos.rs` (`text_editor` do pelicano).
 - **Medida do texto (Fila 4):** `core/src/medida.rs` tem as tabelas AFM do FeatherDocs (Helvetica =

@@ -38,7 +38,7 @@ const GRUPOS: [(&str, &[(&str, &str)]); 5] = [
             ("selTudo", "Ctrl+A"),
             ("area", "Ctrl+C / Ctrl+X / Ctrl+V"),
             ("duplicar", "Ctrl+D"),
-            ("excluir", "Delete / Backspace"),
+            ("excluir", "Delete"),
             ("mover", "Setas do teclado"),
             ("moverMais", "Shift + setas"),
             ("editar", "Enter"),

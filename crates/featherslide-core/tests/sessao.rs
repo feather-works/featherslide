@@ -890,3 +890,27 @@ fn mais_do_diagrama_acrescenta_um_item_no_lugar_dele() {
     s.selecionar_tudo();
     assert!(!s.diagrama_mais_visivel());
 }
+
+#[test]
+fn setas_seguidas_viram_um_passo_do_desfazer() {
+    let mut s = Sessao::default();
+    s.slide_novo("em_branco").unwrap();
+    s.elemento_inserir(Tipo::Retangulo, Some([100.0, 100.0, 50.0, 50.0]), None).unwrap();
+    let id = s.estado().selecao[0];
+    let x = |s: &Sessao| s.slide().elementos.iter().find(|e| e.id == id).unwrap().x;
+    for _ in 0..30 {
+        s.selecao_empurrar(1.0, 0.0).unwrap();
+    }
+    assert_eq!(x(&s), 130.0);
+    s.desfazer().unwrap();
+    assert_eq!(x(&s), 100.0, "um Ctrl+Z volta os 30 toques");
+    assert!(s.slide().elementos.iter().any(|e| e.id == id), "e não desfaz a inserção junto");
+
+    // Outra edição no meio separa os passos.
+    s.selecionar_por_id(id);
+    s.selecao_empurrar(10.0, 0.0).unwrap();
+    s.formatar(Formatacao::Preenchimento("#ff0000".into())).unwrap();
+    s.selecao_empurrar(10.0, 0.0).unwrap();
+    s.desfazer().unwrap();
+    assert_eq!(x(&s), 110.0);
+}

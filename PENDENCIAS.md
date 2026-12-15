@@ -16,9 +16,14 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   (`mod.rs::prender_conectores`); as dobradas voltam soltas. Regra par/ímpar (furos de SVG) não existe no `.pptx`.
   Não conferido no PowerPoint.
 - **Comentários no `.pptx`:** gravados no formato antigo (`p:cm`), sem o "resolvido".
-- **Clippy do `featherslide-mcp`:** `renderizar.rs::pintar_forma` passa de `too_many_lines` (154/100) e
-  `cognitive_complexity` (36/25), que o crate nega: `cargo clippy --all-targets` falha (antigo, visto em 15/12).
-  Partir por tipo de peça (caminho, imagem, texto) quando alguém mexer na prévia.
+- **Backspace e Delete em campo de texto (pelicano):** o `text_input` do pelicano 0.1.36 devolve `Captured::No` para
+  Backspace com o cursor no começo e Delete no fim (`widget.rs`), e a tecla chega ao editor: Delete no fim da caixa
+  Pesquisar ou do tamanho da fonte apaga a forma selecionada (Ctrl+Z volta). Por isso o Backspace ainda não exclui
+  a seleção (a F1 dizia "Delete / Backspace"; desde 15/12 diz só "Delete"). Corrigir no pelicano (capturar as duas
+  sempre que o campo tem foco) e então ligar o Backspace junto do Delete em `app.rs`.
+- **`slide_dados` ao vivo com célula em edição:** se a pessoa escreve numa célula enquanto o agente troca a grade,
+  a próxima tecla regrava só aquela célula com o texto antigo (Ctrl+Z volta). Seguir a célula como
+  `acompanhar_texto_em_edicao` segue a caixa.
 - **MCP e grupos:** editar ou excluir um `#id` que é peça de grupo (diagrama) age no grupo todo, como o clique na
   tela; desde 15/12 o excluir devolve `excluidos`. Agir só na peça pede um seletor sem `expandir_grupos` no core.
 - **Ideias do brainstorm de 07/12** (a 1, fontes no `.pptx` exportado, foi feita): "Substituir fonte" na apresentação

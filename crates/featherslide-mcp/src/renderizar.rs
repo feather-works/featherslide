@@ -47,6 +47,19 @@ fn desenhar_elipse(pb: &mut PathBuilder, x: f32, y: f32, w: f32, h: f32) {
     pb.close();
 }
 
+/// Traça `caminho` na cor dada (com o padrão se a cor não abrir) e na largura já em pixels.
+fn tracar(pix: &mut Pixmap, caminho: &tiny_skia::Path, cor: &str, largura: f32, tr: Transform) {
+    let mut tinta = Paint::default();
+    tinta.set_color(cor_hex(cor, [0, 0, 0, 255]).0);
+    pix.stroke_path(caminho, &tinta, &Stroke { width: largura, ..Stroke::default() }, tr, None);
+}
+
+fn preencher(pix: &mut Pixmap, caminho: &tiny_skia::Path, cor: &str, padrao: [u8; 4], tr: Transform) {
+    let mut tinta = Paint::default();
+    tinta.set_color(cor_hex(cor, padrao).0);
+    pix.fill_path(caminho, &tinta, FillRule::Winding, tr, None);
+}
+
 fn pintar_forma(pix: &mut Pixmap, elem: &ElementoDesenhado, escala: f32, tr: Transform) {
     if elem.primitivas.iter().any(|p| matches!(p, featherslide_core::dados::Primitiva::Vetor { .. })) {
         pintar_vetores(pix, elem, escala, tr);
@@ -57,132 +70,131 @@ fn pintar_forma(pix: &mut Pixmap, elem: &ElementoDesenhado, escala: f32, tr: Tra
     if w <= 0.0 && h <= 0.0 {
         return;
     }
-
     if elem.tipo == "imagem" && !elem.imagem.is_empty() {
-        if let Some((_, bytes)) = featherslide_io::base64::de_data_url(&elem.imagem) {
-            // Pelos mesmos limites do palco (40 MP, lado reduzido), não pelos 512 MB padrão do `image`.
-            if let Some(mut rgba) = featherslide_io::imagem_compartilhada::decodificar_raster(&bytes, 2048) {
-                let (iw, ih) = (rgba.width(), rgba.height());
-                if !elem.recorte.is_empty() && elem.recorte != "retangulo" {
-                    let (rw, rh) = (iw as f32, ih as f32);
-                    let suave = 1.5 / rw.min(rh);
-                    for (px, py, p) in rgba.enumerate_pixels_mut() {
-                        let u = (px as f32 + 0.5) / rw;
-                        let v = (py as f32 + 0.5) / rh;
-                        let dentro = match elem.recorte {
-                            "elipse" => {
-                                let (dx, dy) = (u * 2.0 - 1.0, v * 2.0 - 1.0);
-                                let r = (dx * dx + dy * dy).sqrt();
-                                (0.5 - (r - 1.0) * 0.5 / suave).clamp(0.0, 1.0)
-                            }
-                            "retangulo_arredondado" => {
-                                let r = 0.16 * rw.min(rh);
-                                let (cx, cy) = (u * rw - rw / 2.0, v * rh - rh / 2.0);
-                                let (qx, qy) = (cx.abs() - (rw / 2.0 - r), cy.abs() - (rh / 2.0 - r));
-                                let d = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() + qx.max(qy).min(0.0) - r;
-                                (0.5 - d / (rw.min(rh) * suave)).clamp(0.0, 1.0)
-                            }
-                            "triangulo" => {
-                                let d = 2.0 * (u - 0.5).abs() - v;
-                                (0.5 - d * 0.5 / suave).clamp(0.0, 1.0)
-                            }
-                            _ => 1.0,
-                        };
-                        p.0[3] = (p.0[3] as f32 * dentro) as u8;
-                    }
-                }
-                // O Pixmap guarda a cor já multiplicada pelo alfa; sem isso, o que o recorte apagou
-                // (alfa 0, cor intacta) ainda pintava por cima.
-                for p in rgba.pixels_mut() {
-                    let a = u16::from(p.0[3]);
-                    for c in &mut p.0[..3] {
-                        *c = ((u16::from(*c) * a + 127) / 255) as u8;
-                    }
-                }
-                if let Some(mut img_pix) = Pixmap::new(iw, ih) {
-                    img_pix.data_mut().copy_from_slice(&rgba);
-                    let sx = w / iw as f32;
-                    let sy = h / ih as f32;
-                    pix.draw_pixmap(0, 0, img_pix.as_ref(), &tiny_skia::PixmapPaint::default(), tr.pre_scale(sx, sy), None);
-                }
-            }
-        }
-        if !elem.contorno.is_empty() && elem.espessura > 0.0 {
-            let mut pb = PathBuilder::new();
-            if elem.recorte == "elipse" {
-                desenhar_elipse(&mut pb, 0.0, 0.0, w, h);
-            } else if let Some(r) = Rect::from_xywh(0.0, 0.0, w, h) {
-                pb.push_rect(r);
-            }
-            if let Some(caminho) = pb.finish() {
-                let (cor, _) = cor_hex(&elem.contorno, [0, 0, 0, 255]);
-                let mut paint = Paint::default();
-                paint.set_color(cor);
-                let stroke = Stroke { width: elem.espessura * escala, ..Stroke::default() };
-                pix.stroke_path(&caminho, &paint, &stroke, tr, None);
-            }
-        }
-        return;
+        pintar_imagem(pix, elem, w, h, escala, tr);
+    } else if !pintar_forma_nativa(pix, elem, w, h, escala, tr) {
+        pintar_forma_simples(pix, elem, w, h, escala, tr);
     }
+}
 
-    // Formas básicas nativas: o quadro leva cor/contorno nas primitivas, não na caixa.
-    // Reaproveita exatamente os mesmos caminhos de Iced/PDF (inclusive furos).
-    if let Some(tipo) = featherslide_core::modelo::Tipo::pelo_nome(elem.tipo) {
-        if let Some(d) = featherslide_core::novas_formas::desenho(tipo, 0.0, 0.0, w, h) {
-            let cores = elem.primitivas.iter().find_map(|p| match p {
-                featherslide_core::dados::Primitiva::Caminho { preenchimento, contorno, espessura, .. } =>
-                    Some((preenchimento.as_str(), contorno.as_str(), *espessura)),
-                featherslide_core::dados::Primitiva::Poli { cor, espessura, .. } =>
-                    Some(("", cor.as_str(), *espessura)),
-                _ => None,
-            });
-            let (preenchimento, contorno, espessura) = cores.unwrap_or(("", "", 0.0));
-            if !d.contornos.is_empty() {
-                let mut pb = PathBuilder::new();
-                for pontos in &d.contornos {
-                    if let Some([x0, y0]) = pontos.first().copied() {
-                        pb.move_to(x0, y0);
-                        for [px, py] in &pontos[1..] { pb.line_to(*px, *py); }
-                        pb.close();
-                    }
-                }
-                if let Some(path) = pb.finish() {
-                    if !preenchimento.is_empty() {
-                        let (cor, _) = cor_hex(preenchimento, [66, 133, 244, 255]);
-                        let mut tinta = Paint::default();
-                        tinta.set_color(cor);
-                        pix.fill_path(&path, &tinta, FillRule::Winding, tr, None);
-                    }
-                    if !contorno.is_empty() && espessura > 0.0 {
-                        let (cor, _) = cor_hex(contorno, [0, 0, 0, 255]);
-                        let mut tinta = Paint::default();
-                        tinta.set_color(cor);
-                        let stroke = Stroke { width: espessura * escala, ..Stroke::default() };
-                        pix.stroke_path(&path, &tinta, &stroke, tr, None);
-                    }
+/// Apaga (alfa) o que fica fora da forma de recorte da foto, com borda suave.
+fn recortar_imagem(rgba: &mut image::RgbaImage, recorte: &str) {
+    let (rw, rh) = (rgba.width() as f32, rgba.height() as f32);
+    let suave = 1.5 / rw.min(rh);
+    for (px, py, p) in rgba.enumerate_pixels_mut() {
+        let u = (px as f32 + 0.5) / rw;
+        let v = (py as f32 + 0.5) / rh;
+        let dentro = match recorte {
+            "elipse" => {
+                let (dx, dy) = (u * 2.0 - 1.0, v * 2.0 - 1.0);
+                let r = (dx * dx + dy * dy).sqrt();
+                (0.5 - (r - 1.0) * 0.5 / suave).clamp(0.0, 1.0)
+            }
+            "retangulo_arredondado" => {
+                let r = 0.16 * rw.min(rh);
+                let (cx, cy) = (u * rw - rw / 2.0, v * rh - rh / 2.0);
+                let (qx, qy) = (cx.abs() - (rw / 2.0 - r), cy.abs() - (rh / 2.0 - r));
+                let d = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() + qx.max(qy).min(0.0) - r;
+                (0.5 - d / (rw.min(rh) * suave)).clamp(0.0, 1.0)
+            }
+            "triangulo" => {
+                let d = 2.0 * (u - 0.5).abs() - v;
+                (0.5 - d * 0.5 / suave).clamp(0.0, 1.0)
+            }
+            _ => 1.0,
+        };
+        p.0[3] = (p.0[3] as f32 * dentro) as u8;
+    }
+}
+
+fn pintar_imagem(pix: &mut Pixmap, elem: &ElementoDesenhado, w: f32, h: f32, escala: f32, tr: Transform) {
+    if let Some((_, bytes)) = featherslide_io::base64::de_data_url(&elem.imagem) {
+        // Pelos mesmos limites do palco (40 MP, lado reduzido), não pelos 512 MB padrão do `image`.
+        if let Some(mut rgba) = featherslide_io::imagem_compartilhada::decodificar_raster(&bytes, 2048) {
+            let (iw, ih) = (rgba.width(), rgba.height());
+            if !elem.recorte.is_empty() && elem.recorte != "retangulo" {
+                recortar_imagem(&mut rgba, elem.recorte);
+            }
+            // O Pixmap guarda a cor já multiplicada pelo alfa; sem isso, o que o recorte apagou
+            // (alfa 0, cor intacta) ainda pintava por cima.
+            for p in rgba.pixels_mut() {
+                let a = u16::from(p.0[3]);
+                for c in &mut p.0[..3] {
+                    *c = ((u16::from(*c) * a + 127) / 255) as u8;
                 }
             }
-            if !contorno.is_empty() && espessura > 0.0 {
-                let (cor, _) = cor_hex(contorno, [0, 0, 0, 255]);
-                let mut tinta = Paint::default();
-                tinta.set_color(cor);
-                let stroke = Stroke { width: espessura * escala, ..Stroke::default() };
-                for pontos in d.tracos {
-                    let mut pb = PathBuilder::new();
-                    if let Some([x0,y0]) = pontos.first().copied() {
-                        pb.move_to(x0, y0);
-                        for [px,py] in &pontos[1..] { pb.line_to(*px, *py); }
-                        if let Some(path) = pb.finish() {
-                            pix.stroke_path(&path, &tinta, &stroke, tr, None);
-                        }
-                    }
-                }
+            if let Some(mut img_pix) = Pixmap::new(iw, ih) {
+                img_pix.data_mut().copy_from_slice(&rgba);
+                let sx = w / iw as f32;
+                let sy = h / ih as f32;
+                pix.draw_pixmap(0, 0, img_pix.as_ref(), &tiny_skia::PixmapPaint::default(), tr.pre_scale(sx, sy), None);
             }
-            return;
         }
     }
+    if !elem.contorno.is_empty() && elem.espessura > 0.0 {
+        let mut pb = PathBuilder::new();
+        if elem.recorte == "elipse" {
+            desenhar_elipse(&mut pb, 0.0, 0.0, w, h);
+        } else if let Some(r) = Rect::from_xywh(0.0, 0.0, w, h) {
+            pb.push_rect(r);
+        }
+        if let Some(caminho) = pb.finish() {
+            tracar(pix, &caminho, &elem.contorno, elem.espessura * escala, tr);
+        }
+    }
+}
+
+/// Formas básicas nativas: o quadro leva cor/contorno nas primitivas, não na caixa.
+/// Reaproveita exatamente os mesmos caminhos de Iced/PDF (inclusive furos). `false` = não é uma delas.
+fn pintar_forma_nativa(pix: &mut Pixmap, elem: &ElementoDesenhado, w: f32, h: f32, escala: f32, tr: Transform) -> bool {
+    let Some(d) = featherslide_core::modelo::Tipo::pelo_nome(elem.tipo).and_then(|t| featherslide_core::novas_formas::desenho(t, 0.0, 0.0, w, h)) else {
+        return false;
+    };
+    let cores = elem.primitivas.iter().find_map(|p| match p {
+        featherslide_core::dados::Primitiva::Caminho { preenchimento, contorno, espessura, .. } =>
+            Some((preenchimento.as_str(), contorno.as_str(), *espessura)),
+        featherslide_core::dados::Primitiva::Poli { cor, espessura, .. } =>
+            Some(("", cor.as_str(), *espessura)),
+        _ => None,
+    });
+    let (preenchimento, contorno, espessura) = cores.unwrap_or(("", "", 0.0));
+    let tracar_contorno = !contorno.is_empty() && espessura > 0.0;
+    if !d.contornos.is_empty() {
+        let mut pb = PathBuilder::new();
+        for pontos in &d.contornos {
+            if let Some([x0, y0]) = pontos.first().copied() {
+                pb.move_to(x0, y0);
+                for [px, py] in &pontos[1..] { pb.line_to(*px, *py); }
+                pb.close();
+            }
+        }
+        if let Some(path) = pb.finish() {
+            if !preenchimento.is_empty() {
+                preencher(pix, &path, preenchimento, [66, 133, 244, 255], tr);
+            }
+            if tracar_contorno {
+                tracar(pix, &path, contorno, espessura * escala, tr);
+            }
+        }
+    }
+    if tracar_contorno {
+        for pontos in d.tracos {
+            let mut pb = PathBuilder::new();
+            if let Some([x0, y0]) = pontos.first().copied() {
+                pb.move_to(x0, y0);
+                for [px, py] in &pontos[1..] { pb.line_to(*px, *py); }
+                if let Some(path) = pb.finish() {
+                    tracar(pix, &path, contorno, espessura * escala, tr);
+                }
+            }
+        }
+    }
+    true
+}
+
+fn pintar_forma_simples(pix: &mut Pixmap, elem: &ElementoDesenhado, w: f32, h: f32, escala: f32, tr: Transform) {
     let mut pb = PathBuilder::new();
-    if let Some(pontos) = featherslide_core::formas::pontos(&elem.tipo, 0.0, 0.0, w, h) {
+    if let Some(pontos) = featherslide_core::formas::pontos(elem.tipo, 0.0, 0.0, w, h) {
         for (i, [x, y]) in pontos.into_iter().enumerate() {
             if i == 0 { pb.move_to(x, y); } else { pb.line_to(x, y); }
         }
@@ -196,20 +208,11 @@ fn pintar_forma(pix: &mut Pixmap, elem: &ElementoDesenhado, escala: f32, tr: Tra
         pb.push_rect(r);
     }
     let Some(caminho) = pb.finish() else { return };
-
     if !elem.preenchimento.is_empty() && elem.tipo != "linha" {
-        let (cor, _) = cor_hex(&elem.preenchimento, [255, 255, 255, 255]);
-        let mut paint = Paint::default();
-        paint.set_color(cor);
-        pix.fill_path(&caminho, &paint, FillRule::Winding, tr, None);
+        preencher(pix, &caminho, &elem.preenchimento, [255, 255, 255, 255], tr);
     }
-
     if !elem.contorno.is_empty() && elem.espessura > 0.0 {
-        let (cor, _) = cor_hex(&elem.contorno, [0, 0, 0, 255]);
-        let mut paint = Paint::default();
-        paint.set_color(cor);
-        let stroke = Stroke { width: elem.espessura * escala, ..Stroke::default() };
-        pix.stroke_path(&caminho, &paint, &stroke, tr, None);
+        tracar(pix, &caminho, &elem.contorno, elem.espessura * escala, tr);
     }
 }
 

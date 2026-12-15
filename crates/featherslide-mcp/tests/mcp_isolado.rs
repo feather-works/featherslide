@@ -197,3 +197,35 @@ fn imagem_por_caminho_e_excluir_em_outro_slide() {
     assert!(!texto.contains("fsdz"), "{texto}");
     let _ = std::fs::remove_dir_all(&pasta);
 }
+
+#[test]
+fn slide_dados_preenche_tabela_e_grafico() {
+    let mut ag = Agente::default();
+    let fonte = Fonte::Basica;
+    let id_de = |r: &Value| resposta(r)["id"].as_u64().expect("id");
+    let tabela = id_de(&chamar(&mut ag, &fonte, 1, "slide_elemento_inserir", json!({ "tipo": "tabela" })));
+    let r = chamar(&mut ag, &fonte, 2, "slide_dados", json!({ "id": tabela, "linhas": [["Região", "Vendas"], ["Norte", 10], ["Sul"]] }));
+    assert_eq!(r["result"]["isError"], false, "{r}");
+    assert_eq!(ag.sessao.tabela_celula_texto(tabela, 1, 1).as_deref(), Some("10"), "número vira texto");
+    assert_eq!(ag.sessao.tabela_celula_texto(tabela, 2, 1).as_deref(), Some(""), "linha curta completada");
+    let r = chamar(&mut ag, &fonte, 3, "slide_dados", json!({ "id": tabela, "linhas": [["a"]], "titulo": "x" }));
+    assert_eq!(r["result"]["isError"], true, "título é só de gráfico");
+
+    let grafico = id_de(&chamar(&mut ag, &fonte, 4, "slide_elemento_inserir", json!({ "tipo": "grafico" })));
+    let r = chamar(&mut ag, &fonte, 5, "slide_dados", json!({ "id": grafico, "tipo": "pizza", "titulo": "Vendas", "linhas": [["", "2026"], ["Norte", 12.5], ["Sul", 7]] }));
+    assert_eq!(r["result"]["isError"], false, "{r}");
+    let g = ag.sessao.grafico_dados(grafico).unwrap();
+    assert_eq!((g.tipo.as_str(), g.titulo.as_str(), g.grade[1][1].as_str()), ("pizza", "Vendas", "12.5"));
+    let r = chamar(&mut ag, &fonte, 6, "slide_dados", json!({ "id": grafico, "tipo": "bolhas", "linhas": [["a"]] }));
+    assert_eq!(r["result"]["isError"], true);
+    assert_eq!(ag.sessao.grafico_dados(grafico).unwrap().tipo, "pizza", "tipo ruim não mexe");
+
+    // O resumo do slide mostra a grade.
+    let r = chamar(&mut ag, &fonte, 7, "slide_resumo", json!({ "slide": 1 }));
+    assert!(r["result"]["content"][0]["text"].as_str().unwrap().contains("Norte"));
+    // Outro elemento e grade ruim são erros.
+    let caixa = id_de(&chamar(&mut ag, &fonte, 8, "slide_elemento_inserir", json!({ "tipo": "texto" })));
+    assert_eq!(chamar(&mut ag, &fonte, 9, "slide_dados", json!({ "id": caixa, "linhas": [["a"]] }))["result"]["isError"], true);
+    assert_eq!(chamar(&mut ag, &fonte, 10, "slide_dados", json!({ "id": tabela, "linhas": [] }))["result"]["isError"], true);
+    assert_eq!(chamar(&mut ag, &fonte, 11, "slide_dados", json!({ "id": tabela, "linhas": "a;b" }))["result"]["isError"], true);
+}
