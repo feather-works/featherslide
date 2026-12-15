@@ -535,53 +535,96 @@ pub fn cor_por_barra(g: &Grafico) -> bool {
 
 pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
     let g = ler_grafico(e);
-    let por_barra = cor_por_barra(&g);
     let (x, y, w, h) = caixa(e);
     let fundo = if e.preenchimento.is_empty() { "#ffffff" } else { e.preenchimento.as_str() };
     let borda = if e.contorno.is_empty() { "#dadce0" } else { e.contorno.as_str() };
     let mut p = vec![ret(x, y, w, h, fundo, borda, 1.0)];
-    // A cor da série `i` (na pizza e na rosca, da fatia): a do arquivo ou a da paleta.
-    let cores = &g.cores;
-    let cor_de = |i: usize| -> &str { cores.get(i).map(String::as_str).filter(|c| !c.is_empty()).unwrap_or(CORES[i % CORES.len()]) };
-
     let cats: Vec<&str> = g.grade.iter().skip(1).map(|l| l[0].as_str()).collect();
     let series: Vec<&str> = g.grade[0].iter().skip(1).map(String::as_str).collect();
-    let valor = |c: usize, s: usize| -> f32 { g.grade.get(c + 1).and_then(|l| l.get(s + 1)).map_or(0.0, |v| numero(v)) };
     if cats.is_empty() || series.is_empty() {
         p.push(texto(x + w / 2.0, y + h / 2.0, 13.0, CINZA, false, "c", "Sem dados"));
         return p;
     }
+    let pizza = g.tipo == "pizza" || g.tipo == "rosca";
+    let com_legenda = !pizza && (series.len() > 1 || g.tipo == "dispersao");
     // Empilhado: cada série começa onde a anterior terminou; 100%: a pilha da categoria vira 100.
     let (base, modo) = modo_do_tipo(&g.tipo);
-    let soma = |c: usize, ate: usize| -> f32 { (0..ate).map(|k| valor(c, k)).sum() };
-    let faixa = |c: usize, s: usize| -> (f32, f32) {
-        match modo {
-            Empilhar::Nao => (0.0, valor(c, s)),
-            Empilhar::Sim => (soma(c, s), soma(c, s + 1)),
-            Empilhar::Cem => {
-                let total = soma(c, series.len());
-                if total <= 0.0 { (0.0, 0.0) } else { (100.0 * soma(c, s) / total, 100.0 * soma(c, s + 1) / total) }
-            }
-        }
+    let mut d = Desenho {
+        g: &g,
+        por_barra: cor_por_barra(&g),
+        caixa: (x, y, w, h),
+        cats,
+        series,
+        modo,
+        maximo: 0.0,
+        topo_titulo: if g.titulo.is_empty() { 0.0 } else { 34.0 },
+        com_legenda,
+        rodape: if com_legenda { 24.0 } else { 0.0 },
     };
-    let maximo = match modo {
+    d.maximo = match modo {
         Empilhar::Cem => 100.0,
-        _ => (0..cats.len()).flat_map(|c| (0..series.len()).map(move |s| (c, s))).map(|(c, s)| faixa(c, s).1).fold(0.0, f32::max),
+        _ => (0..d.cats.len()).flat_map(|c| (0..d.series.len()).map(move |s| (c, s))).map(|(c, s)| d.faixa(c, s).1).fold(0.0, f32::max),
     };
-    let rotulo_eixo = |v: f32| if modo == Empilhar::Cem { format!("{}%", formatar(v)) } else { formatar(v) };
-
-    let topo_titulo = if g.titulo.is_empty() { 0.0 } else { 34.0 };
     if !g.titulo.is_empty() {
         p.push(texto(x + w / 2.0, y + 20.0, 15.0, "#202124", true, "c", &caber(&g.titulo, 15.0, w - 20.0)));
     }
-    let pizza = g.tipo == "pizza" || g.tipo == "rosca";
-    let com_legenda = !pizza && (series.len() > 1 || g.tipo == "dispersao");
-    let rodape = if com_legenda { 24.0 } else { 0.0 };
+    match base {
+        "dispersao" => d.dispersao(&mut p),
+        "radar" => d.radar(&mut p),
+        "pizza" | "rosca" => d.pizza(&mut p, fundo),
+        "barras" => d.barras(&mut p),
+        tipo => d.colunas(&mut p, tipo),
+    }
+    p
+}
 
-    let desenhar_legenda = |p: &mut Vec<Primitiva>, nomes: &[&str], x0: f32, y0: f32, vertical: bool, largura: f32| {
+/// O que todos os tipos de gráfico usam para desenhar: a caixa, os nomes, o empilhamento e a escala.
+struct Desenho<'a> {
+    g: &'a Grafico,
+    por_barra: bool,
+    caixa: (f32, f32, f32, f32),
+    cats: Vec<&'a str>,
+    series: Vec<&'a str>,
+    modo: Empilhar,
+    maximo: f32,
+    topo_titulo: f32,
+    com_legenda: bool,
+    rodape: f32,
+}
+
+impl Desenho<'_> {
+    /// A cor da série `i` (na pizza e na rosca, da fatia): a do arquivo ou a da paleta.
+    fn cor_de(&self, i: usize) -> &str {
+        self.g.cores.get(i).map(String::as_str).filter(|c| !c.is_empty()).unwrap_or(CORES[i % CORES.len()])
+    }
+
+    fn valor(&self, c: usize, s: usize) -> f32 {
+        self.g.grade.get(c + 1).and_then(|l| l.get(s + 1)).map_or(0.0, |v| numero(v))
+    }
+
+    fn soma(&self, c: usize, ate: usize) -> f32 {
+        (0..ate).map(|k| self.valor(c, k)).sum()
+    }
+
+    fn faixa(&self, c: usize, s: usize) -> (f32, f32) {
+        match self.modo {
+            Empilhar::Nao => (0.0, self.valor(c, s)),
+            Empilhar::Sim => (self.soma(c, s), self.soma(c, s + 1)),
+            Empilhar::Cem => {
+                let total = self.soma(c, self.series.len());
+                if total <= 0.0 { (0.0, 0.0) } else { (100.0 * self.soma(c, s) / total, 100.0 * self.soma(c, s + 1) / total) }
+            }
+        }
+    }
+
+    fn rotulo_eixo(&self, v: f32) -> String {
+        if self.modo == Empilhar::Cem { format!("{}%", formatar(v)) } else { formatar(v) }
+    }
+
+    fn legenda(&self, p: &mut Vec<Primitiva>, nomes: &[&str], x0: f32, y0: f32, vertical: bool, largura: f32) {
         let mut cx = x0;
         for (i, n) in nomes.iter().enumerate() {
-            let cor = cor_de(i);
+            let cor = self.cor_de(i);
             let nome = caber(n, 11.0, largura.min(110.0));
             if vertical {
                 p.push(ret(x0, y0 + i as f32 * 20.0 - 5.0, 10.0, 10.0, cor, "", 0.0));
@@ -592,206 +635,245 @@ pub fn primitivas_grafico(e: &Elemento) -> Vec<Primitiva> {
                 cx += 14.0 + medida::largura(&nome, 11.0, false) + 18.0;
             }
         }
-    };
+    }
 
-    match base {
-        "dispersao" => {
-            let (px, py) = (x + 44.0, y + topo_titulo + 12.0);
-            let (pw, ph) = (w - 44.0 - 16.0, h - topo_titulo - 12.0 - 30.0 - rodape);
-            let xs: Vec<f32> = (0..cats.len()).map(|c| numero(cats[c])).collect();
-            let (passo_x, topo_x) = escala_bonita(xs.iter().copied().fold(0.0, f32::max));
-            let (passo, topo) = escala_bonita(maximo);
-            let mut v = 0.0;
-            while v <= topo + passo * 0.01 {
-                let gy = py + ph - ph * v / topo;
-                p.push(Primitiva::Linha { x1: px, y1: gy, x2: px + pw, y2: gy, cor: GRADE.into(), espessura: 1.0 });
-                p.push(texto(px - 6.0, gy, 10.0, CINZA, false, "d", &formatar(v)));
-                v += passo;
-            }
-            let mut v = 0.0;
-            while v <= topo_x + passo_x * 0.01 {
-                p.push(texto(px + pw * v / topo_x, py + ph + 14.0, 10.0, CINZA, false, "c", &formatar(v)));
-                v += passo_x;
-            }
-            for s in 0..series.len() {
-                let cor = cor_de(s);
-                for (c, vx) in xs.iter().enumerate() {
-                    let (qx, qy) = (px + pw * vx / topo_x, py + ph - ph * valor(c, s) / topo);
-                    p.push(Primitiva::Setor { cx: qx, cy: qy, r: 4.5, de: 0.0, ate: 359.99, preenchimento: cor.into(), contorno: "#ffffff".into(), espessura: 1.0 });
-                }
-            }
-            p.push(Primitiva::Linha { x1: px, y1: py + ph, x2: px + pw, y2: py + ph, cor: CINZA.into(), espessura: 1.0 });
-            p.push(Primitiva::Linha { x1: px, y1: py, x2: px, y2: py + ph, cor: CINZA.into(), espessura: 1.0 });
-            desenhar_legenda(&mut p, &series, x + 16.0, y + h - 14.0, false, 110.0);
+    /// A legenda das séries embaixo, quando há mais de uma.
+    fn legenda_embaixo(&self, p: &mut Vec<Primitiva>) {
+        let (x, y, _, h) = self.caixa;
+        self.legenda(p, &self.series, x + 16.0, y + h - 14.0, false, 110.0);
+    }
+
+    fn dispersao(&self, p: &mut Vec<Primitiva>) {
+        let (x, y, w, h) = self.caixa;
+        let (cats, series) = (&self.cats, &self.series);
+        let (px, py) = (x + 44.0, y + self.topo_titulo + 12.0);
+        let (pw, ph) = (w - 44.0 - 16.0, h - self.topo_titulo - 12.0 - 30.0 - self.rodape);
+        let xs: Vec<f32> = (0..cats.len()).map(|c| numero(cats[c])).collect();
+        let (passo_x, topo_x) = escala_bonita(xs.iter().copied().fold(0.0, f32::max));
+        let (passo, topo) = escala_bonita(self.maximo);
+        let mut v = 0.0;
+        while v <= topo + passo * 0.01 {
+            let gy = py + ph - ph * v / topo;
+            p.push(Primitiva::Linha { x1: px, y1: gy, x2: px + pw, y2: gy, cor: GRADE.into(), espessura: 1.0 });
+            p.push(texto(px - 6.0, gy, 10.0, CINZA, false, "d", &formatar(v)));
+            v += passo;
         }
-        "radar" => {
-            let area_y = y + topo_titulo + 18.0;
-            let area_h = h - topo_titulo - 36.0 - rodape;
-            let r = (area_h.min(w - 120.0) / 2.0).max(10.0);
-            let (cx, cy) = (x + w / 2.0, area_y + area_h / 2.0);
-            let (passo, topo) = escala_bonita(maximo);
-            let k = cats.len().max(3);
-            let ponto = |i: usize, f: f32| {
-                let a = (-90.0 + 360.0 * i as f32 / k as f32).to_radians();
-                [cx + a.cos() * r * f, cy + a.sin() * r * f]
-            };
-            let mut v = passo;
-            while v <= topo + passo * 0.01 {
-                let mut anel: Vec<[f32; 2]> = (0..k).map(|i| ponto(i, v / topo)).collect();
-                anel.push(anel[0]);
-                p.push(Primitiva::Poli { pontos: anel, cor: GRADE.into(), espessura: 1.0 });
-                v += passo;
-            }
-            for (i, cat) in cats.iter().enumerate() {
-                let [ex, ey] = ponto(i, 1.0);
-                p.push(Primitiva::Linha { x1: cx, y1: cy, x2: ex, y2: ey, cor: GRADE.into(), espessura: 1.0 });
-                let [lx, ly] = ponto(i, 1.12);
-                let alinh = if (lx - cx).abs() < 2.0 { "c" } else if lx > cx { "e" } else { "d" };
-                p.push(texto(lx, ly, 11.0, CINZA, false, alinh, &caber(cat, 11.0, 90.0)));
-            }
-            for s in 0..series.len() {
-                let cor = cor_de(s);
-                let mut pontos: Vec<[f32; 2]> = (0..cats.len()).map(|c| ponto(c, valor(c, s) / topo)).collect();
-                p.push(Primitiva::Poligono { pontos: pontos.clone(), preenchimento: mistura_branco(cor, 0.7) });
-                pontos.push(pontos[0]);
-                p.push(Primitiva::Poli { pontos, cor: cor.into(), espessura: 2.0 });
-            }
-            if com_legenda {
-                desenhar_legenda(&mut p, &series, x + 16.0, y + h - 14.0, false, 110.0);
+        let mut v = 0.0;
+        while v <= topo_x + passo_x * 0.01 {
+            p.push(texto(px + pw * v / topo_x, py + ph + 14.0, 10.0, CINZA, false, "c", &formatar(v)));
+            v += passo_x;
+        }
+        for s in 0..series.len() {
+            let cor = self.cor_de(s);
+            for (c, vx) in xs.iter().enumerate() {
+                let (qx, qy) = (px + pw * vx / topo_x, py + ph - ph * self.valor(c, s) / topo);
+                p.push(Primitiva::Setor { cx: qx, cy: qy, r: 4.5, de: 0.0, ate: 359.99, preenchimento: cor.into(), contorno: "#ffffff".into(), espessura: 1.0 });
             }
         }
-        "pizza" | "rosca" => {
-            let rosca = g.tipo == "rosca";
-            let legenda_w = 130.0_f32.min(w * 0.35);
-            let area_x = x + 12.0;
-            let area_w = w - 24.0 - legenda_w;
-            let area_y = y + topo_titulo + 8.0;
-            let area_h = h - topo_titulo - 20.0;
-            let r = (area_w.min(area_h) / 2.0).max(10.0);
-            let (cx, cy) = (area_x + area_w / 2.0, area_y + area_h / 2.0);
-            let total: f32 = (0..cats.len()).map(|c| valor(c, 0)).sum();
-            if total <= 0.0 {
-                p.push(texto(x + w / 2.0, y + h / 2.0, 13.0, CINZA, false, "c", "Sem dados"));
-                return p;
-            }
-            let mut inicio = 270.0_f32;
-            for c in 0..cats.len() {
-                let v = valor(c, 0);
-                if v <= 0.0 {
-                    continue;
-                }
-                let varre = 360.0 * v / total;
-                let (de, ate) = (inicio.rem_euclid(360.0), (inicio + varre).rem_euclid(360.0));
-                let cor = cor_de(c);
-                if varre >= 359.9 {
-                    p.push(Primitiva::Setor { cx, cy, r, de: 0.0, ate: 359.99, preenchimento: cor.into(), contorno: "#ffffff".into(), espessura: 1.5 });
-                } else {
-                    p.push(Primitiva::Setor { cx, cy, r, de, ate, preenchimento: cor.into(), contorno: "#ffffff".into(), espessura: 1.5 });
-                }
-                if varre > 14.0 {
-                    let meio = (inicio + varre / 2.0).to_radians();
-                    let raio = if rosca { 0.78 } else { 0.62 };
-                    p.push(texto(cx + meio.cos() * r * raio, cy + meio.sin() * r * raio, 12.0, "#ffffff", true, "c", &format!("{:.0}%", 100.0 * v / total)));
-                }
-                inicio += varre;
-            }
-            if rosca {
-                // O furo do meio, na cor do fundo do gráfico; os rótulos ficam no anel.
-                p.push(Primitiva::Setor { cx, cy, r: r * 0.55, de: 0.0, ate: 359.99, preenchimento: fundo.into(), contorno: String::new(), espessura: 0.0 });
-            }
-            desenhar_legenda(&mut p, &cats, x + w - legenda_w, y + h / 2.0 - (cats.len() as f32 - 1.0) * 10.0, true, legenda_w - 20.0);
+        p.push(Primitiva::Linha { x1: px, y1: py + ph, x2: px + pw, y2: py + ph, cor: CINZA.into(), espessura: 1.0 });
+        p.push(Primitiva::Linha { x1: px, y1: py, x2: px, y2: py + ph, cor: CINZA.into(), espessura: 1.0 });
+        self.legenda_embaixo(p);
+    }
+
+    fn radar(&self, p: &mut Vec<Primitiva>) {
+        let (x, y, w, h) = self.caixa;
+        let (cats, series) = (&self.cats, &self.series);
+        let area_y = y + self.topo_titulo + 18.0;
+        let area_h = h - self.topo_titulo - 36.0 - self.rodape;
+        let r = (area_h.min(w - 120.0) / 2.0).max(10.0);
+        let (cx, cy) = (x + w / 2.0, area_y + area_h / 2.0);
+        let (passo, topo) = escala_bonita(self.maximo);
+        let k = cats.len().max(3);
+        let ponto = |i: usize, f: f32| {
+            let a = (-90.0 + 360.0 * i as f32 / k as f32).to_radians();
+            [cx + a.cos() * r * f, cy + a.sin() * r * f]
+        };
+        let mut v = passo;
+        while v <= topo + passo * 0.01 {
+            let mut anel: Vec<[f32; 2]> = (0..k).map(|i| ponto(i, v / topo)).collect();
+            anel.push(anel[0]);
+            p.push(Primitiva::Poli { pontos: anel, cor: GRADE.into(), espessura: 1.0 });
+            v += passo;
         }
-        "barras" => {
-            let esq = 92.0_f32.min(w * 0.3);
-            let (px, py) = (x + esq, y + topo_titulo + 12.0);
-            let (pw, ph) = (w - esq - 20.0, h - topo_titulo - 12.0 - 26.0 - rodape);
-            let (passo, topo) = escala_bonita(maximo);
-            let mut v = 0.0;
-            while v <= topo + passo * 0.01 {
-                let gx = px + pw * v / topo;
-                p.push(Primitiva::Linha { x1: gx, y1: py, x2: gx, y2: py + ph, cor: GRADE.into(), espessura: 1.0 });
-                p.push(texto(gx, py + ph + 12.0, 10.0, CINZA, false, "c", &rotulo_eixo(v)));
-                v += passo;
-            }
-            let gh = ph / cats.len() as f32;
-            let lado_a_lado = if modo == Empilhar::Nao { series.len() } else { 1 };
-            let bh = gh * 0.7 / lado_a_lado as f32;
-            for (c, cat) in cats.iter().enumerate() {
-                let gy = py + c as f32 * gh;
-                p.push(texto(px - 6.0, gy + gh / 2.0, 11.0, CINZA, false, "d", &caber(cat, 11.0, esq - 10.0)));
-                for s in 0..series.len() {
-                    let (de, ate) = faixa(c, s);
-                    let fila = if modo == Empilhar::Nao { s } else { 0 };
-                    p.push(ret(px + pw * de / topo, gy + gh * 0.15 + fila as f32 * bh, pw * (ate - de) / topo, bh, cor_de(if por_barra { c } else { s }), "", 0.0));
-                }
-            }
-            p.push(Primitiva::Linha { x1: px, y1: py, x2: px, y2: py + ph, cor: CINZA.into(), espessura: 1.0 });
-            if com_legenda {
-                desenhar_legenda(&mut p, &series, x + 16.0, y + h - 14.0, false, 110.0);
-            }
+        for (i, cat) in cats.iter().enumerate() {
+            let [ex, ey] = ponto(i, 1.0);
+            p.push(Primitiva::Linha { x1: cx, y1: cy, x2: ex, y2: ey, cor: GRADE.into(), espessura: 1.0 });
+            let [lx, ly] = ponto(i, 1.12);
+            let alinh = if (lx - cx).abs() < 2.0 { "c" } else if lx > cx { "e" } else { "d" };
+            p.push(texto(lx, ly, 11.0, CINZA, false, alinh, &caber(cat, 11.0, 90.0)));
         }
-        tipo => {
-            // colunas e linhas: eixo vertical com escala, categorias embaixo
-            let (px, py) = (x + 44.0, y + topo_titulo + 12.0);
-            let (pw, ph) = (w - 44.0 - 16.0, h - topo_titulo - 12.0 - 30.0 - rodape);
-            let (passo, topo) = escala_bonita(maximo);
-            let mut v = 0.0;
-            while v <= topo + passo * 0.01 {
-                let gy = py + ph - ph * v / topo;
-                p.push(Primitiva::Linha { x1: px, y1: gy, x2: px + pw, y2: gy, cor: GRADE.into(), espessura: 1.0 });
-                p.push(texto(px - 6.0, gy, 10.0, CINZA, false, "d", &rotulo_eixo(v)));
-                v += passo;
+        for s in 0..series.len() {
+            let cor = self.cor_de(s);
+            let mut pontos: Vec<[f32; 2]> = (0..cats.len()).map(|c| ponto(c, self.valor(c, s) / topo)).collect();
+            p.push(Primitiva::Poligono { pontos: pontos.clone(), preenchimento: mistura_branco(cor, 0.7) });
+            pontos.push(pontos[0]);
+            p.push(Primitiva::Poli { pontos, cor: cor.into(), espessura: 2.0 });
+        }
+        if self.com_legenda {
+            self.legenda_embaixo(p);
+        }
+    }
+
+    fn pizza(&self, p: &mut Vec<Primitiva>, fundo: &str) {
+        let (x, y, w, h) = self.caixa;
+        let cats = &self.cats;
+        let rosca = self.g.tipo == "rosca";
+        let legenda_w = 130.0_f32.min(w * 0.35);
+        let area_x = x + 12.0;
+        let area_w = w - 24.0 - legenda_w;
+        let area_y = y + self.topo_titulo + 8.0;
+        let area_h = h - self.topo_titulo - 20.0;
+        let r = (area_w.min(area_h) / 2.0).max(10.0);
+        let (cx, cy) = (area_x + area_w / 2.0, area_y + area_h / 2.0);
+        let total: f32 = (0..cats.len()).map(|c| self.valor(c, 0)).sum();
+        if total <= 0.0 {
+            p.push(texto(x + w / 2.0, y + h / 2.0, 13.0, CINZA, false, "c", "Sem dados"));
+            return;
+        }
+        let mut inicio = 270.0_f32;
+        for c in 0..cats.len() {
+            let v = self.valor(c, 0);
+            if v <= 0.0 {
+                continue;
             }
-            let gw = pw / cats.len() as f32;
-            for (c, cat) in cats.iter().enumerate() {
-                p.push(texto(px + c as f32 * gw + gw / 2.0, py + ph + 14.0, 11.0, CINZA, false, "c", &caber(cat, 11.0, gw - 4.0)));
-            }
-            if tipo == "area" {
-                // Área: cada série preenchida até o eixo, clara, com a linha forte por cima; a última
-                // série fica na frente (as de trás aparecem acima dela).
-                // Empilhada: cada faixa vai da linha de cima da anterior até a sua, sem transparência.
-                for s in 0..series.len() {
-                    let cor = cor_de(s);
-                    let em = |c: usize, v: f32| [px + c as f32 * gw + gw / 2.0, py + ph - ph * v / topo];
-                    let pontos: Vec<[f32; 2]> = (0..cats.len()).map(|c| em(c, faixa(c, s).1)).collect();
-                    let mut poligono = pontos.clone();
-                    poligono.extend((0..cats.len()).rev().map(|c| em(c, faixa(c, s).0)));
-                    let clara = if modo == Empilhar::Nao { 0.45 } else { 0.25 };
-                    p.push(Primitiva::Poligono { pontos: poligono, preenchimento: mistura_branco(cor, clara) });
-                    p.push(Primitiva::Poli { pontos, cor: cor.into(), espessura: 2.0 });
-                }
-            } else if tipo == "linhas" {
-                for s in 0..series.len() {
-                    let cor = cor_de(s);
-                    let pontos: Vec<[f32; 2]> = (0..cats.len()).map(|c| [px + c as f32 * gw + gw / 2.0, py + ph - ph * valor(c, s) / topo]).collect();
-                    p.push(Primitiva::Poli { pontos: pontos.clone(), cor: cor.into(), espessura: 2.5 });
-                    for q in pontos {
-                        p.push(Primitiva::Setor { cx: q[0], cy: q[1], r: 4.0, de: 0.0, ate: 359.99, preenchimento: cor.into(), contorno: "#ffffff".into(), espessura: 1.0 });
-                    }
-                }
+            let varre = 360.0 * v / total;
+            let (de, ate) = (inicio.rem_euclid(360.0), (inicio + varre).rem_euclid(360.0));
+            let cor = self.cor_de(c);
+            if varre >= 359.9 {
+                p.push(Primitiva::Setor { cx, cy, r, de: 0.0, ate: 359.99, preenchimento: cor.into(), contorno: "#ffffff".into(), espessura: 1.5 });
             } else {
-                let lado_a_lado = if modo == Empilhar::Nao { series.len() } else { 1 };
-                let bw = gw * 0.7 / lado_a_lado as f32;
-                for c in 0..cats.len() {
-                    for s in 0..series.len() {
-                        let (de, ate) = faixa(c, s);
-                        let altura = ph * (ate - de) / topo;
-                        let fila = if modo == Empilhar::Nao { s } else { 0 };
-                        let bx = px + c as f32 * gw + gw * 0.15 + fila as f32 * bw;
-                        p.push(ret(bx, py + ph - ph * ate / topo, bw, altura, cor_de(if por_barra { c } else { s }), "", 0.0));
-                        if series.len() == 1 && cats.len() <= 8 {
-                            p.push(texto(bx + bw / 2.0, py + ph - altura - 8.0, 10.0, CINZA, false, "c", &formatar(valor(c, s))));
-                        }
-                    }
-                }
+                p.push(Primitiva::Setor { cx, cy, r, de, ate, preenchimento: cor.into(), contorno: "#ffffff".into(), espessura: 1.5 });
             }
-            p.push(Primitiva::Linha { x1: px, y1: py + ph, x2: px + pw, y2: py + ph, cor: CINZA.into(), espessura: 1.0 });
-            if com_legenda {
-                desenhar_legenda(&mut p, &series, x + 16.0, y + h - 14.0, false, 110.0);
+            if varre > 14.0 {
+                let meio = (inicio + varre / 2.0).to_radians();
+                let raio = if rosca { 0.78 } else { 0.62 };
+                p.push(texto(cx + meio.cos() * r * raio, cy + meio.sin() * r * raio, 12.0, "#ffffff", true, "c", &format!("{:.0}%", 100.0 * v / total)));
+            }
+            inicio += varre;
+        }
+        if rosca {
+            // O furo do meio, na cor do fundo do gráfico; os rótulos ficam no anel.
+            p.push(Primitiva::Setor { cx, cy, r: r * 0.55, de: 0.0, ate: 359.99, preenchimento: fundo.into(), contorno: String::new(), espessura: 0.0 });
+        }
+        self.legenda(p, cats, x + w - legenda_w, y + h / 2.0 - (cats.len() as f32 - 1.0) * 10.0, true, legenda_w - 20.0);
+    }
+
+    fn barras(&self, p: &mut Vec<Primitiva>) {
+        let (x, y, w, h) = self.caixa;
+        let (cats, series, modo) = (&self.cats, &self.series, self.modo);
+        let esq = 92.0_f32.min(w * 0.3);
+        let (px, py) = (x + esq, y + self.topo_titulo + 12.0);
+        let (pw, ph) = (w - esq - 20.0, h - self.topo_titulo - 12.0 - 26.0 - self.rodape);
+        let (passo, topo) = escala_bonita(self.maximo);
+        let mut v = 0.0;
+        while v <= topo + passo * 0.01 {
+            let gx = px + pw * v / topo;
+            p.push(Primitiva::Linha { x1: gx, y1: py, x2: gx, y2: py + ph, cor: GRADE.into(), espessura: 1.0 });
+            p.push(texto(gx, py + ph + 12.0, 10.0, CINZA, false, "c", &self.rotulo_eixo(v)));
+            v += passo;
+        }
+        let gh = ph / cats.len() as f32;
+        let lado_a_lado = if modo == Empilhar::Nao { series.len() } else { 1 };
+        let bh = gh * 0.7 / lado_a_lado as f32;
+        for (c, cat) in cats.iter().enumerate() {
+            let gy = py + c as f32 * gh;
+            p.push(texto(px - 6.0, gy + gh / 2.0, 11.0, CINZA, false, "d", &caber(cat, 11.0, esq - 10.0)));
+            for s in 0..series.len() {
+                let (de, ate) = self.faixa(c, s);
+                let fila = if modo == Empilhar::Nao { s } else { 0 };
+                p.push(ret(px + pw * de / topo, gy + gh * 0.15 + fila as f32 * bh, pw * (ate - de) / topo, bh, self.cor_de(if self.por_barra { c } else { s }), "", 0.0));
+            }
+        }
+        p.push(Primitiva::Linha { x1: px, y1: py, x2: px, y2: py + ph, cor: CINZA.into(), espessura: 1.0 });
+        if self.com_legenda {
+            self.legenda_embaixo(p);
+        }
+    }
+
+    /// Colunas, linhas e área: eixo vertical com escala, categorias embaixo.
+    fn colunas(&self, p: &mut Vec<Primitiva>, tipo: &str) {
+        let (x, y, w, h) = self.caixa;
+        let cats = &self.cats;
+        let (px, py) = (x + 44.0, y + self.topo_titulo + 12.0);
+        let (pw, ph) = (w - 44.0 - 16.0, h - self.topo_titulo - 12.0 - 30.0 - self.rodape);
+        let (passo, topo) = escala_bonita(self.maximo);
+        let mut v = 0.0;
+        while v <= topo + passo * 0.01 {
+            let gy = py + ph - ph * v / topo;
+            p.push(Primitiva::Linha { x1: px, y1: gy, x2: px + pw, y2: gy, cor: GRADE.into(), espessura: 1.0 });
+            p.push(texto(px - 6.0, gy, 10.0, CINZA, false, "d", &self.rotulo_eixo(v)));
+            v += passo;
+        }
+        let gw = pw / cats.len() as f32;
+        for (c, cat) in cats.iter().enumerate() {
+            p.push(texto(px + c as f32 * gw + gw / 2.0, py + ph + 14.0, 11.0, CINZA, false, "c", &caber(cat, 11.0, gw - 4.0)));
+        }
+        let grade = Eixos { px, py, ph, gw, topo };
+        match tipo {
+            "area" => self.area(p, &grade),
+            "linhas" => self.linhas(p, &grade),
+            _ => self.barras_em_pe(p, &grade),
+        }
+        p.push(Primitiva::Linha { x1: px, y1: py + ph, x2: px + pw, y2: py + ph, cor: CINZA.into(), espessura: 1.0 });
+        if self.com_legenda {
+            self.legenda_embaixo(p);
+        }
+    }
+
+    /// Área: cada série preenchida até o eixo, clara, com a linha forte por cima; a última
+    /// série fica na frente (as de trás aparecem acima dela).
+    /// Empilhada: cada faixa vai da linha de cima da anterior até a sua, sem transparência.
+    fn area(&self, p: &mut Vec<Primitiva>, q: &Eixos) {
+        let n = self.cats.len();
+        for s in 0..self.series.len() {
+            let cor = self.cor_de(s);
+            let em = |c: usize, v: f32| [q.px + c as f32 * q.gw + q.gw / 2.0, q.py + q.ph - q.ph * v / q.topo];
+            let pontos: Vec<[f32; 2]> = (0..n).map(|c| em(c, self.faixa(c, s).1)).collect();
+            let mut poligono = pontos.clone();
+            poligono.extend((0..n).rev().map(|c| em(c, self.faixa(c, s).0)));
+            let clara = if self.modo == Empilhar::Nao { 0.45 } else { 0.25 };
+            p.push(Primitiva::Poligono { pontos: poligono, preenchimento: mistura_branco(cor, clara) });
+            p.push(Primitiva::Poli { pontos, cor: cor.into(), espessura: 2.0 });
+        }
+    }
+
+    fn linhas(&self, p: &mut Vec<Primitiva>, q: &Eixos) {
+        for s in 0..self.series.len() {
+            let cor = self.cor_de(s);
+            let pontos: Vec<[f32; 2]> = (0..self.cats.len()).map(|c| [q.px + c as f32 * q.gw + q.gw / 2.0, q.py + q.ph - q.ph * self.valor(c, s) / q.topo]).collect();
+            p.push(Primitiva::Poli { pontos: pontos.clone(), cor: cor.into(), espessura: 2.5 });
+            for ponto in pontos {
+                p.push(Primitiva::Setor { cx: ponto[0], cy: ponto[1], r: 4.0, de: 0.0, ate: 359.99, preenchimento: cor.into(), contorno: "#ffffff".into(), espessura: 1.0 });
             }
         }
     }
-    p
+
+    fn barras_em_pe(&self, p: &mut Vec<Primitiva>, q: &Eixos) {
+        let (cats, series, modo) = (&self.cats, &self.series, self.modo);
+        let lado_a_lado = if modo == Empilhar::Nao { series.len() } else { 1 };
+        let bw = q.gw * 0.7 / lado_a_lado as f32;
+        for c in 0..cats.len() {
+            for s in 0..series.len() {
+                let (de, ate) = self.faixa(c, s);
+                let altura = q.ph * (ate - de) / q.topo;
+                let fila = if modo == Empilhar::Nao { s } else { 0 };
+                let bx = q.px + c as f32 * q.gw + q.gw * 0.15 + fila as f32 * bw;
+                p.push(ret(bx, q.py + q.ph - q.ph * ate / q.topo, bw, altura, self.cor_de(if self.por_barra { c } else { s }), "", 0.0));
+                if series.len() == 1 && cats.len() <= 8 {
+                    p.push(texto(bx + bw / 2.0, q.py + q.ph - altura - 8.0, 10.0, CINZA, false, "c", &formatar(self.valor(c, s))));
+                }
+            }
+        }
+    }
+}
+
+/// O quadro de colunas/linhas/área: origem, altura, largura de cada categoria e o topo da escala.
+struct Eixos {
+    px: f32,
+    py: f32,
+    ph: f32,
+    gw: f32,
+    topo: f32,
 }
 
 #[cfg(test)]

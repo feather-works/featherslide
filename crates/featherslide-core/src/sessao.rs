@@ -109,6 +109,9 @@ pub struct Sessao {
     pub(crate) digitacao: Option<(u64, u64)>,
     /// A seleção e a versão do último toque de seta de `selecao_empurrar` (os toques seguidos viram um passo).
     pub(crate) empurrao: Option<(Vec<u64>, u64)>,
+    /// A forma que o último clique acertou, antes de o clique pegar o grupo todo: o "+" do diagrama
+    /// acrescenta o item novo logo depois dela.
+    pub(crate) item_clicado: Option<u64>,
     /// Editando o slide mestre: `slide()` e `slide_mut()` são o mestre.
     pub(crate) no_mestre: bool,
 }
@@ -131,7 +134,7 @@ impl Sessao {
             let slide = slide_com_layout(&mut ap, "titulo");
             ap.slides.push(slide);
         }
-        Self { ap, atual: 0, selecao: Vec::new(), desfazer: Vec::new(), previa: None, previa_sujo: false, refazer: Vec::new(), versao: 1, versoes: HashMap::new(), sujo: false, dicas: Dicas::default(), transferencia: Vec::new(), busca: None, ultima_edicao: None, digitacao: None, empurrao: None, no_mestre: false }
+        Self { ap, atual: 0, selecao: Vec::new(), desfazer: Vec::new(), previa: None, previa_sujo: false, refazer: Vec::new(), versao: 1, versoes: HashMap::new(), sujo: false, dicas: Dicas::default(), transferencia: Vec::new(), busca: None, ultima_edicao: None, digitacao: None, empurrao: None, item_clicado: None, no_mestre: false }
     }
 
     /// Uma cópia recuperada ainda precisa de um destino escolhido pelo usuário.

@@ -59,6 +59,21 @@ impl EdicaoDiagrama {
     }
 }
 
+/// O arranjo guardado (`#DIA_LAYOUT`) ou, num diagrama antigo, o que a posição das formas sugere.
+fn arranjo_das_formas(formas: &[&Elemento]) -> Arranjo {
+    if let Some(layout) = formas.iter().find_map(|e| e.dados.lines().find_map(|l| l.strip_prefix("#DIA_LAYOUT "))) {
+        Arranjo::ler(layout)
+    } else if formas.len() >= 3 && formas.iter().all(|e| e.tipo == Tipo::Elipse) {
+        Arranjo::Ciclo
+    } else if formas.iter().skip(1).all(|e| e.y > formas[0].y + 16.0) {
+        Arranjo::Organograma
+    } else if formas.iter().all(|e| (e.y - formas[0].y).abs() < 16.0) {
+        Arranjo::Processo
+    } else {
+        Arranjo::Lista
+    }
+}
+
 impl Sessao {
     /// O diagrama inteiro selecionado (clicar num diagrama pega o grupo todo) e ele se reorganiza: é
     /// quando o palco mostra o "+" de acrescentar item.
@@ -68,13 +83,27 @@ impl Sessao {
         membros.len() == self.selecao.len() && membros.iter().all(|e| self.selecao.contains(&e.id)) && membros.iter().any(|e| e.dados.contains("#DIA_LAYOUT "))
     }
 
-    /// Acrescenta um item no fim do diagrama selecionado (irmão do último) e o reorganiza no mesmo lugar,
-    /// num passo do desfazer. Devolve o item novo, que fica selecionado.
+    /// Acrescenta um item ao diagrama selecionado e o reorganiza no mesmo lugar, num passo do desfazer:
+    /// logo depois do item em que se clicou (irmão dele), ou no fim (irmão do último) se o clique não foi
+    /// num item. Devolve o item novo, que fica selecionado.
     pub fn diagrama_acrescentar(&mut self, texto: &str) -> Result<u64, String> {
         let mut edicao = self.diagrama_textos_selecionados()?;
         let antes: Vec<u64> = edicao.membros.clone();
-        let pai = edicao.nos.last().and_then(|n| n.pai);
+        let alvo = self.item_clicado.and_then(|id| edicao.nos.iter().find(|n| n.id == id)).map(|n| (n.id, n.pai));
+        let pai = alvo.map_or_else(|| edicao.nos.last().and_then(|n| n.pai), |(_, pai)| pai);
+        let ids: Vec<u64> = edicao.nos.iter().map(|n| n.id).collect();
         edicao.adicionar_a(texto.to_string(), pai)?;
+        if let Some((alvo, _)) = alvo {
+            // O novo entra como o último irmão: sobe um irmão por vez até ficar logo depois do escolhido.
+            for _ in 0..edicao.nos.len() {
+                let Some(i) = edicao.nos.iter().position(|n| !ids.contains(&n.id)) else { break };
+                let anterior = (0..i).rev().find(|&j| edicao.nos[j].pai == edicao.nos[i].pai);
+                if anterior.map_or(true, |j| edicao.nos[j].id == alvo) {
+                    break;
+                }
+                edicao.mover(i, -1);
+            }
+        }
         let grupo = edicao.grupo;
         self.diagrama_textos_definir(&edicao)?;
         let novo = self.slide().elementos.iter().find(|e| e.grupo == grupo && e.tipo.aceita_texto() && !antes.contains(&e.id)).map(|e| e.id).ok_or("O item novo não entrou.")?;
@@ -116,20 +145,7 @@ impl Sessao {
         if formas.is_empty() {
             return Err("Esse grupo não contém textos editáveis.".into());
         }
-        let arranjo = if let Some(layout) = formas
-            .iter()
-            .find_map(|e| e.dados.lines().find_map(|l| l.strip_prefix("#DIA_LAYOUT ")))
-        {
-            Arranjo::ler(layout)
-        } else if formas.len() >= 3 && formas.iter().all(|e| e.tipo == Tipo::Elipse) {
-            Arranjo::Ciclo
-        } else if formas.iter().skip(1).all(|e| e.y > formas[0].y + 16.0) {
-            Arranjo::Organograma
-        } else if formas.iter().all(|e| (e.y - formas[0].y).abs() < 16.0) {
-            Arranjo::Processo
-        } else {
-            Arranjo::Lista
-        };
+        let arranjo = arranjo_das_formas(&formas);
         if formas.iter().all(|e| e.dados.contains("#DIA_ORDER ")) {
             formas.sort_by_key(|e| {
                 e.dados

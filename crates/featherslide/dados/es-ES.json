@@ -142,7 +142,8 @@
      "• Relleno y Contorno (Inicio → Dibujo) eligen los colores; Grosor, el ancho del contorno.",
      "• Insertar → Imagen incrusta la imagen en la presentación: el .fsdz lleva la imagen consigo.",
      "• Insertar → Gráfico: columnas, barras, líneas, área, circular y anillo. Haz doble clic en el gráfico para editar los datos; el tipo también se cambia en la ventana de datos.",
-     "• Tabla: copia celdas en FeatherSheet o en Excel y pégalas (Ctrl+V) en la diapositiva: se convierten en una tabla. Con la tabla seleccionada, Insertar → Estilo de tabla elige el color y activa filas alternas, primera columna en negrita y fila de totales."
+     "• Tabla: copia celdas en FeatherSheet o en Excel y pégalas (Ctrl+V) en la diapositiva: se convierten en una tabla. Con la tabla seleccionada, Insertar → Estilo de tabla elige el color y activa filas alternas, primera columna en negrita y fila de totales.",
+     "• Diagramas (Insertar → Diagramas): con el diagrama seleccionado, el + de la esquina añade un elemento justo después del que pulsaste (sin pulsar un elemento, al final)."
     ]
    },
    "apresentar": {

@@ -914,3 +914,32 @@ fn setas_seguidas_viram_um_passo_do_desfazer() {
     s.desfazer().unwrap();
     assert_eq!(x(&s), 110.0);
 }
+
+#[test]
+fn mais_do_diagrama_acrescenta_depois_do_item_clicado() {
+    use featherslide_core::diagramas::Categoria;
+    let mut s = Sessao::default();
+    s.slide_novo("em_branco").unwrap();
+    s.diagrama_inserir(Categoria::Processos).unwrap();
+    let ordem = |s: &mut Sessao| {
+        s.selecionar_tudo();
+        s.diagrama_textos_selecionados().unwrap().nos.iter().map(|n| n.texto.clone()).collect::<Vec<_>>()
+    };
+    let antes = ordem(&mut s);
+    assert!(antes.len() >= 3, "{antes:?}");
+    // Clicar no 1º item pega o diagrama inteiro, mas o "+" lembra em qual item foi.
+    let primeiro = s.slide().elementos.iter().find(|e| e.grupo > 0 && e.texto == antes[0]).unwrap().clone();
+    s.selecionar_no_ponto(primeiro.x + primeiro.largura / 2.0, primeiro.y + primeiro.altura / 2.0, false);
+    assert!(s.diagrama_mais_visivel(), "o clique pega o grupo todo");
+    s.diagrama_acrescentar("Novo item").unwrap();
+    let depois = ordem(&mut s);
+    assert_eq!(depois.len(), antes.len() + 1);
+    assert_eq!(depois[..2], [antes[0].clone(), "Novo item".to_string()], "entra logo depois do item clicado: {depois:?}");
+    assert_eq!(depois[2..], antes[1..], "os outros seguem na ordem");
+    // Sem clique num item (Ctrl+A), continua no fim.
+    s.desfazer().unwrap();
+    s.selecionar_no_ponto(1.0, 1.0, false); // clique no vazio: nenhum item escolhido
+    s.selecionar_tudo();
+    s.diagrama_acrescentar("Fim").unwrap();
+    assert_eq!(ordem(&mut s).last().map(String::as_str), Some("Fim"));
+}

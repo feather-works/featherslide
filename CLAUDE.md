@@ -309,6 +309,12 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   (`fluxograma_desvios`: posição menos o layout guardado, menos o que a área andou; por texto único; virar descarta).
   MCP: `ir_ao_elemento` usa `Sessao::selecionar_so` (sem `expandir_grupos`): editar/excluir um #id de grupo age só na peça.
   A célula em edição já seguia a grade trocada pelo agente (`acompanhar_texto_em_edicao`; teste com `slide_dados`).
+  Rodada 4 (15/12): Delete que escapa de um campo de texto do pelicano (cursor no fim) não apaga mais a forma:
+  `app.campo_em_foco` deduz o foco pelas levas de eventos (`Mensagem::Pressionou`/`TeclaVista` vêm do `on_window_event`,
+  depois do que os widgets publicaram): clique sem ação de widget = campo; tecla que não chegou ao `on_unhandled_event` =
+  campo; clique que virou ação (palco, botão) devolve o Delete ao slide. Diagrama: o "+" acrescenta depois do item clicado
+  (`Sessao::item_clicado`, gravado em `selecionar_no_ponto` antes de pegar o grupo; sobe o novo com `mover` até o lugar).
+  `dados::primitivas_grafico` partido em `Desenho` (um método por tipo de gráfico).
 - **Estrutura de tópicos** (Exibir → Tópicos): `core/src/topicos.rs` (texto ↔ títulos e corpos, aplicar
   numa edição, nunca apaga slide) e o painel `featherslide/src/topicos.rs` (`text_editor` do pelicano).
 - **Medida do texto (Fila 4):** `core/src/medida.rs` tem as tabelas AFM do FeatherDocs (Helvetica =

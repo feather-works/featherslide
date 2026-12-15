@@ -537,6 +537,7 @@ impl Sessao {
     /// Devolve o elemento acertado.
     pub fn selecionar_no_ponto(&mut self, x: f32, y: f32, somar: bool) -> Option<u64> {
         let achado = self.elemento_no_ponto(x, y);
+        self.item_clicado = achado;
         match (achado, somar) {
             (Some(id), true) => {
                 if let Some(i) = self.selecao.iter().position(|&s| s == id) {

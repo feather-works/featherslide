@@ -7,9 +7,10 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
 - **Fluxograma no slide:** acrescentar um passo refaz o layout inteiro; desde 15/12 o passo arrastado sozinho
   guarda o desvio (achado pelo texto da forma: dois passos com o mesmo texto voltam ao layout; virar refaz tudo). Laço só pelo botão direito ("Voltar para:"), e só para passos de nome único (os novos já nascem
   numerados: "Novo passo 2"…).
-- **Clippy do `featherslide-core`:** `dados.rs:536` (a função das primitivas do gráfico) passa de `too_many_lines`
-  (247/100) e `cognitive_complexity` (47/25), que o crate nega: `cargo clippy --lib` falha (antigo, visto em 15/12).
-- **Diagramas:** o "+" acrescenta só no fim (sem escolher o item, porque clicar pega o grupo todo).
+- **Clippy do `featherslide-core` (restante):** `dados.rs` (o desenho do gráfico) foi partido em 15/12; o `clippy --lib`
+  ainda nega três funções antigas: `editor_diagrama.rs::diagrama_textos_definir` (144 linhas), `modelos.rs` linha 47
+  (144 linhas, a lista de modelos) e `modelos.rs::decorar` (complexidade 113). Partir cada uma é trabalho próprio,
+  com o risco de mudar o desenho de 25 modelos: pedir uma rodada só para isso, conferindo as fotos dos modelos.
 - **Caminhos no `.pptx`:** setas de um `#CON` feitas de retas saem como `p:cxnSp` presas às formas
   (`stCxn`/`endCxn`): `straightConnector1` e `bentConnector2/3/4`, com o giro (`rot`) e os espelhos que levam a
   forma pronta aos pontos (conferido no LibreOffice: fluxograma em pé, deitado e em colunas viram conectores colados).
@@ -19,10 +20,11 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   Não conferido no PowerPoint.
 - **Comentários no `.pptx`:** gravados no formato antigo (`p:cm`), sem o "resolvido".
 - **Backspace e Delete em campo de texto (pelicano):** o `text_input` do pelicano 0.1.36 devolve `Captured::No` para
-  Backspace com o cursor no começo e Delete no fim (`widget.rs`), e a tecla chega ao editor: Delete no fim da caixa
-  Pesquisar ou do tamanho da fonte apaga a forma selecionada (Ctrl+Z volta). Por isso o Backspace ainda não exclui
-  a seleção (a F1 dizia "Delete / Backspace"; desde 15/12 diz só "Delete"). Corrigir no pelicano (capturar as duas
-  sempre que o campo tem foco) e então ligar o Backspace junto do Delete em `app.rs`.
+  Backspace com o cursor no começo e Delete no fim (`widget.rs`), e a tecla chega ao editor. Desde 15/12 o app barra o
+  Delete por dedução (`app.campo_em_foco`: clique que nenhum widget virou ação, ou tecla que um widget usou), sem
+  saber de fato onde está o foco: uma mensagem assíncrona que chegue entre o último movimento do mouse e o clique no
+  campo deixa o Delete passar como antes. Correção de verdade no pelicano (capturar as duas teclas sempre que o campo
+  tem foco); então o Backspace pode excluir também (a F1 diz só "Delete").
 - **Ideias do brainstorm de 07/12** (a 1, fontes no `.pptx` exportado, foi feita): "Substituir fonte" na apresentação
   inteira (feita em 07/12: Design → Substituir fonte); Verificar acessibilidade (feita em 07/12:
   Revisão → Acessibilidade; letra sobre outra forma conta com a cor dela (07/12, pelo centro da caixa); sobre foto/degradê fica sem conta); ao abrir `.pptx`, ligar os conectores às

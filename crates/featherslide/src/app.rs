@@ -103,6 +103,15 @@ pub struct FeatherSlideApp {
     pub slides_sel: std::collections::BTreeSet<usize>,
     /// O teclado (Ctrl+C/X/V/A) age sobre miniaturas enquanto elas têm o foco.
     pub foco_miniaturas: bool,
+    /// Um campo de texto (Pesquisar, tamanho da fonte…) parece ter o foco: o pelicano não diz qual widget o
+    /// tem, e o campo deixa escapar o Delete com o cursor no fim — que apagava a forma selecionada.
+    /// Liga num clique que nenhum widget transformou em ação (o campo ganha o foco sem publicar nada) ou
+    /// numa tecla que um widget usou; desliga num clique que virou ação (no slide, num botão…).
+    pub campo_em_foco: bool,
+    /// Houve ação de widget neste evento (zera no fim de cada evento do mouse ou do teclado).
+    acao_no_evento: bool,
+    /// A tecla deste evento chegou ao app (nenhum widget a usou).
+    tecla_sem_dono: bool,
     /// Cópia interna de slides, mantida mesmo ao trocar de documento aberto.
     pub slides_copiados: Option<featherslide_core::SlidesCopiados>,
     /// Número do slide em digitação, quando o diálogo Ir para slide está aberto.
@@ -433,6 +442,10 @@ pub enum Mensagem {
     JanelaFechada(WindowId),
     /// Soltou o botão esquerdo em qualquer lugar: acaba o arrasto de miniatura.
     SoltouMouse,
+    /// Botão esquerdo apertado em qualquer lugar (chega depois do que os widgets publicaram no mesmo clique).
+    Pressionou,
+    /// Tecla apertada, usada ou não por um widget (chega depois de `TecladoJanela`, se ninguém a usou).
+    TeclaVista,
     LimparArraste,
     /// O cursor se moveu (para a prévia flutuante acompanhar enquanto arrasta).
     CursorMoveu(Point),
@@ -485,6 +498,9 @@ impl Default for FeatherSlideApp {
             secoes_recolhidas: Default::default(),
             slides_sel: Default::default(),
             foco_miniaturas: false,
+            campo_em_foco: false,
+            acao_no_evento: false,
+            tecla_sem_dono: false,
             slides_copiados: None,
             ir_numero: None,
             reutilizacao: None,
@@ -692,6 +708,29 @@ impl FeatherSlideApp {
 
     /// Mede cada mensagem e deixa `[ação] … — N ms` no registro (o Monitor, F12, mostra).
     pub fn update(&mut self, mensagem: Mensagem) -> Task<Mensagem> {
+        // Foco num campo de texto: cada evento do mouse ou do teclado chega como uma leva (o que os widgets
+        // publicaram e, por último, `Pressionou`/`SoltouMouse`/`TeclaVista`), e o fim da leva decide.
+        match &mensagem {
+            Mensagem::Pressionou => {
+                // Clique que nenhum widget virou ação: foi num campo (ele pega o foco sem publicar nada).
+                self.campo_em_foco = !std::mem::take(&mut self.acao_no_evento);
+                return Task::none();
+            }
+            Mensagem::TeclaVista => {
+                if !std::mem::take(&mut self.tecla_sem_dono) {
+                    self.campo_em_foco = true;
+                }
+                self.acao_no_evento = false;
+                return Task::none();
+            }
+            // Botão que age ao soltar: a ação tira o foco do campo.
+            Mensagem::SoltouMouse => self.campo_em_foco &= !std::mem::take(&mut self.acao_no_evento),
+            Mensagem::CursorMoveu(_) | Mensagem::Tique => self.acao_no_evento = false,
+            Mensagem::Teclado(Event::Key { pressed: true, .. }) | Mensagem::TecladoJanela(Event::Key { pressed: true, .. }, _) => self.tecla_sem_dono = true,
+            Mensagem::Teclado(_) | Mensagem::TecladoJanela(..) | Mensagem::QuadroPrevia | Mensagem::QuadroApresentacao | Mensagem::Zoom(_)
+            | Mensagem::JanelaRedimensionada(..) | Mensagem::Maximizada(_) | Mensagem::LimparArraste => {}
+            _ => self.acao_no_evento = true,
+        }
         if self.arquivos.pendente.is_some() && !matches!(&mensagem,
             Mensagem::Arquivos(crate::arquivos::Acao::Confirmar | crate::arquivos::Acao::Cancelar)
                 | Mensagem::Tique | Mensagem::JanelaRedimensionada(..)) {
@@ -2561,7 +2600,7 @@ impl FeatherSlideApp {
                             return self.comecar_apresentacao(true);
                         }
                         Key::Named(NamedKey::Delete) => {
-                            if self.editando_id.is_none() {
+                            if self.editando_id.is_none() && !self.campo_em_foco {
                                 let _ = self.sessao.selecao_excluir();
                             }
                         }
@@ -6291,6 +6330,8 @@ impl App for FeatherSlideApp {
     fn on_window_event(&self, id: WindowId, ev: &Event) -> Option<Mensagem> {
         match ev {
             Event::MouseReleased(pelicano::MouseButton::Left) => Some(Mensagem::SoltouMouse),
+            Event::MousePressed(pelicano::MouseButton::Left) => Some(Mensagem::Pressionou),
+            Event::Key { pressed: true, .. } => Some(Mensagem::TeclaVista),
             Event::CursorMoved(p) => Some(Mensagem::CursorMoveu(*p)),
             Event::FileDropped(p) => Some(Mensagem::ArquivoEscolhidoParaAbrir(Some(p.clone()))),
             Event::CloseRequested => Some(Mensagem::FecharJanela(id)),
@@ -6757,6 +6798,43 @@ mod testes_do_app {
     fn tecla(app: &mut FeatherSlideApp, key: Key, texto: Option<&str>, ctrl: bool) {
         let modifiers = if ctrl { Modifiers::CONTROL } else { Modifiers::default() };
         let _ = app.update(Mensagem::Teclado(Event::Key { key, text: texto.map(Into::into), modifiers, pressed: true }));
+    }
+
+    #[test]
+    fn delete_que_escapa_de_um_campo_de_texto_nao_apaga_a_forma() {
+        use pelicano::Key::Named as N;
+        let mut app = FeatherSlideApp::default();
+        app.sessao.slide_novo("em_branco").unwrap();
+        app.sessao.elemento_inserir(featherslide_core::modelo::Tipo::Retangulo, Some([100.0, 100.0, 80.0, 60.0]), None).unwrap();
+        let id = app.sessao.estado().selecao[0];
+        let existe = |app: &FeatherSlideApp| app.sessao.slide().elementos.iter().any(|e| e.id == id);
+        // Clique num campo (Pesquisar, tamanho da fonte): nenhum widget publica nada, só o `Pressionou`.
+        let _ = app.update(Mensagem::CursorMoveu(pelicano::Point::new(5.0, 5.0)));
+        let _ = app.update(Mensagem::Pressionou);
+        let _ = app.update(Mensagem::SoltouMouse);
+        let _ = app.update(Mensagem::LimparArraste);
+        tecla(&mut app, N(NamedKey::Delete), None, false);
+        let _ = app.update(Mensagem::TeclaVista);
+        assert!(existe(&app), "Delete no fim do campo não apaga a forma selecionada");
+        // Clique no slide (o palco publica antes do `Pressionou`): o Delete volta a excluir.
+        let _ = app.update(Mensagem::Palco(PalcoMensagem::Clicou { x: 140.0, y: 130.0, somar: false, duplo: false }));
+        let _ = app.update(Mensagem::Pressionou);
+        let _ = app.update(Mensagem::SoltouMouse);
+        assert!(!app.campo_em_foco);
+        tecla(&mut app, N(NamedKey::Delete), None, false);
+        let _ = app.update(Mensagem::TeclaVista);
+        assert!(!existe(&app), "com o foco no slide, Delete exclui");
+        let _ = app.sessao.desfazer();
+        app.sessao.selecionar_por_id(id);
+        // Tecla que um widget usou (digitando no campo, sem `Teclado`): foco no campo de novo.
+        let _ = app.update(Mensagem::TeclaVista);
+        assert!(app.campo_em_foco);
+        // Botão que age ao soltar (a ação chega na leva da soltura): o foco sai do campo.
+        let _ = app.update(Mensagem::CursorMoveu(pelicano::Point::new(5.0, 5.0)));
+        let _ = app.update(Mensagem::Pressionou);
+        let _ = app.update(Mensagem::Faixa(FaixaMensagem::Negrito));
+        let _ = app.update(Mensagem::SoltouMouse);
+        assert!(!app.campo_em_foco, "clicar num botão devolve o Delete ao slide");
     }
 
     #[test]
