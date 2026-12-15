@@ -124,3 +124,76 @@ fn negrito_pede_o_estado_e_ao_vivo_nao_troca_o_documento() {
     assert_eq!(r["result"]["isError"], true);
     assert_eq!(ag.sessao.apresentacao().slides[0].elementos.len(), n, "o documento da janela ficou");
 }
+
+#[test]
+fn argumento_errado_e_erro_sem_mudar_nada() {
+    let mut ag = Agente::default();
+    let fonte = Fonte::Basica;
+    let r = chamar(&mut ag, &fonte, 1, "slide_elemento_inserir", json!({ "tipo": "texto", "texto": "Oi" }));
+    let id = resposta(&r)["id"].as_u64().expect("id do elemento");
+    let versao = ag.sessao.estado().versao;
+    let erro = |r: &Value| r["result"]["content"][0]["text"].as_str().unwrap_or("").to_string();
+    for (args, trecho) in [
+        (json!({ "id": id, "bold": true }), "Argumento desconhecido `bold`"),
+        (json!({ "id": id, "tamanho": "24" }), "`tamanho`"),
+        (json!({ "id": id, "alinhamento": "center" }), "'justificado'"),
+        (json!({ "id": id, "cor": "azul" }), "#rrggbb"),
+        (json!({ "id": id, "cor": "#12345", "texto": "não muda" }), "#rrggbb"),
+        (json!({ "texto": "sem id" }), "Faltou o argumento `id`"),
+    ] {
+        let r = chamar(&mut ag, &fonte, 2, "slide_elemento_editar", args.clone());
+        assert_eq!(r["result"]["isError"], true, "{args}");
+        assert!(erro(&r).contains(trecho), "{args}: {}", erro(&r));
+    }
+    assert_eq!(ag.sessao.estado().versao, versao, "pedido recusado não mexe no slide");
+
+    let r = chamar(&mut ag, &fonte, 3, "slide_elemento_inserir", json!({ "tipo": "circulo_x" }));
+    assert!(erro(&r).contains("coracao"), "a lista de tipos vem no erro: {}", erro(&r));
+    let r = chamar(&mut ag, &fonte, 4, "slide_elemento_inserir", json!({ "tipo": "retangulo", "x": 10.0, "y": 10.0 }));
+    assert_eq!(r["result"]["isError"], true, "geometria pela metade");
+    let n = ag.sessao.slide().elementos.len();
+    let r = chamar(&mut ag, &fonte, 5, "slide_elemento_inserir", json!({ "tipo": "retangulo", "preenchimento": "vermelho" }));
+    assert_eq!(r["result"]["isError"], true);
+    assert_eq!(ag.sessao.slide().elementos.len(), n, "cor ruim não deixa um retângulo pela metade");
+
+    // Justificado e nulo (= não informado) passam.
+    let r = chamar(&mut ag, &fonte, 6, "slide_elemento_editar", json!({ "id": id, "alinhamento": "justificado", "cor": null, "slide": null }));
+    assert_eq!(r["result"]["isError"], false, "{}", erro(&r));
+}
+
+#[test]
+fn imagem_por_caminho_e_excluir_em_outro_slide() {
+    let mut ag = Agente::default();
+    let fonte = Fonte::Basica;
+    let pasta = std::env::temp_dir().join(format!("teste_mcp_img_{}", std::process::id()));
+    std::fs::create_dir_all(&pasta).unwrap();
+    let png = pasta.join("ponto.png");
+    image::RgbaImage::from_pixel(2, 2, image::Rgba([255, 0, 0, 255])).save(&png).unwrap();
+    let falso = pasta.join("nada.png");
+    std::fs::write(&falso, b"isto nao e imagem").unwrap();
+
+    let r = chamar(&mut ag, &fonte, 1, "slide_elemento_inserir", json!({ "tipo": "imagem", "imagem": png.to_str().unwrap() }));
+    assert_eq!(r["result"]["isError"], false, "{r}");
+    let id = resposta(&r)["id"].as_u64().unwrap();
+    let e = ag.sessao.slide().elementos.iter().find(|e| e.id == id).unwrap();
+    assert!(e.imagem.starts_with("data:image/png;base64,"), "o arquivo virou data URL");
+    // 8000 × 6000 = 48 MP: o PNG é leve (uma cor só), mas decodificado teria 192 MB.
+    let enorme = pasta.join("enorme.png");
+    image::GrayImage::new(8000, 6000).save(&enorme).unwrap();
+    for ruim in [falso.to_str().unwrap(), "/nao/existe.png", "data:text/plain;base64,AAAA", enorme.to_str().unwrap()] {
+        let r = chamar(&mut ag, &fonte, 2, "slide_elemento_inserir", json!({ "tipo": "imagem", "imagem": ruim }));
+        assert_eq!(r["result"]["isError"], true, "{ruim}");
+    }
+
+    // Excluir acha o elemento em outro slide, como o editar.
+    chamar(&mut ag, &fonte, 3, "slide_inserir", json!({ "layout": "em_branco" }));
+    let r = chamar(&mut ag, &fonte, 4, "slide_elemento_excluir", json!({ "id": id }));
+    assert_eq!(r["result"]["isError"], false, "{r}");
+    assert!(ag.sessao.apresentacao().slides.iter().all(|s| s.elementos.iter().all(|e| e.id != id)));
+
+    // slide_abrir com .pptx importa em vez de falhar como .fsdz.
+    let r = chamar(&mut ag, &fonte, 5, "slide_abrir", json!({ "caminho": pasta.join("x.pptx").to_str().unwrap() }));
+    let texto = r["result"]["content"][0]["text"].as_str().unwrap_or("");
+    assert!(!texto.contains("fsdz"), "{texto}");
+    let _ = std::fs::remove_dir_all(&pasta);
+}

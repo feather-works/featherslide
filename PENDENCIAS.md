@@ -16,6 +16,11 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   (`mod.rs::prender_conectores`); as dobradas voltam soltas. Regra par/ímpar (furos de SVG) não existe no `.pptx`.
   Não conferido no PowerPoint.
 - **Comentários no `.pptx`:** gravados no formato antigo (`p:cm`), sem o "resolvido".
+- **Clippy do `featherslide-mcp`:** `renderizar.rs::pintar_forma` passa de `too_many_lines` (154/100) e
+  `cognitive_complexity` (36/25), que o crate nega: `cargo clippy --all-targets` falha (antigo, visto em 15/12).
+  Partir por tipo de peça (caminho, imagem, texto) quando alguém mexer na prévia.
+- **MCP e grupos:** editar ou excluir um `#id` que é peça de grupo (diagrama) age no grupo todo, como o clique na
+  tela; desde 15/12 o excluir devolve `excluidos`. Agir só na peça pede um seletor sem `expandir_grupos` no core.
 - **Ideias do brainstorm de 07/12** (a 1, fontes no `.pptx` exportado, foi feita): "Substituir fonte" na apresentação
   inteira (feita em 07/12: Design → Substituir fonte); Verificar acessibilidade (feita em 07/12:
   Revisão → Acessibilidade; letra sobre outra forma conta com a cor dela (07/12, pelo centro da caixa); sobre foto/degradê fica sem conta); ao abrir `.pptx`, ligar os conectores às

@@ -36,6 +36,101 @@ fn sem_trocar_ao_vivo(ag: &Agente) -> Result<(), String> {
     Ok(())
 }
 
+/// Confere os argumentos contra o esquema da ferramenta antes de mexer em qualquer coisa: nome errado
+/// ("bold", "cor_texto") ou tipo errado ("tamanho": "24") davam "ok" sem fazer nada.
+fn conferir_argumentos(nome: &str, args: &Value) -> Result<(), String> {
+    let Some(esquema) = crate::esquemas::todas().into_iter().find(|f| f["name"] == nome) else {
+        return Ok(()); // ferramenta desconhecida: o despacho responde
+    };
+    let props = &esquema["inputSchema"]["properties"];
+    let aceitos = || props.as_object().map(|o| o.keys().map(|k| format!("`{k}`")).collect::<Vec<_>>().join(", ")).unwrap_or_default();
+    let vazio = serde_json::Map::new();
+    let args = match args {
+        Value::Object(o) => o,
+        Value::Null => &vazio,
+        _ => return Err("Os argumentos precisam ser um objeto JSON.".into()),
+    };
+    for (k, v) in args {
+        let Some(tipo) = props.get(k).and_then(|p| p["type"].as_str()) else {
+            return Err(format!("Argumento desconhecido `{k}` em `{nome}`. Aceitos: {}.", aceitos()));
+        };
+        let certo = match tipo {
+            _ if v.is_null() => true, // nulo = não informado
+            "string" => v.is_string(),
+            "number" => v.is_number(),
+            "integer" => v.is_u64(),
+            "boolean" => v.is_boolean(),
+            _ => true,
+        };
+        if !certo {
+            let esperado = match tipo { "string" => "um texto", "number" => "um número", "integer" => "um inteiro de 0 para cima", _ => "true ou false" };
+            return Err(format!("O argumento `{k}` de `{nome}` precisa ser {esperado} (veio {v})."));
+        }
+    }
+    for obrigatorio in esquema["inputSchema"]["required"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        if args.get(obrigatorio).map_or(true, Value::is_null) {
+            return Err(format!("Faltou o argumento `{obrigatorio}` em `{nome}`."));
+        }
+    }
+    Ok(())
+}
+
+/// Cor que a tela, o PDF e o `.pptx` sabem pintar: `#rrggbb` ou `#rrggbbaa` (vazia = sem tinta).
+fn conferir_cor(campo: &str, cor: &str) -> Result<(), String> {
+    let hex = cor.strip_prefix('#').unwrap_or("-");
+    if cor.is_empty() || (matches!(hex.len(), 6 | 8) && hex.bytes().all(|b| b.is_ascii_hexdigit())) {
+        return Ok(());
+    }
+    Err(format!("Cor inválida em `{campo}`: \"{cor}\". Use '#rrggbb' ou '#rrggbbaa' (ex: '#1e88e5')."))
+}
+
+/// Acima disto cada desenho decodificaria gigabytes (o app encolhe a partir de 40 MP; aqui recusa).
+const MEGAPIXELS_MAX: u64 = 40_000_000;
+
+/// Recusa imagem que não abre ou que passa de 40 MP, só pelo cabeçalho (sem decodificar).
+fn conferir_dimensoes(bytes: &[u8]) -> Result<(), String> {
+    let leitor = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(|e| e.to_string())?;
+    let (w, h) = leitor.into_dimensions().map_err(|e| format!("A imagem não abre: {e}"))?;
+    if u64::from(w) * u64::from(h) > MEGAPIXELS_MAX {
+        return Err(format!("A imagem tem {w}×{h} px; o limite é 40 megapixels. Reduza antes de inserir."));
+    }
+    Ok(())
+}
+
+/// `imagem` aceita uma data URL ou o caminho de um arquivo de imagem (a IA costuma ter o arquivo, não a data URL).
+fn imagem_do_pedido(imagem: &str) -> Result<String, String> {
+    if imagem.starts_with("data:") {
+        return match featherslide_io::base64::de_data_url(imagem) {
+            // SVG não tem tamanho em pixels: segue como antes.
+            Some((tipo, _)) if tipo == "image/svg+xml" => Ok(imagem.into()),
+            Some((tipo, bytes)) if tipo.starts_with("image/") => conferir_dimensoes(&bytes).map(|()| imagem.into()),
+            _ => Err("A data URL da imagem não é válida: use 'data:image/png;base64,...'.".into()),
+        };
+    }
+    let meta = std::fs::metadata(imagem).map_err(|e| format!("Não foi possível ler a imagem \"{imagem}\": {e}"))?;
+    if !meta.is_file() || meta.len() > 50 << 20 {
+        return Err(format!("\"{imagem}\" não é um arquivo de imagem (ou passa de 50 MB)."));
+    }
+    let bytes = std::fs::read(imagem).map_err(|e| format!("Não foi possível ler a imagem \"{imagem}\": {e}"))?;
+    use image::ImageFormat as F;
+    let formato = image::guess_format(&bytes).ok().filter(|f| matches!(f, F::Png | F::Jpeg | F::WebP | F::Bmp | F::Gif));
+    let formato = formato.ok_or_else(|| format!("\"{imagem}\" não é PNG, JPEG, WebP, BMP nem GIF."))?;
+    conferir_dimensoes(&bytes)?;
+    Ok(featherslide_io::base64::para_data_url(formato.to_mime_type(), &bytes))
+}
+
+/// Vai ao slide que tem o elemento `id` e o seleciona.
+fn ir_ao_elemento(ag: &mut Agente, id: u64) -> Result<(), String> {
+    if ag.sessao.selecionar_por_id(id) {
+        return Ok(());
+    }
+    let idx = ag.sessao.apresentacao().slides.iter().position(|sl| sl.elementos.iter().any(|e| e.id == id));
+    let idx = idx.ok_or_else(|| format!("Elemento #{id} não encontrado na apresentação (slide_resumo com `slide` lista os IDs)."))?;
+    ag.sessao.slide_ir(idx)?;
+    ag.sessao.selecionar_por_id(id);
+    Ok(())
+}
+
 fn navegar_slide(s: &mut Sessao, opt_slide: Option<usize>) -> Result<(), String> {
     if let Some(num) = opt_slide {
         if num == 0 {
@@ -51,6 +146,10 @@ fn navegar_slide(s: &mut Sessao, opt_slide: Option<usize>) -> Result<(), String>
 fn slide_abrir(ag: &mut Agente, args: &Value) -> Result<Conteudo, String> {
     sem_trocar_ao_vivo(ag)?;
     let caminho = args.get("caminho").and_then(Value::as_str).ok_or("Faltou o argumento `caminho`.")?;
+    let ext = std::path::Path::new(caminho).extension().map(|e| e.to_string_lossy().to_lowercase());
+    if matches!(ext.as_deref(), Some("pptx" | "odp")) {
+        return slide_importar(ag, args);
+    }
     let bytes = ler_arquivo(caminho)?;
     let ap = featherslide_io::fsdz::ler(&bytes)?;
     ag.sessao = Sessao::nova(ap);
@@ -293,6 +392,7 @@ fn slide_fundo(ag: &mut Agente, args: &Value) -> Result<Conteudo, String> {
     let opt = args.get("slide").and_then(Value::as_u64).map(|n| n as usize);
     navegar_slide(&mut ag.sessao, opt)?;
     let cor = args.get("cor").and_then(Value::as_str).ok_or("Faltou o argumento `cor`.")?;
+    conferir_cor("cor", cor)?;
     let todos = args.get("todos").and_then(Value::as_bool).unwrap_or(false);
     let mud = ag.sessao.slide_fundo(cor, todos)?;
     Ok(texto(&json!({ "ok": true, "cor": cor, "todos": todos, "versao": mud.versao })))
@@ -308,55 +408,64 @@ fn slide_notas(ag: &mut Agente, args: &Value) -> Result<Conteudo, String> {
 
 // ------------------------------------------------------------------ Elementos
 
-fn aplicar_formatos_extras(ag: &mut Agente, args: &Value) {
-    if let Some(f) = args.get("fonte").and_then(Value::as_str) {
-        let _ = ag.sessao.formatar(Formatacao::Fonte(f.into()));
+/// Lê e confere a formatação pedida antes de mexer no slide: valor errado ("center", "azul") é erro,
+/// não um "ok" que ignora o pedido.
+fn formatos_pedidos(args: &Value) -> Result<Vec<Formatacao>, String> {
+    let txt = |k: &str| args.get(k).and_then(Value::as_str);
+    let num = |k: &str| args.get(k).and_then(Value::as_f64).map(|v| v as f32);
+    let mut f = Vec::new();
+    if let Some(v) = txt("fonte") {
+        f.push(Formatacao::Fonte(v.into()));
     }
-    if let Some(t) = args.get("tamanho").and_then(Value::as_f64) {
-        let _ = ag.sessao.formatar(Formatacao::Tamanho(t as f32));
+    if let Some(v) = num("tamanho") {
+        f.push(Formatacao::Tamanho(v));
     }
-    if let Some(c) = args.get("cor").and_then(Value::as_str) {
-        let _ = ag.sessao.formatar(Formatacao::CorDoTexto(c.into()));
+    for campo in ["cor", "preenchimento", "contorno"] {
+        if let Some(c) = txt(campo) {
+            conferir_cor(campo, c)?;
+            f.push(match campo {
+                "cor" => Formatacao::CorDoTexto(c.into()),
+                "preenchimento" => Formatacao::Preenchimento(c.into()),
+                _ => Formatacao::Contorno(c.into()),
+            });
+        }
+    }
+    if let Some(v) = num("espessura") {
+        f.push(Formatacao::Espessura(v));
+    }
+    if let Some(a) = txt("alinhamento") {
+        f.push(Formatacao::Alinhar(match a {
+            "esquerda" => Alinhamento::Esquerda,
+            "centro" => Alinhamento::Centro,
+            "direita" => Alinhamento::Direita,
+            "justificado" => Alinhamento::Justificado,
+            _ => return Err(format!("Alinhamento desconhecido: \"{a}\". Use 'esquerda', 'centro', 'direita' ou 'justificado'.")),
+        }));
+    }
+    if let Some(v) = txt("vertical") {
+        f.push(Formatacao::Vertical(match v {
+            "topo" => Vertical::Topo,
+            "meio" => Vertical::Meio,
+            "base" => Vertical::Base,
+            _ => return Err(format!("Alinhamento vertical desconhecido: \"{v}\". Use 'topo', 'meio' ou 'base'.")),
+        }));
+    }
+    Ok(f)
+}
+
+fn aplicar_formatos(ag: &mut Agente, args: &Value, formatos: Vec<Formatacao>) -> Result<(), String> {
+    for f in formatos {
+        ag.sessao.formatar(f)?;
     }
     // No motor estes três alternam; o agente pede o estado (`true`/`false`), então só alterna se for diferente.
     let sel = ag.sessao.estado().selecao;
     let estilo = ag.sessao.slide().elementos.iter().find(|e| sel.contains(&e.id)).map(|e| e.estilo.clone()).unwrap_or_default();
     for (nome, atual, f) in [("negrito", estilo.negrito, Formatacao::Negrito), ("italico", estilo.italico, Formatacao::Italico), ("sublinhado", estilo.sublinhado, Formatacao::Sublinhado)] {
         if args.get(nome).and_then(Value::as_bool).is_some_and(|quer| quer != atual) {
-            let _ = ag.sessao.formatar(f);
+            ag.sessao.formatar(f)?;
         }
     }
-    if let Some(p) = args.get("preenchimento").and_then(Value::as_str) {
-        let _ = ag.sessao.formatar(Formatacao::Preenchimento(p.into()));
-    }
-    if let Some(c) = args.get("contorno").and_then(Value::as_str) {
-        let _ = ag.sessao.formatar(Formatacao::Contorno(c.into()));
-    }
-    if let Some(e) = args.get("espessura").and_then(Value::as_f64) {
-        let _ = ag.sessao.formatar(Formatacao::Espessura(e as f32));
-    }
-    if let Some(a) = args.get("alinhamento").and_then(Value::as_str) {
-        let al = match a {
-            "centro" => Some(Alinhamento::Centro),
-            "direita" => Some(Alinhamento::Direita),
-            "esquerda" => Some(Alinhamento::Esquerda),
-            _ => None,
-        };
-        if let Some(al) = al {
-            let _ = ag.sessao.formatar(Formatacao::Alinhar(al));
-        }
-    }
-    if let Some(v) = args.get("vertical").and_then(Value::as_str) {
-        let vt = match v {
-            "topo" => Some(Vertical::Topo),
-            "base" => Some(Vertical::Base),
-            "meio" => Some(Vertical::Meio),
-            _ => None,
-        };
-        if let Some(vt) = vt {
-            let _ = ag.sessao.formatar(Formatacao::Vertical(vt));
-        }
-    }
+    Ok(())
 }
 
 fn slide_elemento_inserir(ag: &mut Agente, args: &Value) -> Result<Conteudo, String> {
@@ -364,21 +473,26 @@ fn slide_elemento_inserir(ag: &mut Agente, args: &Value) -> Result<Conteudo, Str
     navegar_slide(&mut ag.sessao, opt)?;
 
     let nome_tipo = args.get("tipo").and_then(Value::as_str).ok_or("Faltou o argumento `tipo`.")?;
-    let tipo = Tipo::pelo_nome(nome_tipo).ok_or_else(|| format!("Tipo desconhecido: '{nome_tipo}'"))?;
+    let tipo = Tipo::pelo_nome(nome_tipo).ok_or_else(|| {
+        let nomes: Vec<&str> = Tipo::TODOS.iter().map(|t| t.nome()).collect();
+        format!("Tipo desconhecido: '{nome_tipo}'. Use um destes: {}.", nomes.join(", "))
+    })?;
 
     let rect = match (args.get("x").and_then(Value::as_f64), args.get("y").and_then(Value::as_f64), args.get("largura").and_then(Value::as_f64), args.get("altura").and_then(Value::as_f64)) {
         (Some(x), Some(y), Some(w), Some(h)) => Some([x as f32, y as f32, w as f32, h as f32]),
-        _ => None,
+        (None, None, None, None) => None,
+        _ => return Err("Informe x, y, largura e altura juntos (ou nenhum deles, para o tamanho padrão no meio do slide).".into()),
     };
-    let img = args.get("imagem").and_then(Value::as_str).map(String::from);
+    let img = args.get("imagem").and_then(Value::as_str).map(imagem_do_pedido).transpose()?;
+    let formatos = formatos_pedidos(args)?;
 
     ag.sessao.elemento_inserir(tipo, rect, img)?;
     let id = *ag.sessao.estado().selecao.first().ok_or("Erro ao obter elemento inserido.")?;
 
     if let Some(txt) = args.get("texto").and_then(Value::as_str) {
-        let _ = ag.sessao.texto_definir(id, txt);
+        ag.sessao.texto_definir(id, txt)?;
     }
-    aplicar_formatos_extras(ag, args);
+    aplicar_formatos(ag, args, formatos)?;
 
     Ok(texto(&json!({
         "ok": true,
@@ -392,21 +506,8 @@ fn slide_elemento_editar(ag: &mut Agente, args: &Value) -> Result<Conteudo, Stri
     let id = args.get("id").and_then(Value::as_u64).ok_or("Faltou o argumento `id`.")?;
     let opt = args.get("slide").and_then(Value::as_u64).map(|n| n as usize);
     navegar_slide(&mut ag.sessao, opt)?;
-
-    if !ag.sessao.selecionar_por_id(id) {
-        let mut achou = false;
-        for (idx, sl) in ag.sessao.apresentacao().slides.iter().enumerate() {
-            if sl.elementos.iter().any(|e| e.id == id) {
-                ag.sessao.slide_ir(idx)?;
-                ag.sessao.selecionar_por_id(id);
-                achou = true;
-                break;
-            }
-        }
-        if !achou {
-            return Err(format!("Elemento #{id} não encontrado na apresentação."));
-        }
-    }
+    let formatos = formatos_pedidos(args)?;
+    ir_ao_elemento(ag, id)?;
 
     let elem_atual = ag.sessao.slide().elementos.iter().find(|e| e.id == id).cloned().ok_or("Elemento não encontrado no slide.")?;
     let novo_x = args.get("x").and_then(Value::as_f64).map(|v| v as f32).unwrap_or(elem_atual.x);
@@ -423,7 +524,7 @@ fn slide_elemento_editar(ag: &mut Agente, args: &Value) -> Result<Conteudo, Stri
     if let Some(txt) = args.get("texto").and_then(Value::as_str) {
         ag.sessao.texto_definir(id, txt)?;
     }
-    aplicar_formatos_extras(ag, args);
+    aplicar_formatos(ag, args, formatos)?;
 
     Ok(texto(&json!({ "ok": true, "id": id, "slide": ag.sessao.atual() + 1 })))
 }
@@ -432,12 +533,11 @@ fn slide_elemento_excluir(ag: &mut Agente, args: &Value) -> Result<Conteudo, Str
     let id = args.get("id").and_then(Value::as_u64).ok_or("Faltou o argumento `id`.")?;
     let opt = args.get("slide").and_then(Value::as_u64).map(|n| n as usize);
     navegar_slide(&mut ag.sessao, opt)?;
-
-    if !ag.sessao.selecionar_por_id(id) {
-        return Err(format!("Elemento #{id} não está no slide atual."));
-    }
+    ir_ao_elemento(ag, id)?;
+    // Peça de um grupo (diagrama) leva o grupo junto, como o clique na tela: a resposta diz quais saíram.
+    let excluidos = ag.sessao.estado().selecao;
     let mud = ag.sessao.selecao_excluir()?;
-    Ok(texto(&json!({ "ok": true, "excluido": id, "versao": mud.versao })))
+    Ok(texto(&json!({ "ok": true, "excluido": id, "excluidos": excluidos, "versao": mud.versao })))
 }
 
 fn slide_desfazer(ag: &mut Agente) -> Result<Conteudo, String> {
@@ -450,6 +550,7 @@ fn slide_desfazer(ag: &mut Agente) -> Result<Conteudo, String> {
 // ------------------------------------------------------------------ Despacho Geral
 
 pub fn chamar(ag: &mut Agente, fonte: &Fonte, nome: &str, args: &Value) -> Result<Conteudo, String> {
+    conferir_argumentos(nome, args)?;
     match nome {
         "slide_abrir" => slide_abrir(ag, args),
         "slide_novo" => slide_novo(ag, args),

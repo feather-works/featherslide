@@ -293,6 +293,13 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
 - **MCP ao vivo (#3):** pedidos seguidos do agente (sem edição da pessoa no meio, até 30 s) viram um
   passo do desfazer (`Sessao::marca_desfazer` / `juntar_desfazer_desde`, `app.mcp_grupo`); o que
   ele mudou no slide da tela fica selecionado e a barra de status conta os slides tocados.
+  15/12/2026 (no `main`): `ferramentas::chamar` confere os argumentos pelo esquema (`conferir_argumentos`: nome desconhecido,
+  tipo errado e obrigatório faltando são erro; `null` = não informado) e a formatação é lida e conferida antes de mexer
+  (`formatos_pedidos`: cor só `#rrggbb`/`#rrggbbaa` ou vazia, alinhamento com `justificado`, vertical) — antes "center",
+  "azul" ou "bold" davam "ok" sem fazer nada. `imagem` aceita caminho de arquivo (PNG/JPEG/WebP/BMP/GIF ≤ 50 MB) ou data URL;
+  as duas são recusadas acima de 40 MP (só o cabeçalho é lido). Tipo errado lista os tipos; x/y/largura/altura vão juntos.
+  `slide_elemento_excluir` acha o id em qualquer slide (`ir_ao_elemento`, o mesmo do editar) e devolve `excluidos` (peça de
+  grupo leva o grupo, como o clique). `slide_abrir` com `.pptx`/`.odp` importa.
 - **Estrutura de tópicos** (Exibir → Tópicos): `core/src/topicos.rs` (texto ↔ títulos e corpos, aplicar
   numa edição, nunca apaga slide) e o painel `featherslide/src/topicos.rs` (`text_editor` do pelicano).
 - **Medida do texto (Fila 4):** `core/src/medida.rs` tem as tabelas AFM do FeatherDocs (Helvetica =
