@@ -9,8 +9,8 @@ use crate::sessao::{Mudanca, Sessao};
 /// O maior número que o primeiro slide pode receber.
 pub const NUMERO_INICIAL_MAXIMO: u32 = 9999;
 
-/// Ids das caixas geradas: no topo do espaço de ids, longe dos elementos de verdade.
-const PRIMEIRO_ID: u64 = u64::MAX - 8;
+/// Ids das caixas geradas: no topo do espaço de ids, longe dos elementos de verdade (+0 data, +1 texto, +2 número).
+pub const PRIMEIRO_ID: u64 = u64::MAX - 8;
 
 /// A data de hoje (`dd/mm/aaaa`) pelo relógio UTC, quando a interface não mandou a local.
 fn hoje_utc() -> String {

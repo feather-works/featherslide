@@ -19,8 +19,15 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   embutido), conectores presos (retos e dobrados) e caixas de texto entram desde 15–16/12 (conferido com o
   LibreOffice). Ficam como estão: o conector dobrado que o LibreOffice redesenha por outro lado da forma (o
   Impress refaz a rota pelos pontos de cola dele; abre solto, no desenho do arquivo) e o Contrair de saída, que o
-  próprio LibreOffice troca por "stretchy" (abre como Revelar). No `.pptx`, o conector dobrado girado (`rot`,
-  o do fluxograma deitado) também abre solto.
+  próprio LibreOffice troca por "stretchy" (abre como Revelar). O conector dobrado girado do `.pptx` (fluxograma
+  deitado) abre preso desde 16/12.
+- **Deck de texto pelo LibreOffice (16/12):** tópicos, numeração, níveis, fontes, tamanhos, negrito/itálico,
+  espaçamento, tabela com estilo e mesclagem, anotações e rodapé voltam iguais do `.odp` e do `.pptx` que ele
+  grava. Ficam por conta do LibreOffice: troca Liberation Sans/Mono por Arial/Courier New no `.pptx`; no `.pptx`
+  pinta todas as células da tabela com a cor do cabeçalho (as faixas somem); tira o espaço antes = 0 que
+  gravamos e o parágrafo herda o do mestre dele (14 pt); a caixa vazia perde a letra no `.odp`. Nosso modelo:
+  a caixa guarda um estilo só, então negrito e itálico misturados num parágrafo abrem com o estilo que cobre
+  mais texto (a caixa inteira). Mudar isso é o texto rico por trecho, uma mudança grande no modelo.
 - **Caminhos no `.pptx`:** setas de um `#CON` feitas de retas saem como `p:cxnSp` presas às formas
   (`stCxn`/`endCxn`): `straightConnector1` e `bentConnector2/3/4`, com o giro (`rot`) e os espelhos que levam a
   forma pronta aos pontos (conferido no LibreOffice: fluxograma em pé, deitado e em colunas viram conectores colados).

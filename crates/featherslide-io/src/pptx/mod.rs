@@ -143,10 +143,14 @@ struct Leitor<'a> {
     temas: HashMap<String, Rc<Tema>>,
     /// Os caminhos dos slides, na ordem: o gatilho "ir ao slide" vira o número dele.
     slides: Vec<String>,
+    /// O número do 1º slide (`firstSlideNum`, 1 se não diz): o campo do número conta a partir dele.
+    primeiro_numero: usize,
     /// O `id` de cada forma do slide que se lê (`p:cNvPr`) → os elementos que ela virou (para as animações).
     spids: HashMap<String, Vec<u64>>,
     /// O `p:defaultTextStyle` da apresentação: o estilo da caixa de texto que não é do layout (como no LibreOffice).
     padrao_texto: Option<Rc<No>>,
+    /// As caixas do rodapé que gravamos, de cada slide lido: (parte, texto), para refazer o rodapé do app.
+    rodape: Vec<Vec<(usize, String)>>,
 }
 
 /// Lê um `.pptx`. Arquivo malformado dá erro em português, nunca pânico.
@@ -168,12 +172,12 @@ pub fn ler(bytes: &[u8]) -> Result<Apresentacao, String> {
     let caminhos: Vec<String> = pres.filho("p:sldIdLst").map(|l| l.filhos("p:sldId").filter_map(|s| s.attr("r:id")).filter_map(|id| rels.get(id).cloned()).collect()).unwrap_or_default();
     let fontes = fontes::ler_fontes(&pres, &mut pac, &rels);
     let (titulo, autor, metadados) = crate::metadados_externos::pptx(&mut pac);
-    let mut leitor = Leitor { pac, t: Transformacao::nova(sx, sy), escala: (sx.min(sy) * EMU_POR_PT) as f32, proximo: 1, temas: HashMap::new(), slides: caminhos.clone(), spids: HashMap::new(), padrao_texto: pres.filho("p:defaultTextStyle").cloned().map(Rc::new) };
+    let mut leitor = Leitor { pac, t: Transformacao::nova(sx, sy), escala: (sx.min(sy) * EMU_POR_PT) as f32, proximo: 1, temas: HashMap::new(), slides: caminhos.clone(), primeiro_numero: pres.num("firstSlideNum").filter(|n| n.is_finite()).map_or(1, |n| n.clamp(0.0, 9999.0) as usize), spids: HashMap::new(), padrao_texto: pres.filho("p:defaultTextStyle").cloned().map(Rc::new), rodape: Vec::new() };
     let mut slides = Vec::new();
     for c in caminhos {
         slides.push(leitor.slide(&c)?);
     }
-    Ok(Apresentacao { mestre: None, titulo, autor, proporcao, dimensoes, slides, proximo_id: leitor.proximo, fontes, tema: String::new(), modelo: String::new(), metadados, rodape: Default::default() })
+    Ok(Apresentacao { mestre: None, titulo, autor, proporcao, dimensoes, slides, proximo_id: leitor.proximo, fontes, tema: String::new(), modelo: String::new(), metadados, rodape: rodape_das_caixas(&leitor.rodape) })
 }
 
 /// A primeira ligação cujo caminho contém `pasta` (o layout de um slide, o mestre de um layout…).
@@ -369,9 +373,9 @@ fn conector_dobrado(prst: &str, geom: Option<&No>, flip_h: bool, flip_v: bool, p
     Some((svg, false))
 }
 
-/// Seta reta do arquivo ligada a duas formas (`a:stCxn`/`a:endCxn`) vira conector nosso (`#CON a b reto`): arrastar
-/// a forma leva a seta junto. Só quando a nossa rota refaz as mesmas pontas (senão o desenho do arquivo mudaria na
-/// primeira edição); as outras ficam soltas como estão.
+/// Seta do arquivo (reta ou dobrada, girada ou não) ligada a duas formas (`a:stCxn`/`a:endCxn`) vira conector
+/// nosso (`#CON`): arrastar a forma leva a seta junto. Só quando a nossa rota refaz os mesmos pontos
+/// (`prender_se_refaz`); as outras ficam soltas como estão.
 fn prender_conectores(arvore: &No, spids: &HashMap<String, Vec<u64>>, slide: &mut Slide) {
     let mut cxns = Vec::new();
     arvore.todos("p:cxnSp", &mut cxns);
@@ -380,20 +384,70 @@ fn prender_conectores(arvore: &No, spids: &HashMap<String, Vec<u64>>, slide: &mu
         let id_de = |n: Option<&No>| n.and_then(|n| n.attr("id")).and_then(|id| spids.get(id)).and_then(|v| v.first().copied());
         let ligacao = nv.filho("p:cNvCxnSpPr");
         let (Some(eu), Some(a), Some(b)) = (id_de(nv.filho("p:cNvPr")), id_de(ligacao.and_then(|l| l.filho("a:stCxn"))), id_de(ligacao.and_then(|l| l.filho("a:endCxn")))) else { continue };
-        let Some(i) = slide.elementos.iter().position(|e| e.id == eu && e.tipo == Tipo::Caminho && e.rotacao.abs() < 0.01 && !e.dados.contains("#CON ")) else { continue };
+        let Some(i) = slide.elementos.iter().position(|e| e.id == eu && e.tipo == Tipo::Caminho && !e.dados.contains("#CON ")) else { continue };
         let Some(antes) = pontos_retos(&slide.elementos[i]) else { continue };
         prender_se_refaz(slide, i, a, b, &antes, false);
     }
 }
 
-/// Os pontos de um caminho feito só de retas (`M` e `L`); `None` se tiver curva ou outro subcaminho.
+/// O nome das caixas do rodapé que gravamos (data, texto, número, na ordem de `rodape::PRIMEIRO_ID`): na
+/// leitura (`.pptx` e `.odp`) elas voltam a ser o rodapé do app, em vez de caixas soltas com o número fixo.
+pub(crate) const NOMES_DO_RODAPE: [&str; 3] = ["Rodapé data", "Rodapé texto", "Rodapé número"];
+
+/// A parte do rodapé (índice em `NOMES_DO_RODAPE`) de uma caixa pelo nome ("Rodapé número 7").
+pub(crate) fn parte_do_rodape(nome: &str) -> Option<usize> {
+    NOMES_DO_RODAPE.iter().position(|n| nome.strip_prefix(n).is_some_and(|r| r.is_empty() || r.starts_with(' ')))
+}
+
+/// O rodapé do app pelas caixas "Rodapé …" de cada slide (`por_slide[i]`: (parte, texto)): as do 1º slide que
+/// tem; o número dele menos a posição dá o número inicial.
+/// shortcut: a data volta fixa (a "de hoje" não se distingue no arquivo), vale o texto do 1º slide com rodapé
+/// (editado diferente em outro slide, fica o do 1º) e só a capa sem rodapé vira "não mostrar no título";
+/// guardar mais se pedirem.
+pub(crate) fn rodape_das_caixas(por_slide: &[Vec<(usize, String)>]) -> featherslide_core::modelo::Rodape {
+    let mut r = featherslide_core::modelo::Rodape::default();
+    let Some(k) = por_slide.iter().position(|v| !v.is_empty()) else { return r };
+    for (parte, texto) in &por_slide[k] {
+        match parte {
+            0 => (r.data, r.data_fixa) = (true, texto.clone()),
+            1 => r.texto = texto.clone(),
+            _ => {
+                r.numero = true;
+                r.numero_inicial = texto.trim().parse::<u32>().map_or(1, |n| n.saturating_sub(k as u32).min(featherslide_core::rodape::NUMERO_INICIAL_MAXIMO));
+            }
+        }
+    }
+    r.sem_no_titulo = k > 0;
+    r
+}
+
+/// Faixas, 1ª coluna e totais (como em `ajustes`) pelo visual das células, para a tabela que veio sem as marcas:
+/// o LibreOffice grava só a cor e o negrito de cada célula. `fundo`/`negrito` da célula (linha, coluna).
+pub(crate) fn opcoes_pelo_visual(fundo: impl Fn(usize, usize) -> Option<String>, negrito: impl Fn(usize, usize) -> bool, linhas: usize, colunas: usize) -> [f32; 3] {
+    if linhas < 2 || colunas == 0 {
+        return [0.0; 3];
+    }
+    // A última coluna: a 1ª pode ter cor de destaque ou estar mesclada.
+    let u = colunas - 1;
+    let cabecalho = fundo(0, u);
+    let totais = linhas > 2 && cabecalho.is_some() && fundo(linhas - 1, u) == cabecalho;
+    let ultima_de_dados = if totais { linhas - 2 } else { linhas - 1 };
+    let faixas = ultima_de_dados >= 2 && fundo(2, u).is_some() && fundo(2, u) != fundo(1, u);
+    let primeira_coluna = colunas > 1 && negrito(1, 0) && !negrito(1, u);
+    [faixas, primeira_coluna, totais].map(|v| f32::from(u8::from(v)))
+}
+
+/// Os pontos de um caminho feito só de retas (`M` e `L`), já com o giro do elemento (onde aparecem no slide);
+/// `None` se tiver curva ou outro subcaminho.
 pub(crate) fn pontos_retos(e: &Elemento) -> Option<Vec<[f32; 2]>> {
     use featherslide_core::vetores::{decodificar, Segmento};
     let (_, segmentos) = decodificar(e).ok()?;
+    let (c, (sen, cos)) = ([e.x + e.largura / 2.0, e.y + e.altura / 2.0], e.rotacao.to_radians().sin_cos());
+    let girado = |p: &[f32; 2]| [c[0] + (p[0] - c[0]) * cos - (p[1] - c[1]) * sen, c[1] + (p[0] - c[0]) * sen + (p[1] - c[1]) * cos];
     let mut pontos = Vec::new();
     for (k, s) in segmentos.iter().enumerate() {
         match (k, s) {
-            (0, Segmento::M(p)) | (1.., Segmento::L(p)) => pontos.push(*p),
+            (0, Segmento::M(p)) | (1.., Segmento::L(p)) => pontos.push(girado(p)),
             _ => return None,
         }
     }
@@ -414,7 +468,7 @@ pub(crate) fn prender_se_refaz(slide: &mut Slide, i: usize, a: u64, b: u64, ante
     // passo arrastado. As do fluxograma ficam para as dobradas.
     for estilo in ["reto", "fluxo", "fluxo_deitado"] {
         let base = &slide.elementos[i];
-        let candidato = Elemento { tipo: Tipo::Caminho, largura: 1.0, altura: 1.0, dados: format!("SVG1\nnormal\nM 0 0\nL 1 1\n#CON {a} {b} {estilo}\n{extras}"), ..base.clone() };
+        let candidato = Elemento { tipo: Tipo::Caminho, largura: 1.0, altura: 1.0, rotacao: 0.0, dados: format!("SVG1\nnormal\nM 0 0\nL 1 1\n#CON {a} {b} {estilo}\n{extras}"), ..base.clone() };
         if let Some(nova) = conector_que_refaz(slide, candidato, a, b, antes) {
             slide.elementos[i] = nova;
             return true;
@@ -543,7 +597,7 @@ impl Leitor<'_> {
         let mestre = mestre_c.as_deref().and_then(|c| self.pac.xml(c).ok());
         let tema = self.tema(mestre_c.as_deref().unwrap_or(""), mestre.as_deref());
         let externas = self.pac.externas(caminho);
-        let numero = self.slides.iter().position(|s| s == caminho).map_or(0, |n| n + 1);
+        let numero = self.slides.iter().position(|s| s == caminho).map_or(0, |n| n + self.primeiro_numero);
         Contexto { layout, mestre, tema, ligacoes, externas, layout_c, mestre_c, numero }
     }
 
@@ -568,6 +622,16 @@ impl Leitor<'_> {
             self.formas(raiz, t, &ctx, Origem { ligacoes: &ctx.ligacoes, fundo: false }, &mut elementos)?;
         }
         animacao::ler(&arvore, &self.spids, &mut elementos);
+        // As caixas "Rodapé …" que gravamos saem do slide e voltam a ser o rodapé do app.
+        let mut caixas = Vec::new();
+        for sp in arvore.caminho(&["p:cSld", "p:spTree"]).into_iter().flat_map(|r| r.filhos("p:sp")) {
+            let Some(c) = sp.caminho(&["p:nvSpPr", "p:cNvPr"]) else { continue };
+            let (Some(parte), Some(ids)) = (parte_do_rodape(c.attr("name").unwrap_or("")), c.attr("id").and_then(|id| self.spids.get(id))) else { continue };
+            if let Some(i) = elementos.iter().position(|e| ids.contains(&e.id)) {
+                caixas.push((parte, elementos.remove(i).texto));
+            }
+        }
+        self.rodape.push(caixas);
         let notas = self.notas(&ctx.ligacoes);
         let comentarios = self.comentarios(&ctx.ligacoes);
         let mut slide = Slide {
@@ -808,7 +872,19 @@ impl Leitor<'_> {
         // Faixas, 1ª coluna e totais (`a:tblPr`): sem `bandRow` a tabela não tem linhas alternadas.
         let tbl_pr = tbl.filho("a:tblPr");
         let opcao = |a: &str| f32::from(u8::from(tbl_pr.is_some_and(|p| matches!(p.attr(a), Some("1" | "true")))));
-        let opcoes = [opcao("bandRow"), opcao("firstCol"), opcao("lastRow")];
+        let opcoes = if tbl_pr.is_some_and(|p| !p.attrs.is_empty()) {
+            [opcao("bandRow"), opcao("firstCol"), opcao("lastRow")]
+        } else {
+            // `a:tblPr` sem marcas (o LibreOffice grava assim): as opções pelo visual das células.
+            let celulas: Vec<Vec<&No>> = tbl.filhos("a:tr").map(|tr| tr.filhos("a:tc").collect()).collect();
+            let celula = |r: usize, c: usize| celulas.get(r).and_then(|l| l.get(c)).copied();
+            opcoes_pelo_visual(
+                |r, c| celula(r, c).and_then(|tc| tc.filho("a:tcPr")).and_then(|p| ctx.tema.preenchimento(p)),
+                |r, c| celula(r, c).is_some_and(|tc| { let mut v = Vec::new(); tc.todos("a:rPr", &mut v); v.first().is_some_and(|r| matches!(r.attr("b"), Some("1" | "true"))) }),
+                grade.len(),
+                grade.iter().map(Vec::len).max().unwrap_or(0),
+            )
+        };
         // As larguras das colunas (`a:gridCol`) e as alturas das linhas (`a:tr h`), depois das opções de
         // estilo padrão; todas iguais, ficam de fora.
         let larguras: Vec<f32> = tbl.filho("a:tblGrid").map_or(Vec::new(), |g| g.filhos("a:gridCol").filter_map(|c| c.num("w")).map(|w| w as f32).collect());

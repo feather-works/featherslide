@@ -189,10 +189,12 @@ fn corpo(e: &Elemento, escala: f32) -> String {
                 let _ = write!(s, r#"<a:br><a:rPr{rpr}>{dentro}</a:rPr></a:br>"#);
             }
             if !linha.is_empty() {
-                let _ = write!(s, r#"<a:r><a:rPr{rpr}>{dentro}</a:rPr><a:t>{}</a:t></a:r>"#, esc(linha));
+                // O número do rodapé vai como campo: o PowerPoint e o LibreOffice renumeram ao mudar a ordem.
+                let (abre, fecha) = if e.id == featherslide_core::rodape::PRIMEIRO_ID + 2 { (r#"<a:fld id="{5C8D3F7A-1B2C-4D5E-8F90-A1B2C3D4E5F6}" type="slidenum">"#, "</a:fld>") } else { ("<a:r>", "</a:r>") };
+                let _ = write!(s, r#"{abre}<a:rPr{rpr}>{dentro}</a:rPr><a:t>{}</a:t>{fecha}"#, esc(linha));
             }
         }
-        let _ = write!(s, r#"<a:endParaRPr{rpr}/></a:p>"#);
+        let _ = write!(s, r#"<a:endParaRPr{rpr}>{dentro}</a:endParaRPr></a:p>"#);
     }
     s.push_str("</p:txBody>");
     s
@@ -215,7 +217,11 @@ fn forma(e: &Elemento, id: usize, geom: &str, escala: f32) -> String {
 
 /// `geom_xml`: o `a:prstGeom` ou `a:custGeom`; `pontas`: o que vai dentro do `a:ln` depois da cor (a seta).
 fn forma_com(e: &Elemento, id: usize, geom: &str, geom_xml: &str, pontas: &str, escala: f32) -> String {
-    let nome = if e.tipo == Tipo::Texto { "Caixa de texto" } else { "Forma" };
+    let nome = match e.id.checked_sub(featherslide_core::rodape::PRIMEIRO_ID) {
+        Some(k) => crate::pptx::NOMES_DO_RODAPE.get(k as usize).copied().unwrap_or("Forma"),
+        None if e.tipo == Tipo::Texto => "Caixa de texto",
+        None => "Forma",
+    };
     let caixa = if e.tipo == Tipo::Texto { r#" txBox="1""# } else { "" };
     let mut s = format!(r#"<p:sp><p:nvSpPr><p:cNvPr id="{id}" name="{nome} {id}"/><p:cNvSpPr{caixa}/>{}</p:nvSpPr><p:spPr>{}{geom_xml}"#, ph(e.papel, id), xfrm(e, "a"));
     match hex(&e.preenchimento) {
@@ -828,10 +834,12 @@ pub fn gravar(ap: &Apresentacao, hoje: &str) -> Result<Gravado, String> {
         tipos.push_str(r#"<Default Extension="fntdata" ContentType="application/x-fontdata"/>"#);
     }
     let embutir = if fontes.is_empty() { "" } else { r#" embedTrueTypeFonts="1""# };
+    // O número do 1º slide (o campo do número do rodapé conta a partir dele).
+    let primeiro = if ap.rodape.numero && ap.rodape.numero_inicial != 1 { format!(r#" firstSlideNum="{}""#, ap.rodape.numero_inicial) } else { String::new() };
     tipos.push_str("</Types>");
     let (cx, cy) = (emu(w), emu(h));
     let pres = format!(
-        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation {NS} saveSubsetFonts="1"{embutir}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:notesMasterIdLst><p:notesMasterId r:id="rId3"/></p:notesMasterIdLst><p:sldIdLst>{lista_slides}</p:sldIdLst><p:sldSz cx="{cx}" cy="{cy}"/><p:notesSz cx="6858000" cy="9144000"/>{fontes}</p:presentation>"#
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation {NS} saveSubsetFonts="1"{embutir}{primeiro}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:notesMasterIdLst><p:notesMasterId r:id="rId3"/></p:notesMasterIdLst><p:sldIdLst>{lista_slides}</p:sldIdLst><p:sldSz cx="{cx}" cy="{cy}"/><p:notesSz cx="6858000" cy="9144000"/>{fontes}</p:presentation>"#
     );
     let mestre = format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster {NS}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>{GRUPO_VAZIO}</p:spTree></p:cSld>{MAPA_CORES}<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr><a:defRPr sz="4400"/></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr><a:defRPr sz="2400"/></a:lvl1pPr></p:bodyStyle><p:otherStyle><a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>"#

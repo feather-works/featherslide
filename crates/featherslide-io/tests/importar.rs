@@ -282,6 +282,105 @@ fn odp_le_caixas_listas_formas_fundo_e_notas() {
     assert!(s.elementos.iter().any(|e| e.tipo == Tipo::Linha));
 }
 
+/// Um `.odp` como o LibreOffice grava ao converter o nosso `.pptx`: a letra no `text:span`, a fonte por apelido
+/// (`style:font-face`), a entrelinha em %, a tabela só com a cor e o negrito de cada célula e o rodapé em caixas
+/// com o nome que gravamos.
+#[test]
+fn odp_do_libreoffice_volta_com_a_letra_a_tabela_e_o_rodape() {
+    let ns = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0""#;
+    let estilos = format!(r#"<office:document-styles {ns}><office:automatic-styles><style:page-layout style:name="PM1"><style:page-layout-properties fo:page-width="28cm" fo:page-height="15.75cm"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="M" style:page-layout-name="PM1"/></office:master-styles></office:document-styles>"#);
+    let celula = |cor: &str| format!(r#"<style:style style:name="ce{cor}" style:family="table-cell"><loext:graphic-properties draw:fill="solid" draw:fill-color="{cor}"/></style:style>"#);
+    let conteudo = format!(
+        r##"<office:document-content {ns}><office:font-face-decls><style:font-face style:name="Serifa1" svg:font-family="&apos;DejaVu Serif&apos;"/></office:font-face-decls><office:automatic-styles>
+<style:style style:name="T4" style:family="text"><style:text-properties style:font-name="Serifa1" fo:font-size="24pt" fo:font-weight="bold" fo:font-style="italic" fo:color="#202124"/></style:style>
+<style:style style:name="T7" style:family="text"><style:text-properties fo:font-size="14pt" fo:font-weight="bold" fo:color="#ffffff"/></style:style>
+<style:style style:name="T9" style:family="text"><style:text-properties fo:font-size="14pt" fo:color="#202124"/></style:style>
+<style:style style:name="P8" style:family="paragraph"><style:paragraph-properties fo:line-height="125%"/></style:style>
+{}{}{}</office:automatic-styles><office:body><office:presentation>
+<draw:page draw:name="capa" draw:master-page-name="M"><draw:frame presentation:class="title" svg:x="2cm" svg:y="1cm" svg:width="24cm" svg:height="3cm"><draw:text-box><text:p>Capa</text:p></draw:text-box></draw:frame></draw:page>
+<draw:page draw:name="p2" draw:master-page-name="M">
+<draw:frame presentation:class="outline" svg:x="2cm" svg:y="5cm" svg:width="24cm" svg:height="8cm"><draw:text-box><text:p text:style-name="P8"><text:span text:style-name="T4">• Primeiro</text:span></text:p><text:p text:style-name="P8"><text:span text:style-name="T4"><text:s text:c="4"/>• Sub um</text:span></text:p></draw:text-box></draw:frame>
+<draw:frame svg:x="10cm" svg:y="7cm" svg:width="10cm" svg:height="5cm"><table:table>
+<table:table-row table:default-cell-style-name="ce#1a73e8"><table:table-cell><text:p><text:span text:style-name="T7">Mês</text:span></text:p></table:table-cell><table:table-cell><text:p><text:span text:style-name="T7">Custo</text:span></text:p></table:table-cell></table:table-row>
+<table:table-row table:default-cell-style-name="ce#ffffff"><table:table-cell><text:p><text:span text:style-name="T4">Jan</text:span></text:p></table:table-cell><table:table-cell><text:p><text:span text:style-name="T9">10</text:span></text:p></table:table-cell></table:table-row>
+<table:table-row><table:table-cell table:style-name="ce#ffffff"><text:p><text:span text:style-name="T4">Fev</text:span></text:p></table:table-cell><table:table-cell table:style-name="ce#ddeafc"><text:p><text:span text:style-name="T9">20</text:span></text:p></table:table-cell></table:table-row>
+<table:table-row table:default-cell-style-name="ce#1a73e8"><table:table-cell><text:p><text:span text:style-name="T7">Total</text:span></text:p></table:table-cell><table:table-cell><text:p><text:span text:style-name="T7">30</text:span></text:p></table:table-cell></table:table-row>
+</table:table></draw:frame>
+<draw:custom-shape draw:name="Rodapé texto 5" svg:x="11cm" svg:y="14cm" svg:width="6cm" svg:height="1cm"><text:p>Rodapé do deck</text:p><draw:enhanced-geometry draw:type="ooxml-rect"/></draw:custom-shape>
+<draw:custom-shape draw:name="Rodapé número 6" svg:x="20cm" svg:y="14cm" svg:width="6cm" svg:height="1cm"><text:p><text:span><text:page-number>&lt;número&gt;</text:page-number></text:span></text:p><draw:enhanced-geometry draw:type="ooxml-rect"/></draw:custom-shape>
+</draw:page></office:presentation></office:body></office:document-content>"##,
+        celula("#1a73e8"), celula("#ffffff"), celula("#ddeafc")
+    );
+    let ap = odp::ler(&zip(&[("mimetype", "application/vnd.oasis.opendocument.presentation"), ("content.xml", &conteudo), ("styles.xml", &estilos)])).unwrap();
+    let f = 960.0 / (28.0 / 2.54 * 72.0);
+    let corpo = ap.slides[1].elementos.iter().find(|e| e.papel == Papel::Corpo).unwrap();
+    assert_eq!(corpo.texto, "• Primeiro\n    • Sub um");
+    let e = &corpo.estilo;
+    assert_eq!((e.fonte.as_str(), e.negrito, e.italico, e.cor.as_str()), ("DejaVu Serif", true, true, "#202124"), "a letra do span, a fonte pelo apelido");
+    assert!((e.tamanho - 24.0 * f).abs() < 0.1 && (e.entrelinha - 1.5).abs() < 1e-4, "{e:?}");
+    let t = ap.slides[1].elementos.iter().find(|e| e.tipo == Tipo::Tabela).unwrap();
+    assert_eq!(t.preenchimento, "#1a73e8", "a cor do cabeçalho");
+    assert_eq!(t.ajustes, vec![1.0, 1.0, 1.0], "faixas, 1ª coluna em negrito e totais pelo visual");
+    assert!((t.estilo.tamanho - 14.0 * f).abs() < 0.1 && !t.estilo.negrito && t.estilo.cor == "#202124", "{:?}", t.estilo);
+    // O rodapé volta a ser o do app (a capa sem ele: "não mostrar no título"), e as caixas não ficam no slide.
+    assert_eq!(ap.rodape, featherslide_core::modelo::Rodape { numero: true, texto: "Rodapé do deck".into(), sem_no_titulo: true, ..Default::default() });
+    assert!(ap.slides.iter().flat_map(|s| &s.elementos).all(|e| !e.texto.contains("Rodapé") && !e.texto.contains("número")));
+}
+
+#[test]
+fn pptx_rodape_caixa_vazia_e_tabela_sem_marcas_voltam_iguais() {
+    use featherslide_core::sessao::Sessao;
+    let mut s = Sessao::default();
+    s.slide_novo("titulo_conteudo").unwrap();
+    s.slide_novo("em_branco").unwrap();
+    s.tabela_inserir(4, 3).unwrap();
+    let tab = s.slide().elementos.iter().find(|e| e.tipo == Tipo::Tabela).unwrap().id;
+    for l in 0..4 {
+        for c in 0..3 {
+            s.tabela_celula_definir(tab, l, c, &format!("{l}{c}")).unwrap();
+        }
+    }
+    s.selecionar_por_id(tab);
+    s.tabela_opcoes_definir([true, true, true]).unwrap();
+    s.formatar(featherslide_core::Formatacao::Preenchimento("#1a73e8".into())).unwrap();
+    let rodape = featherslide_core::modelo::Rodape { data: true, data_fixa: "16/12/2026".into(), numero: true, texto: "Empresa".into(), sem_no_titulo: true, numero_inicial: 0 };
+    s.rodape_definir(rodape.clone()).unwrap();
+    let bytes = pptx::gravar::gravar(s.apresentacao(), "").unwrap().bytes;
+    let mut z = zip::ZipArchive::new(Cursor::new(bytes.clone())).unwrap();
+    let mut slide = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("ppt/slides/slide2.xml").unwrap(), &mut slide).unwrap();
+    assert!(slide.contains(r#"type="slidenum"><a:rPr"#), "o número vai como campo: renumera em outro programa");
+    let lida = pptx::ler(&bytes).unwrap();
+    assert_eq!(lida.rodape, rodape, "o rodapé volta a ser o do app");
+    assert!(lida.slides.iter().flat_map(|s| &s.elementos).all(|e| e.texto != "Empresa"), "sem caixas soltas repetindo o rodapé");
+    // O subtítulo vazio da capa volta com a letra dele (a do fim do parágrafo), não com a do layout.
+    let sub = |ap: &featherslide_core::modelo::Apresentacao| ap.slides[0].elementos.iter().find(|e| e.papel == Papel::Subtitulo).map(|e| (e.estilo.tamanho, e.estilo.cor.clone()));
+    assert_eq!(sub(&lida), sub(s.apresentacao()));
+    // A tabela sem as marcas do `a:tblPr` (o LibreOffice grava assim): as opções pelo visual das células.
+    let mut partes: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut z = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).unwrap();
+        let mut v = Vec::new();
+        std::io::Read::read_to_end(&mut f, &mut v).unwrap();
+        if f.name() == "ppt/slides/slide3.xml" {
+            let x = String::from_utf8(v).unwrap();
+            let ini = x.find("<a:tblPr").unwrap();
+            let fim = ini + x[ini..].find('>').unwrap();
+            v = format!("{}<a:tblPr>{}", &x[..ini], if x[..fim].ends_with('/') { "</a:tblPr>".to_string() + &x[fim + 1..] } else { x[fim + 1..].to_string() }).into_bytes();
+        }
+        partes.push((f.name().to_string(), v));
+    }
+    let mut saida = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    for (n, v) in &partes {
+        saida.start_file(n.as_str(), zip::write::SimpleFileOptions::default()).unwrap();
+        std::io::Write::write_all(&mut saida, v).unwrap();
+    }
+    let lida = pptx::ler(&saida.finish().unwrap().into_inner()).unwrap();
+    let t = lida.slides[2].elementos.iter().find(|e| e.tipo == Tipo::Tabela).unwrap();
+    assert_eq!(&t.ajustes[..3], &[1.0, 1.0, 1.0], "faixas, 1ª coluna e totais pelo visual");
+}
+
 #[test]
 fn pptx_le_fonte_embutida() {
     let pres = format!(
@@ -813,7 +912,8 @@ fn fluxograma_ida_e_volta(texto: &str, deitado: bool, area: [f32; 4]) {
     assert!(livres.iter().all(|e| e.dados.lines().any(|l| l == "#SETA")), "a ponta volta ao reabrir");
     // As retas entre passos alinhados voltam presas aos passos (`#CON`): arrastar o passo leva a seta.
     let presas: Vec<_> = livres.iter().filter(|e| e.dados.contains("#CON ")).collect();
-    assert!(presas.len() >= 2, "{} presas", presas.len());
+    // Todas, as dobradas também; no fluxograma deitado o conector vai girado e volta preso do mesmo jeito.
+    assert_eq!(presas.len(), livres.len(), "{texto} deitado={deitado}");
     let mut sessao = featherslide_core::sessao::Sessao::nova(lida.clone());
     sessao.slide_ir(1).unwrap();
     let alvo: u64 = presas[0].dados.lines().find(|l| l.starts_with("#CON ")).unwrap().split(' ').nth(2).unwrap().parse().unwrap();

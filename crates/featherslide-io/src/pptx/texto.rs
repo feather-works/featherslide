@@ -245,7 +245,9 @@ pub fn estilo(corpo: Option<&No>, h: &Heranca, tema: &Tema, escala: f32) -> Esti
     }
     let paragrafo = corpo.and_then(primeiro_paragrafo);
     let niveis = h.niveis(paragrafo.map_or(0, nivel_de));
-    let base = contagem.into_iter().max_by_key(|(_, n)| *n).map(|(e, _)| e).unwrap_or_else(|| estilo_do_trecho(None, &niveis, h, tema, escala));
+    // Caixa sem texto: o estilo do fim do parágrafo (`a:endParaRPr`), senão o subtítulo vazio voltava no tamanho e cor do layout.
+    let base = contagem.into_iter().max_by_key(|(_, n)| *n).map(|(e, _)| e)
+        .unwrap_or_else(|| estilo_do_trecho(paragrafo.and_then(|p| p.filho("a:endParaRPr")), &niveis, h, tema, escala));
     let alinhar = paragrafo.and_then(|p| p.filho("a:pPr")).and_then(|pp| pp.attr("algn")).or_else(|| niveis.iter().find_map(|n| n.attr("algn")));
     let ancora = h.corpos().iter().find_map(|b| b.attr("anchor"));
     // Entrelinha: `spcPct` é fração da linha simples (1,2 × a letra); `spcPts`, em centésimos de ponto.

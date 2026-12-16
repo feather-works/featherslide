@@ -40,12 +40,20 @@ pub fn medida(v: &str) -> Option<f64> {
 /// Os estilos com nome, dos dois arquivos, e a família de cada um não importa: o nome basta.
 struct Estilos {
     por_nome: HashMap<String, No>,
+    /// `style:font-face`: o nome usado nos estilos → a família de verdade ("Liberation Sans1" → "Liberation Sans").
+    fontes: HashMap<String, String>,
 }
 
 impl Estilos {
     fn juntar(arvores: &[&No]) -> Self {
         let mut por_nome = HashMap::new();
+        let mut fontes = HashMap::new();
         for a in arvores {
+            for f in a.filho("office:font-face-decls").into_iter().flat_map(|d| d.filhos("style:font-face")) {
+                if let (Some(n), Some(familia)) = (f.attr("style:name"), f.attr("svg:font-family")) {
+                    fontes.entry(n.to_string()).or_insert_with(|| familia.trim_matches(['\'', '"']).to_string());
+                }
+            }
             for secao in ["office:automatic-styles", "office:styles", "office:master-styles"] {
                 let Some(s) = a.filho(secao) else { continue };
                 for e in s.filhos.iter().filter(|e| e.nome == "style:style" || e.nome == "style:page-layout") {
@@ -55,7 +63,7 @@ impl Estilos {
                 }
             }
         }
-        Self { por_nome }
+        Self { por_nome, fontes }
     }
 
     /// Procura o atributo `attr` no grupo de propriedades `grupo` do estilo e dos pais dele.
@@ -93,6 +101,8 @@ struct Leitor<'a> {
     paragrafos: std::collections::HashSet<String>,
     /// Do slide sendo lido: (elemento da linha, forma do começo, forma do fim, tem ponta) de cada `draw:connector` preso.
     conectores: Vec<(u64, String, String, bool)>,
+    /// As caixas do rodapé que gravamos no `.pptx` (o LibreOffice guarda o nome), de cada slide: (parte, texto).
+    rodape: Vec<Vec<(usize, String)>>,
 }
 
 /// Lê um `.odp`. Arquivo malformado dá erro em português, nunca pânico.
@@ -117,13 +127,13 @@ pub fn ler(bytes: &[u8]) -> Result<Apresentacao, String> {
     let (proporcao, dimensoes) = Proporcao::de_tamanho(pw, ph);
     let (w, h) = if dimensoes[0] > 0.0 { (dimensoes[0], dimensoes[1]) } else { proporcao.tamanho() };
     let apresentacao = conteudo.caminho(&["office:body", "office:presentation"]).ok_or("O .odp não tem apresentação (falta office:presentation).")?;
-    let mut leitor = Leitor { pac, estilos, sx: f64::from(w) / pw, sy: f64::from(h) / ph, proximo: 1, paginas: apresentacao.filhos("draw:page").map(|p| p.attr("draw:name").unwrap_or("").to_string()).collect(), ids: HashMap::new(), paragrafos: Default::default(), conectores: Vec::new() };
+    let mut leitor = Leitor { pac, estilos, sx: f64::from(w) / pw, sy: f64::from(h) / ph, proximo: 1, paginas: apresentacao.filhos("draw:page").map(|p| p.attr("draw:name").unwrap_or("").to_string()).collect(), ids: HashMap::new(), paragrafos: Default::default(), conectores: Vec::new(), rodape: Vec::new() };
     let mut slides = Vec::new();
     let mestres = estilos_xml.as_deref().and_then(|e| e.filho("office:master-styles"));
     for p in apresentacao.filhos("draw:page") {
         slides.push(leitor.slide(p, mestres)?);
     }
-    Ok(Apresentacao { mestre: None, titulo, autor, proporcao, dimensoes, slides, proximo_id: leitor.proximo, fontes: Vec::new(), tema: String::new(), modelo: String::new(), metadados, rodape: Default::default() })
+    Ok(Apresentacao { mestre: None, titulo, autor, proporcao, dimensoes, slides, proximo_id: leitor.proximo, fontes: Vec::new(), tema: String::new(), modelo: String::new(), metadados, rodape: crate::pptx::rodape_das_caixas(&leitor.rodape) })
 }
 
 /// O `draw:transform` da forma (`rotate (a) translate (x y)`): o ângulo em radianos (anti-horário) e o
@@ -197,7 +207,9 @@ fn texto_do_paragrafo(p: &No) -> String {
     for f in &p.filhos {
         match f.nome.as_str() {
             xml::TEXTO => s.push_str(&f.texto),
-            "text:span" | "text:a" => s.push_str(&texto_do_paragrafo(f)),
+            "text:span" | "text:a" | "text:date" | "text:time" => s.push_str(&texto_do_paragrafo(f)),
+            // O número do slide com o valor que mostra; o LibreOffice às vezes grava só o rótulo ("<número>").
+            "text:page-number" if f.texto.trim().parse::<u32>().is_ok() => s.push_str(f.texto.trim()),
             // Teto: `text:c="1e12"` num arquivo de poucos kB pedia memória sem fim.
             "text:s" => s.push_str(&" ".repeat(f.num("text:c").map_or(1, |n| n.clamp(0.0, 1000.0) as usize))),
             "text:tab" => s.push('\t'),
@@ -238,7 +250,9 @@ fn trechos<'b>(no: &'b No, paragrafo: Option<&'b str>, saida: &mut Vec<(Option<&
         let span = if no.nome == "text:span" { no.attr("text:style-name") } else { None };
         saida.push((span, par, letras));
     }
-    for f in &no.filhos {
+    // Os pedaços de texto (`#texto`) já contam no `texto` do pai; contados de novo, o último pedaço (sem span)
+    // vencia o empate e a caixa perdia fonte, tamanho, negrito e cor do span.
+    for f in no.filhos.iter().filter(|f| f.nome != crate::xml::TEXTO) {
         trechos(f, par, saida);
     }
 }
@@ -370,6 +384,7 @@ impl Leitor<'_> {
         self.ids.clear();
         self.paragrafos.clear();
         self.conectores.clear();
+        self.rodape.push(Vec::new());
         self.formas(p, &mut elementos)?;
         animacao::ler(p, &self.ids, &self.paragrafos, &mut elementos);
         let notas = p.filho("presentation:notes").map(|n| {
@@ -426,6 +441,11 @@ impl Leitor<'_> {
     fn formas(&mut self, pai: &No, saida: &mut Vec<Elemento>) -> Result<(), String> {
         for f in &pai.filhos {
             let antes = saida.len();
+            // As caixas do rodapé que gravamos no `.pptx` (o LibreOffice guarda o nome) voltam a ser o rodapé do app.
+            if let (Some(parte), Some(caixas)) = (crate::pptx::parte_do_rodape(f.attr("draw:name").unwrap_or("")), self.rodape.last_mut()) {
+                caixas.push((parte, texto_da_caixa(f.filho("draw:text-box").unwrap_or(f))));
+                continue;
+            }
             match f.nome.as_str() {
                 "draw:frame" => saida.extend(self.quadro(f)?),
                 "draw:custom-shape" | "draw:rect" | "draw:ellipse" | "draw:line" | "draw:connector" => saida.extend(self.forma(f)),
@@ -519,7 +539,7 @@ impl Leitor<'_> {
         let padrao = EstiloDoTexto::default();
         let escala = self.sx.min(self.sy) as f32;
         EstiloDoTexto {
-            fonte: txt("style:font-name").or_else(|| txt("fo:font-family")).map(|f| f.trim_matches('\'').to_string()).unwrap_or(padrao.fonte),
+            fonte: txt("style:font-name").map(|n| e.fontes.get(&n).cloned().unwrap_or(n)).or_else(|| txt("fo:font-family")).map(|f| f.trim_matches('\'').to_string()).unwrap_or(padrao.fonte),
             tamanho: txt("fo:font-size").and_then(|t| medida(&t)).map_or(18.0, |t| ((t as f32 * escala) * 10.0).round() / 10.0),
             cor: cor(txt("fo:color")).unwrap_or_else(|| "#000000".into()),
             negrito: txt("fo:font-weight").is_some_and(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600)),
@@ -528,6 +548,9 @@ impl Leitor<'_> {
             tachado: txt("style:text-line-through-style").is_some_and(|s| s != "none"),
             sublinhado_duplo: txt("style:text-underline-type").is_some_and(|t| t == "double"),
             tachado_duplo: txt("style:text-line-through-type").is_some_and(|t| t == "double"),
+            // `fo:line-height` em % da linha simples (a nossa entrelinha é essa fração × 1,2, como no `.pptx`).
+            entrelinha: e.primeiro(&cadeia, "style:paragraph-properties", "fo:line-height").and_then(|v| v.strip_suffix('%')?.trim().parse::<f32>().ok())
+                .filter(|p| p.is_finite() && *p > 0.0).map_or(padrao.entrelinha, |p| (p / 100.0 * featherslide_core::quadro::ENTRELINHA).clamp(0.5, 5.0)),
             alinhamento: match e.primeiro(&cadeia, "style:paragraph-properties", "fo:text-align").as_deref() {
                 Some("center") => Alinhamento::Centro,
                 Some("end" | "right") => Alinhamento::Direita,
@@ -546,6 +569,42 @@ impl Leitor<'_> {
                 featherslide_core::modelo::Paragrafo { recuo: par("fo:margin-left"), recuo_direito: par("fo:margin-right"), primeira_linha: par("fo:text-indent"), antes: par("fo:margin-top"), depois: par("fo:margin-bottom") }.limitado()
             },
             ..padrao
+        }
+    }
+
+    /// A cor do cabeçalho, a letra e as opções (faixas, 1ª coluna, totais) da tabela: o LibreOffice não grava o
+    /// modelo, só a cor e o negrito de cada célula; sem isto ela abria sem cor e com a letra padrão.
+    fn estilo_da_tabela(&self, tabela: &No, e: &mut Elemento, linhas: usize, colunas: usize) {
+        let mut celulas: Vec<Vec<(&No, Option<&str>)>> = Vec::new();
+        let mut filas = Vec::new();
+        tabela.todos("table:table-row", &mut filas);
+        for f in filas.into_iter().take(LINHAS_MAX) {
+            let padrao = f.attr("table:default-cell-style-name");
+            let mut linha = Vec::new();
+            for c in f.filhos.iter().filter(|c| c.nome == "table:table-cell" || c.nome == "table:covered-table-cell") {
+                let vezes = c.attr("table:number-columns-repeated").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1).clamp(1, COLUNAS_MAX);
+                linha.extend(std::iter::repeat_n((c, c.attr("table:style-name").or(padrao)), vezes.min(COLUNAS_MAX - linha.len())));
+            }
+            // As linhas repetidas (`table:number-rows-repeated`) contam como na grade, senão as de baixo desalinham.
+            let vezes = f.attr("table:number-rows-repeated").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1).clamp(1, 64);
+            celulas.extend(std::iter::repeat_n(linha, vezes.min(LINHAS_MAX.saturating_sub(celulas.len()))));
+        }
+        let celula = |r: usize, c: usize| celulas.get(r).and_then(|l| l.get(c)).copied();
+        let fundo = |r: usize, c: usize| {
+            let estilo = celula(r, c)?.1;
+            let g = |a: &str| self.estilos.propriedade(estilo, "loext:graphic-properties", a).or_else(|| self.estilos.propriedade(estilo, "style:graphic-properties", a));
+            (g("draw:fill").as_deref() == Some("solid")).then(|| cor(g("draw:fill-color"))).flatten()
+        };
+        let estilo = |r: usize, c: usize| celula(r, c).map(|(n, _)| self.estilo(Some(n), &[]));
+        e.preenchimento = fundo(0, colunas.saturating_sub(1)).unwrap_or_default();
+        // A letra da tabela: a de uma célula do corpo (a do cabeçalho vem branca e em negrito).
+        if let Some(est) = estilo(1, colunas.saturating_sub(1)).or_else(|| estilo(0, 0)) {
+            e.estilo = EstiloDoTexto { alinhamento: e.estilo.alinhamento, vertical: e.estilo.vertical, ..est };
+        }
+        let opcoes = crate::pptx::opcoes_pelo_visual(fundo, |r, c| estilo(r, c).is_some_and(|s| s.negrito), linhas, colunas);
+        // [faixas, nada mais] é o padrão da tabela (`ajustes` vazio).
+        if opcoes != [1.0, 0.0, 0.0] {
+            e.ajustes = opcoes.to_vec();
         }
     }
 
@@ -607,6 +666,7 @@ impl Leitor<'_> {
                 return Ok(None);
             }
             let mut e = self.elemento(Tipo::Tabela, Papel::Livre, [x, y, w, h]);
+            self.estilo_da_tabela(tabela, &mut e, grade.len(), colunas);
             e.dados = featherslide_core::dados::gravar_tabela(&grade);
             return Ok(Some(e));
         }
