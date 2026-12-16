@@ -183,14 +183,14 @@ fn grade_da_tabela(t: &No, grade: &mut Vec<Vec<String>>, mescladas: &mut Vec<[us
                     }
                     let texto = if c.nome == "table:table-cell" { c.filhos("text:p").map(|p| texto_do_paragrafo(p).replace(featherslide_core::quadro::QUEBRA_DE_LINHA, "\n")).collect::<Vec<_>>().join("\n") } else { String::new() };
                     let vezes = c.attr("table:number-columns-repeated").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1).clamp(1, 64);
-                    linha.extend(std::iter::repeat_n(texto, vezes.min(COLUNAS_MAX - linha.len())));
+                    linha.extend(std::iter::repeat(texto).take(vezes.min(COLUNAS_MAX - linha.len())));
                     if linha.len() >= COLUNAS_MAX {
                         break;
                     }
                 }
                 // Linhas iguais seguidas (do Calc) vêm numa só, com `table:number-rows-repeated`.
                 let vezes = f.attr("table:number-rows-repeated").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1).clamp(1, 64);
-                grade.extend(std::iter::repeat_n(linha, vezes));
+                grade.extend(std::iter::repeat(linha).take(vezes));
             }
             _ => {}
         }
@@ -588,11 +588,11 @@ impl Leitor<'_> {
             let mut linha = Vec::new();
             for c in f.filhos.iter().filter(|c| c.nome == "table:table-cell" || c.nome == "table:covered-table-cell") {
                 let vezes = c.attr("table:number-columns-repeated").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1).clamp(1, COLUNAS_MAX);
-                linha.extend(std::iter::repeat_n((c, c.attr("table:style-name").or(padrao)), vezes.min(COLUNAS_MAX - linha.len())));
+                linha.extend(std::iter::repeat((c, c.attr("table:style-name").or(padrao))).take(vezes.min(COLUNAS_MAX - linha.len())));
             }
             // As linhas repetidas (`table:number-rows-repeated`) contam como na grade, senão as de baixo desalinham.
             let vezes = f.attr("table:number-rows-repeated").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1).clamp(1, 64);
-            celulas.extend(std::iter::repeat_n(linha, vezes.min(LINHAS_MAX.saturating_sub(celulas.len()))));
+            celulas.extend(std::iter::repeat(linha).take(vezes.min(LINHAS_MAX.saturating_sub(celulas.len()))));
         }
         let celula = |r: usize, c: usize| celulas.get(r).and_then(|l| l.get(c)).copied();
         let fundo = |r: usize, c: usize| {
