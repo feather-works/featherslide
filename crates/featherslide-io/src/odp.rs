@@ -5,9 +5,10 @@
 //!
 //! No `.odp` cada caixa já vem com a posição no slide (não há herança de posição como no
 //! `.pptx`). Entram: caixas de texto e de layout (título, subtítulo, tópicos), formas
-//! (retângulo, arredondado, elipse, triângulo, seta), linhas, imagens, grupos, fundo sólido,
-//! slide oculto e anotações. Ficam de fora, por ora: tabelas, gráficos, fundo com imagem ou
-//! gradiente e estilo diferente por trecho (vale o predominante).
+//! (retângulo, arredondado, elipse, triângulo, seta), linhas, imagens, grupos, tabelas, gráficos
+//! (`grafico`), animações (`animacao`), conectores presos às formas, fundo sólido, slide oculto e
+//! anotações. Ficam de fora, por ora: fundo com imagem ou gradiente e estilo diferente por trecho
+//! (vale o predominante).
 
 use std::collections::HashMap;
 
@@ -16,6 +17,9 @@ use featherslide_core::modelo::{Alinhamento, Apresentacao, Comentario, Elemento,
 use crate::base64;
 use crate::pacote::Pacote;
 use crate::xml::{self, No};
+
+mod animacao;
+mod grafico;
 
 /// Uma medida do ODF (`2.54cm`, `1in`, `12pt`, `20mm`) em pontos.
 pub fn medida(v: &str) -> Option<f64> {
@@ -82,6 +86,10 @@ struct Leitor<'a> {
     proximo: u64,
     /// O nome de cada slide (`draw:name`), na ordem: o clique "ir ao slide" (`#nome`) vira o número dele.
     paginas: Vec<String>,
+    /// Do slide sendo lido: o `draw:id` de cada forma → os elementos que ela virou (alvo das animações e dos conectores).
+    ids: HashMap<String, Vec<u64>>,
+    /// Do slide sendo lido: (elemento da linha, forma do começo, forma do fim, tem ponta) de cada `draw:connector` preso.
+    conectores: Vec<(u64, String, String, bool)>,
 }
 
 /// Lê um `.odp`. Arquivo malformado dá erro em português, nunca pânico.
@@ -106,7 +114,7 @@ pub fn ler(bytes: &[u8]) -> Result<Apresentacao, String> {
     let (proporcao, dimensoes) = Proporcao::de_tamanho(pw, ph);
     let (w, h) = if dimensoes[0] > 0.0 { (dimensoes[0], dimensoes[1]) } else { proporcao.tamanho() };
     let apresentacao = conteudo.caminho(&["office:body", "office:presentation"]).ok_or("O .odp não tem apresentação (falta office:presentation).")?;
-    let mut leitor = Leitor { pac, estilos, sx: f64::from(w) / pw, sy: f64::from(h) / ph, proximo: 1, paginas: apresentacao.filhos("draw:page").map(|p| p.attr("draw:name").unwrap_or("").to_string()).collect() };
+    let mut leitor = Leitor { pac, estilos, sx: f64::from(w) / pw, sy: f64::from(h) / ph, proximo: 1, paginas: apresentacao.filhos("draw:page").map(|p| p.attr("draw:name").unwrap_or("").to_string()).collect(), ids: HashMap::new(), conectores: Vec::new() };
     let mut slides = Vec::new();
     let mestres = estilos_xml.as_deref().and_then(|e| e.filho("office:master-styles"));
     for p in apresentacao.filhos("draw:page") {
@@ -236,6 +244,53 @@ fn cor(v: Option<String>) -> Option<String> {
     v.filter(|c| c.starts_with('#') && c.len() == 7).map(|c| c.to_lowercase())
 }
 
+/// Os pontos de um `svg:d` feito só de retas (`M`, `L`, `H`, `V`, maiúsculas absolutas e minúsculas
+/// relativas). Curva ou comando estranho: `None`.
+fn pontos_do_caminho(d: &str) -> Option<Vec<[f64; 2]>> {
+    let mut pontos: Vec<[f64; 2]> = Vec::new();
+    let mut numeros: Vec<f64> = Vec::new();
+    let mut comando = ' ';
+    let aplicar = |c: char, n: &mut Vec<f64>, pontos: &mut Vec<[f64; 2]>| -> Option<()> {
+        let [ax, ay] = pontos.last().copied().unwrap_or([0.0, 0.0]);
+        let rel = c.is_ascii_lowercase();
+        let base = |v: f64, a: f64| if rel { a + v } else { v };
+        match c.to_ascii_uppercase() {
+            ' ' if n.is_empty() => {}
+            'M' | 'L' if n.len() % 2 == 0 && !n.is_empty() => {
+                let mut atual = [ax, ay];
+                for par in n.chunks(2) {
+                    atual = [base(par[0], atual[0]), base(par[1], atual[1])];
+                    pontos.push(atual);
+                }
+            }
+            'H' if !n.is_empty() => n.iter().for_each(|v| { let [x, y] = pontos.last().copied().unwrap_or([0.0, 0.0]); pontos.push([base(*v, x), y]) }),
+            'V' if !n.is_empty() => n.iter().for_each(|v| { let [x, y] = pontos.last().copied().unwrap_or([0.0, 0.0]); pontos.push([x, base(*v, y)]) }),
+            _ => return None,
+        }
+        n.clear();
+        (pontos.len() <= 1000).then_some(())
+    };
+    let mut numero = String::new();
+    for ch in d.chars().chain([' ']) {
+        if ch.is_ascii_digit() || ch == '.' || (ch == '-' && numero.is_empty()) {
+            numero.push(ch);
+            continue;
+        }
+        if !numero.is_empty() {
+            numeros.push(numero.parse().ok()?);
+            numero.clear();
+        }
+        if ch == '-' {
+            numero.push(ch);
+        } else if ch.is_ascii_alphabetic() {
+            aplicar(comando, &mut numeros, &mut pontos)?;
+            comando = ch;
+        }
+    }
+    aplicar(comando, &mut numeros, &mut pontos)?;
+    (!pontos.is_empty() && pontos.iter().flatten().all(|v| v.is_finite())).then_some(pontos)
+}
+
 /// Segundos de um tempo do ODF: `2s`, `0.5s`, `PT5S` ou `PT00H01M05S`.
 fn segundos(v: &str) -> Option<f32> {
     let v = v.trim();
@@ -309,7 +364,10 @@ impl Leitor<'_> {
         let fundo = fundo_de(p.attr("draw:style-name")).or_else(|| fundo_de(mestre.and_then(|m| m.attr("draw:style-name")))).unwrap_or_default();
         let oculto = self.estilos.propriedade(p.attr("draw:style-name"), "style:drawing-page-properties", "presentation:visibility").as_deref() == Some("hidden");
         let mut elementos = Vec::new();
+        self.ids.clear();
+        self.conectores.clear();
         self.formas(p, &mut elementos)?;
+        animacao::ler(p, &self.ids, &mut elementos);
         let notas = p.filho("presentation:notes").map(|n| {
             let mut v = Vec::new();
             n.todos("draw:frame", &mut v);
@@ -341,7 +399,27 @@ impl Leitor<'_> {
         let mut filtros = Vec::new();
         p.todos("anim:transitionFilter", &mut filtros);
         let transicao = transicao(filtros.into_iter().find(|f| f.attr("smil:targetElement").is_none()), apos);
-        Ok(Slide { id: self.novo_id(), layout: layout.into(), fundo, fundo_config: Default::default(), ocultar_mestre: false, elementos, notas: notas.unwrap_or_default(), oculto, transicao, secao: String::new(), comentarios })
+        let mut slide = Slide { id: self.novo_id(), layout: layout.into(), fundo, fundo_config: Default::default(), ocultar_mestre: false, elementos, notas: notas.unwrap_or_default(), oculto, transicao, secao: String::new(), comentarios };
+        self.prender_conectores(&mut slide);
+        Ok(slide)
+    }
+
+    /// A linha de um `draw:connector` preso a duas formas vira conector nosso (`#CON a b reto`, com a ponta
+    /// se tiver): arrastar a forma leva a seta junto. Só quando a nossa rota refaz as mesmas pontas (senão o
+    /// desenho do arquivo mudaria na primeira edição); as outras ficam como linha solta.
+    fn prender_conectores(&self, slide: &mut Slide) {
+        for (eu, de, para, ponta) in &self.conectores {
+            let forma = |k: &String| self.ids.get(k).and_then(|v| v.first().copied());
+            let (Some(a), Some(b)) = (forma(de), forma(para)) else { continue };
+            let Some(i) = slide.elementos.iter().position(|e| e.id == *eu && e.tipo == Tipo::Linha) else { continue };
+            let l = &slide.elementos[i];
+            let antes = [[l.x, l.y], [l.x + l.largura, l.y + l.altura]];
+            let seta = if *ponta { "#SETA\n" } else { "" };
+            let candidato = Elemento { tipo: Tipo::Caminho, largura: 1.0, altura: 1.0, dados: format!("SVG1\nnormal\nM 0 0\nL 1 1\n#CON {a} {b} reto\n{seta}"), ..l.clone() };
+            if let Some(nova) = crate::pptx::conector_que_refaz(slide, candidato, a, b, antes) {
+                slide.elementos[i] = nova;
+            }
+        }
     }
 
     fn formas(&mut self, pai: &No, saida: &mut Vec<Elemento>) -> Result<(), String> {
@@ -352,6 +430,15 @@ impl Leitor<'_> {
                 "draw:custom-shape" | "draw:rect" | "draw:ellipse" | "draw:line" | "draw:connector" => saida.extend(self.forma(f)),
                 "draw:g" => self.formas(f, saida)?,
                 _ => {}
+            }
+            if let Some(id) = f.attr("draw:id").or_else(|| f.attr("xml:id")) {
+                self.ids.entry(id.to_string()).or_default().extend(saida[antes..].iter().map(|e| e.id));
+            }
+            if f.nome == "draw:connector" && saida.len() == antes + 1 {
+                if let (Some(de), Some(para)) = (f.attr("draw:start-shape"), f.attr("draw:end-shape")) {
+                    let ponta = self.estilos.propriedade(f.attr("draw:style-name"), "style:graphic-properties", "draw:marker-end").is_some_and(|m| !m.is_empty());
+                    self.conectores.push((saida[antes].id, de.to_string(), para.to_string(), ponta));
+                }
             }
             if f.nome != "draw:g" {
                 let (link, destino) = self.clique(f);
@@ -512,6 +599,15 @@ impl Leitor<'_> {
             e.dados = featherslide_core::dados::gravar_tabela(&grade);
             return Ok(Some(e));
         }
+        // Gráfico: o objeto embutido (`./Object 1`) com `chart:chart`; a imagem ao lado é só a prévia.
+        if let Some(obj) = f.filho("draw:object").and_then(|o| o.attr("xlink:href")) {
+            let conteudo = format!("{}/content.xml", obj.trim_start_matches("./").trim_end_matches('/'));
+            if let Some(g) = self.pac.tem(&conteudo).then(|| self.pac.xml(&conteudo).ok()).flatten().as_deref().and_then(grafico::ler) {
+                let mut e = self.elemento(Tipo::Grafico, Papel::Livre, [x, y, w, h]);
+                e.dados = featherslide_core::dados::gravar_grafico(&g);
+                return Ok(Some(e));
+            }
+        }
         if let Some(img) = f.filho("draw:image").and_then(|i| i.attr("xlink:href")).filter(|h| self.pac.tem(h)).map(String::from) {
             let bytes = self.pac.parte(&img)?;
             let tipo = if img.to_ascii_lowercase().ends_with(".png") { "image/png" } else if img.to_ascii_lowercase().ends_with(".svg") { "image/svg+xml" } else { "image/jpeg" };
@@ -565,6 +661,13 @@ impl Leitor<'_> {
         e.texto = texto_da_caixa(f);
         e.estilo = self.estilo(Some(f), &estilos);
         e.margem = self.margem_da_forma(&estilos);
+        if f.nome == "draw:connector" {
+            self.conector_dobrado(f, &mut e);
+        }
+        // Retângulo sem fundo e sem contorno, só com texto (a caixa de texto do .pptx no LibreOffice): é caixa de texto.
+        if tipo == Tipo::Retangulo && e.preenchimento.is_empty() && e.contorno.is_empty() && !e.texto.trim().is_empty() {
+            e.tipo = Tipo::Texto;
+        }
         // Espelhada (`draw:mirror-*`): largura/altura negativa, como o `flipH`/`flipV` do .pptx. A seta para a
         // esquerda é a nossa seta (que aponta para a direita) espelhada.
         let geo = f.filho("draw:enhanced-geometry");
@@ -578,6 +681,30 @@ impl Leitor<'_> {
             }
         }
         Some(e)
+    }
+
+    /// Conector com dobras (`svg:d` com mais de um trecho): vira o caminho do arquivo, com a ponta, em vez da
+    /// reta de uma ponta à outra. O `svg:d` vem em centésimos de mm no slide; se o 1º ponto não cair no
+    /// `svg:x1`/`svg:y1`, fica a reta.
+    fn conector_dobrado(&self, f: &No, e: &mut Elemento) {
+        let Some(pontos) = f.attr("svg:d").and_then(pontos_do_caminho).filter(|p| p.len() > 2) else { return };
+        let pt = |[x, y]: [f64; 2]| [(x * 72.0 / 2540.0 * self.sx) as f32, (y * 72.0 / 2540.0 * self.sy) as f32];
+        let pontos: Vec<[f32; 2]> = pontos.into_iter().map(pt).collect();
+        if (pontos[0][0] - e.x).abs() > 1.0 || (pontos[0][1] - e.y).abs() > 1.0 {
+            return;
+        }
+        let (x0, y0) = pontos.iter().fold((f32::MAX, f32::MAX), |(a, b), p| (a.min(p[0]), b.min(p[1])));
+        let (x1, y1) = pontos.iter().fold((f32::MIN, f32::MIN), |(a, b), p| (a.max(p[0]), b.max(p[1])));
+        let (w, h) = (x1 - x0, y1 - y0);
+        let rel = |v: f32, o: f32, t: f32| if t > 0.0 { (v - o) / t } else { 0.0 };
+        let mut dados = String::from("SVG1\nnormal\n");
+        for (i, p) in pontos.iter().enumerate() {
+            dados += &format!("{} {} {}\n", if i == 0 { "M" } else { "L" }, rel(p[0], x0, w), rel(p[1], y0, h));
+        }
+        if self.estilos.propriedade(f.attr("draw:style-name"), "style:graphic-properties", "draw:marker-end").is_some_and(|m| !m.is_empty()) {
+            dados += "#SETA\n";
+        }
+        (e.tipo, e.x, e.y, e.largura, e.altura, e.dados) = (Tipo::Caminho, x0, y0, w, h, dados);
     }
 
     fn elemento(&mut self, tipo: Tipo, papel: Papel, [x, y, w, h]: [f32; 4]) -> Elemento {
@@ -624,6 +751,14 @@ mod testes {
     fn espaco_repetido_tem_teto() {
         let p = crate::xml::ler(br#"<text:p>a<text:s text:c="1e12"/>b<text:s/></text:p>"#, "t").unwrap();
         assert_eq!(super::texto_do_paragrafo(&p).len(), 1003);
+    }
+
+    #[test]
+    fn caminho_do_conector_dobrado() {
+        assert_eq!(super::pontos_do_caminho("M14877 7400h5680v2862"), Some(vec![[14877.0, 7400.0], [20557.0, 7400.0], [20557.0, 10262.0]]));
+        assert_eq!(super::pontos_do_caminho("M16872 11649h-9365v-4249"), Some(vec![[16872.0, 11649.0], [7507.0, 11649.0], [7507.0, 7400.0]]));
+        assert_eq!(super::pontos_do_caminho("M0 0L10 0 10 5"), Some(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 5.0]]));
+        assert_eq!(super::pontos_do_caminho("M0 0C1 1 2 2 3 3"), None, "curva fica de fora");
     }
 
     #[test]

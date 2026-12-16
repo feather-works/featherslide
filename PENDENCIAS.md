@@ -15,9 +15,10 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   cada um). Conferido em 15/12 no LibreOffice sem janela (.pptx → .odp → .pptx): os 24 efeitos viram efeitos com
   nome no Impress e o .pptx de volta reabre igual (tipo, direção, duração, início, ordem), com tabela, gráfico,
   diagrama e fluxograma. Falta tocar no PowerPoint de verdade.
-- **Leitura do `.odp`:** abre sem as animações (`anim:par` não é lido), sem o gráfico (`draw:object` com
-  `chart:chart` fica de fora), com os conectores como `Linha` e as caixas de texto como retângulos. Ler as
-  animações pelo `presentation:preset-id` (`ooo-entrance-fly-in`…) é o próximo passo natural.
+- **Leitura do `.odp`:** animações (pelo `presentation:preset-id`), gráficos (objeto embutido), conectores presos
+  e caixas de texto entram desde 15/12 (conferido com o LibreOffice: .pptx → .odp volta igual). Faltam: o "por
+  parágrafo" das animações (`anim:iterate`), o conector dobrado preso às formas (abre como caminho solto, no
+  desenho certo) e o Contrair de saída, que o próprio LibreOffice troca por "stretchy" (abre como Revelar).
 - **Caminhos no `.pptx`:** setas de um `#CON` feitas de retas saem como `p:cxnSp` presas às formas
   (`stCxn`/`endCxn`): `straightConnector1` e `bentConnector2/3/4`, com o giro (`rot`) e os espelhos que levam a
   forma pronta aos pontos (conferido no LibreOffice: fluxograma em pé, deitado e em colunas viram conectores colados).

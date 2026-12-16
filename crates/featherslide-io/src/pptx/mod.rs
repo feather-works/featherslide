@@ -388,19 +388,35 @@ fn prender_conectores(arvore: &No, spids: &HashMap<String, Vec<u64>>, slide: &mu
         let (Some(eu), Some(a), Some(b)) = (id_de(nv.filho("p:cNvPr")), id_de(ligacao.and_then(|l| l.filho("a:stCxn"))), id_de(ligacao.and_then(|l| l.filho("a:endCxn")))) else { continue };
         let Some(i) = slide.elementos.iter().position(|e| e.id == eu && e.tipo == Tipo::Caminho && e.rotacao.abs() < 0.01 && !e.dados.contains("#CON ")) else { continue };
         let Some(antes) = pontas(&slide.elementos[i]) else { continue };
-        let formas: Vec<Elemento> = slide.elementos.iter().filter(|e| e.id == a || e.id == b).cloned().collect();
-        if a == b || formas.len() != 2 {
-            continue;
-        }
-        let mut prova = Slide { elementos: formas, ..slide.clone() };
-        prova.elementos.push(Elemento { dados: format!("{}#CON {a} {b} reto\n", slide.elementos[i].dados), ..slide.elementos[i].clone() });
-        featherslide_core::outras_galerias::atualizar_conectores(&mut prova);
-        let Some(nova) = prova.elementos.pop() else { continue };
-        let perto = |p: [f32; 2], q: [f32; 2]| (p[0] - q[0]).abs() < 1.0 && (p[1] - q[1]).abs() < 1.0;
-        if pontas(&nova).is_some_and(|d| perto(d[0], antes[0]) && perto(d[1], antes[1])) {
+        let candidato = Elemento { dados: format!("{}#CON {a} {b} reto\n", slide.elementos[i].dados), ..slide.elementos[i].clone() };
+        if let Some(nova) = conector_que_refaz(slide, candidato, a, b, antes) {
             slide.elementos[i] = nova;
         }
     }
+}
+
+/// O `candidato` (um caminho com `#CON a b`) depois da nossa rota, se ela refaz as pontas `antes` (até 1 pt);
+/// `None` se a rota mudaria o desenho do arquivo. Vale para o `.pptx` e para o `.odp`.
+pub(crate) fn conector_que_refaz(slide: &mut Slide, candidato: Elemento, a: u64, b: u64, antes: [[f32; 2]; 2]) -> Option<Elemento> {
+    use featherslide_core::vetores::{decodificar, Segmento};
+    let formas: Vec<Elemento> = slide.elementos.iter().filter(|e| e.id == a || e.id == b).cloned().collect();
+    if a == b || formas.len() != 2 {
+        return None;
+    }
+    // A prova roda no próprio slide, só com as duas formas e o candidato: copiar o slide inteiro (com as
+    // fotos) a cada conector pesava. A lista de verdade volta logo depois, sem saída no meio.
+    let todos = std::mem::replace(&mut slide.elementos, formas);
+    slide.elementos.push(candidato);
+    featherslide_core::outras_galerias::atualizar_conectores(slide);
+    let nova = slide.elementos.pop();
+    slide.elementos = todos;
+    let nova = nova?;
+    let perto = |p: [f32; 2], q: [f32; 2]| (p[0] - q[0]).abs() < 1.0 && (p[1] - q[1]).abs() < 1.0;
+    let depois = match decodificar(&nova).ok()?.1.as_slice() {
+        [Segmento::M(p), Segmento::L(q)] => [*p, *q],
+        _ => return None,
+    };
+    (perto(depois[0], antes[0]) && perto(depois[1], antes[1])).then_some(nova)
 }
 
 /// O valor de um ajuste da geometria (`<a:gd name="adj1" fmla="val 50000"/>`).
