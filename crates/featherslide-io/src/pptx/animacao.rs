@@ -3,8 +3,9 @@
 //! `nodeType` (clickEffect/withEffect/afterEffect). Efeito por parágrafo aparece como um efeito por
 //! parágrafo (`p:txEl`) ou como `p:bldP build="p"`. A sequência vai em `Animacao::ordem`.
 //! shortcut: um efeito por forma (o 1º); trajetórias e efeitos sem par aqui viram Esmaecer — ler mais quando pedirem.
-//! Na gravação, toda entrada e saída vai como Esmaecer (Aparecer, como Aparecer) e ênfase fica de fora:
-//! a ordem, os cliques, os tempos e o "por parágrafo" vão certos. shortcut: gravar os outros efeitos quando pedirem.
+//! Na gravação, Aparecer, Voar e Apagar (o "Limpar" do PowerPoint) vão com o efeito e a direção deles;
+//! as outras entradas e saídas vão como Esmaecer e ênfase fica de fora: a ordem, os cliques, os tempos e
+//! o "por parágrafo" vão certos. shortcut: gravar os outros efeitos (Zoom, Surgir…) quando pedirem.
 
 use std::collections::HashMap;
 
@@ -42,6 +43,16 @@ fn direcao_de(sub: u32) -> Direcao {
         2 => Direcao::Direita,
         4 => Direcao::Baixo,
         _ => Direcao::Esquerda,
+    }
+}
+
+/// O inverso de [`direcao_de`], para gravar.
+fn subtipo_de(d: Direcao) -> u32 {
+    match d {
+        Direcao::Cima => 1,
+        Direcao::Direita => 2,
+        Direcao::Baixo => 4,
+        Direcao::Esquerda => 8,
     }
 }
 
@@ -174,7 +185,13 @@ pub fn gravar(animados: &[(usize, &Elemento)]) -> String {
             };
             let ms = |s: f32| (s * 1000.0).round() as i64;
             let aparecer = a.tipo == TipoAnimacao::Aparecer;
-            let (classe, preset) = (if a.saida { "exit" } else { "entr" }, if aparecer { 1 } else { 10 });
+            let classe = if a.saida { "exit" } else { "entr" };
+            let (preset, subtipo) = match a.tipo {
+                TipoAnimacao::Aparecer => (1, 0),
+                TipoAnimacao::Voar => (2, subtipo_de(a.direcao)),
+                TipoAnimacao::Apagar => (22, subtipo_de(a.direcao)),
+                _ => (10, 0),
+            };
             let (externo, efeito) = (prox(), prox());
             let mut corpo = String::new();
             let visivel = |corpo: &mut String, id: usize, atraso: i64, valor: &str| {
@@ -183,15 +200,13 @@ pub fn gravar(animados: &[(usize, &Elemento)]) -> String {
             if !a.saida {
                 visivel(&mut corpo, prox(), 0, "visible");
             }
-            if !aparecer {
-                let _ = write!(corpo, r#"<p:animEffect transition="{}" filter="fade"><p:cBhvr><p:cTn id="{}" dur="{}"/><p:tgtEl>{alvo}</p:tgtEl></p:cBhvr></p:animEffect>"#, if a.saida { "out" } else { "in" }, prox(), ms(a.duracao));
-            }
+            corpo.push_str(&movimento(a, &alvo, &mut prox));
             if a.saida {
                 visivel(&mut corpo, prox(), if aparecer { 0 } else { ms(a.duracao) - 1 }.max(0), "hidden");
             }
             let _ = write!(
                 aberto,
-                r#"<p:par><p:cTn id="{externo}" fill="hold"><p:stCondLst><p:cond delay="{}"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="{efeito}" presetID="{preset}" presetClass="{classe}" presetSubtype="0" fill="hold" grpId="0" nodeType="{no}"><p:stCondLst><p:cond delay="{}"/></p:stCondLst><p:childTnLst>{corpo}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>"#,
+                r#"<p:par><p:cTn id="{externo}" fill="hold"><p:stCondLst><p:cond delay="{}"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="{efeito}" presetID="{preset}" presetClass="{classe}" presetSubtype="{subtipo}" fill="hold" grpId="0" nodeType="{no}"><p:stCondLst><p:cond delay="{}"/></p:stCondLst><p:childTnLst>{corpo}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>"#,
                 ms(comeco),
                 ms(a.atraso)
             );
@@ -205,6 +220,43 @@ pub fn gravar(animados: &[(usize, &Elemento)]) -> String {
     format!(
         r#"<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>{cliques}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst>{bld}</p:timing>"#
     )
+}
+
+/// O que mexe no efeito de entrada/saída (Aparecer não mexe: só o `style.visibility` de fora).
+fn movimento(a: &Animacao, alvo: &str, prox: &mut dyn FnMut() -> usize) -> String {
+    use std::fmt::Write;
+    let dur = (a.duracao * 1000.0).round() as i64;
+    let mut corpo = String::new();
+    let sentido = if a.saida { "out" } else { "in" };
+    match a.tipo {
+        TipoAnimacao::Aparecer => {}
+        TipoAnimacao::Voar => {
+            // Sai de fora do slide (ou vai para fora, na saída), do lado de `direcao`.
+            let (fx, fy) = match a.direcao {
+                Direcao::Esquerda => ("0-#ppt_w/2", "#ppt_y"),
+                Direcao::Direita => ("1+#ppt_w/2", "#ppt_y"),
+                Direcao::Cima => ("#ppt_x", "0-#ppt_h/2"),
+                Direcao::Baixo => ("#ppt_x", "1+#ppt_h/2"),
+            };
+            for (eixo, fora) in [("ppt_x", fx), ("ppt_y", fy)] {
+                let lugar = format!("#{eixo}");
+                let (de, para) = if a.saida { (lugar.as_str(), fora) } else { (fora, lugar.as_str()) };
+                let _ = write!(corpo, r#"<p:anim calcmode="lin" valueType="num"><p:cBhvr additive="base"><p:cTn id="{}" dur="{}" fill="hold"/><p:tgtEl>{alvo}</p:tgtEl><p:attrNameLst><p:attrName>{eixo}</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst><p:tav tm="0"><p:val><p:strVal val="{de}"/></p:val></p:tav><p:tav tm="100000"><p:val><p:strVal val="{para}"/></p:val></p:tav></p:tavLst></p:anim>"#, prox(), dur);
+            }
+        }
+        _ => {
+            // A cortina do Limpar anda para o lado oposto ao de onde ela vem.
+            let filtro = match (a.tipo, a.direcao) {
+                (TipoAnimacao::Apagar, Direcao::Cima) => "wipe(down)",
+                (TipoAnimacao::Apagar, Direcao::Baixo) => "wipe(up)",
+                (TipoAnimacao::Apagar, Direcao::Esquerda) => "wipe(right)",
+                (TipoAnimacao::Apagar, Direcao::Direita) => "wipe(left)",
+                _ => "fade",
+            };
+            let _ = write!(corpo, r#"<p:animEffect transition="{sentido}" filter="{filtro}"><p:cBhvr><p:cTn id="{}" dur="{}"/><p:tgtEl>{alvo}</p:tgtEl></p:cBhvr></p:animEffect>"#, prox(), dur);
+        }
+    }
+    corpo
 }
 
 #[cfg(test)]
@@ -241,5 +293,21 @@ mod testes {
         assert!(texto.por_paragrafo && texto.inicio == InicioAnimacao::AposAnterior && texto.tipo == TipoAnimacao::Esmaecer);
         assert!(els[3].animacao.saida && els[3].animacao.inicio == InicioAnimacao::ComAnterior);
         assert_eq!(els[0].animacao.tipo, TipoAnimacao::Nenhuma);
+    }
+
+    #[test]
+    fn voar_e_limpar_gravam_o_efeito_e_a_direcao_do_powerpoint() {
+        let anima = |tipo, direcao, saida| Elemento {
+            animacao: Animacao { tipo, direcao, saida, ..Animacao::default() },
+            ..Elemento::default()
+        };
+        let voar = gravar(&[(2, &anima(TipoAnimacao::Voar, Direcao::Baixo, false))]);
+        assert!(voar.contains(r#"presetID="2" presetClass="entr" presetSubtype="4""#), "{voar}");
+        assert!(voar.contains(r##"<p:strVal val="1+#ppt_h/2"/></p:val></p:tav><p:tav tm="100000"><p:val><p:strVal val="#ppt_y"/>"##), "entra de baixo até o lugar: {voar}");
+        let sai = gravar(&[(2, &anima(TipoAnimacao::Voar, Direcao::Esquerda, true))]);
+        assert!(sai.contains(r##"<p:strVal val="#ppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val><p:strVal val="0-#ppt_w/2"/>"##), "sai do lugar para a esquerda: {sai}");
+        assert!(sai.contains(r#"<p:strVal val="hidden"/>"#));
+        let limpar = gravar(&[(2, &anima(TipoAnimacao::Apagar, Direcao::Cima, true))]);
+        assert!(limpar.contains(r#"presetID="22" presetClass="exit" presetSubtype="1""#) && limpar.contains(r#"transition="out" filter="wipe(down)""#), "{limpar}");
     }
 }

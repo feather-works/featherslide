@@ -503,6 +503,27 @@ fn pptx_animacoes_vao_e_voltam() {
 }
 
 #[test]
+fn pptx_voar_e_limpar_voltam_com_a_direcao() {
+    use featherslide_core::modelo::{Animacao, Direcao, InicioAnimacao, TipoAnimacao};
+    use featherslide_core::sessao::Sessao;
+    let mut s = Sessao::default();
+    s.slide_novo("titulo_conteudo").unwrap();
+    let (titulo, corpo) = (s.slide().elementos[0].id, s.slide().elementos[1].id);
+    s.texto_definir(titulo, "Título").unwrap();
+    s.texto_definir(corpo, "• um").unwrap();
+    s.selecionar_por_id(titulo);
+    s.animacao_definir(Animacao { tipo: TipoAnimacao::Voar, direcao: Direcao::Baixo, duracao: 0.7, ..Animacao::default() }).unwrap();
+    s.selecionar_por_id(corpo);
+    s.animacao_definir(Animacao { tipo: TipoAnimacao::Apagar, direcao: Direcao::Cima, saida: true, inicio: InicioAnimacao::AposAnterior, ..Animacao::default() }).unwrap();
+    let ap = pptx::ler(&pptx::gravar::gravar(s.apresentacao(), "").unwrap().bytes).unwrap();
+    let els = &ap.slides[1].elementos;
+    let t = &els.iter().find(|e| e.texto == "Título").unwrap().animacao;
+    assert_eq!((t.tipo, t.direcao, t.saida, t.duracao), (TipoAnimacao::Voar, Direcao::Baixo, false, 0.7));
+    let c = &els.iter().find(|e| e.texto.contains("um")).unwrap().animacao;
+    assert_eq!((c.tipo, c.direcao, c.saida, c.inicio), (TipoAnimacao::Apagar, Direcao::Cima, true, InicioAnimacao::AposAnterior));
+}
+
+#[test]
 fn pptx_forma_animada_do_mestre_nao_anima_em_cada_slide() {
     use featherslide_core::modelo::{Animacao, TipoAnimacao};
     let mut ap = featherslide_core::sessao::Sessao::default().apresentacao().clone();

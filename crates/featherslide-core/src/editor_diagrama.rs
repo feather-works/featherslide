@@ -203,6 +203,30 @@ impl Sessao {
     }
 
     pub fn diagrama_textos_definir(&mut self, edicao: &EdicaoDiagrama) -> Result<Mudanca, String> {
+        self.conferir_edicao_diagrama(edicao)?;
+        if !edicao.reorganizar && edicao.nos.iter().all(|n| n.texto == edicao.original(n.id)) {
+            return Ok(Mudanca {
+                versao: self.versao,
+                slides: vec![],
+                lista: false,
+            });
+        }
+        self.editar(|s| {
+            if edicao.reorganizar {
+                return s.diagrama_remontar(edicao);
+            }
+            for no in &edicao.nos {
+                if let Some(e) = s.slide_mut().elementos.iter_mut().find(|e| e.id == no.id) {
+                    crate::texto_formato::atualizar_indices(e,&no.texto);
+                    e.texto = no.texto.clone();
+                }
+            }
+            Ok((vec![s.atual], false))
+        })
+    }
+
+    /// A edição ainda vale para o diagrama do slide: mesmos membros e textos, sem ids repetidos nem ciclos.
+    fn conferir_edicao_diagrama(&self, edicao: &EdicaoDiagrama) -> Result<(), String> {
         let membros: Vec<_> = self
             .slide()
             .elementos
@@ -246,108 +270,96 @@ impl Sessao {
                 return Err("O texto do diagrama mudou. Reabra o editor antes de aplicar.".into());
             }
         }
-        if !edicao.reorganizar && edicao.nos.iter().all(|n| n.texto == edicao.original(n.id)) {
-            return Ok(Mudanca {
-                versao: self.versao,
-                slides: vec![],
-                lista: false,
+        Ok(())
+    }
+
+    /// Refaz as formas e os conectores do diagrama no arranjo pedido, no lugar onde ele está.
+    fn diagrama_remontar(&mut self, edicao: &EdicaoDiagrama) -> Result<(Vec<usize>, bool), String> {
+        let s = self;
+        let modelos: Vec<_> = s
+            .slide()
+            .elementos
+            .iter()
+            .filter(|e| e.grupo == edicao.grupo && e.tipo.aceita_texto())
+            .cloned()
+            .collect();
+        let (sw, sh) = s.ap.tamanho();
+        // No lugar onde o diagrama está (arrastado ou não); sem formas, o lugar padrão.
+        let caixas: Vec<[f32; 4]> = modelos.iter().map(|e| crate::escala::visivel([e.x, e.y, e.largura, e.altura])).collect();
+        let rect = if caixas.is_empty() {
+            [sw * 0.12, sh * 0.14, sw * 0.76, sh * 0.72]
+        } else {
+            let x0 = caixas.iter().map(|c| c[0]).fold(f32::MAX, f32::min);
+            let y0 = caixas.iter().map(|c| c[1]).fold(f32::MAX, f32::min);
+            let x1 = caixas.iter().map(|c| c[0] + c[2]).fold(f32::MIN, f32::max);
+            let y1 = caixas.iter().map(|c| c[1] + c[3]).fold(f32::MIN, f32::max);
+            [x0, y0, (x1 - x0).max(sw * 0.2), (y1 - y0).max(sh * 0.15)]
+        };
+        let mut novos = Vec::new();
+        for (i, no) in edicao.nos.iter().enumerate() {
+            let mut e = modelos
+                .iter()
+                .find(|e| e.id == no.id)
+                .unwrap_or(&modelos[i % modelos.len()])
+                .clone();
+            if !edicao.originais.iter().any(|n| n.id == no.id) {
+                e.id = s.ap.novo_id();
+            } else {
+                e.id = no.id;
+            }
+            crate::texto_formato::atualizar_indices(&mut e,&no.texto);
+            e.texto = no.texto.clone();
+            let [x, y, w, h] = arvore::retangulo(edicao.arranjo, &edicao.nos, i, rect);
+            e.x = x;
+            e.y = y;
+            e.largura = w;
+            e.altura = h;
+            e.estilo.tamanho = e.estilo.tamanho.min((h * 0.3).max(6.0));
+            novos.push(e);
+        }
+        let ids: Vec<_> = novos.iter().map(|e| e.id).collect();
+        let ligacoes = if !edicao.conectar { vec![] } else { arvore::ligacoes(edicao.arranjo, &edicao.nos) };
+        let mut conectores = Vec::new();
+        for (i, no) in edicao.nos.iter().enumerate() {
+            let pai = no
+                .pai
+                .and_then(|p| edicao.nos.iter().position(|n| n.id == p))
+                .map(|p| ids[p])
+                .unwrap_or(0);
+            let layout = edicao.arranjo.identificador();
+            let anterior = novos[i]
+                .dados
+                .lines()
+                .filter(|l| !l.starts_with("#DIA_"))
+                .collect::<Vec<_>>()
+                .join("\n");
+            novos[i].dados = format!(
+                "{anterior}\n#DIA_PARENT {pai}\n#DIA_LAYOUT {layout}\n#DIA_ORDER {i}\n#DIA_LINKS {}\n", u8::from(edicao.conectar)
+            );
+        }
+        for (a, b) in ligacoes {
+            conectores.push(Elemento {
+                id: s.ap.novo_id(),
+                tipo: Tipo::Caminho,
+                grupo: edicao.grupo,
+                largura: 1.,
+                altura: 1.,
+                contorno: "#8296AC".into(),
+                espessura: 2.,
+                dados: format!(
+                    "SVG1\nnormal\nM 0 0\nL 1 1\n#CON {} {} {}\n",
+                    ids[a],
+                    ids[b],
+                    edicao.arranjo.estilo_conector()
+                ),
+                ..Elemento::default()
             });
         }
-        self.editar(|s| {
-            if edicao.reorganizar {
-                let modelos: Vec<_> = s
-                    .slide()
-                    .elementos
-                    .iter()
-                    .filter(|e| e.grupo == edicao.grupo && e.tipo.aceita_texto())
-                    .cloned()
-                    .collect();
-                let (sw, sh) = s.ap.tamanho();
-                // No lugar onde o diagrama está (arrastado ou não); sem formas, o lugar padrão.
-                let caixas: Vec<[f32; 4]> = modelos.iter().map(|e| crate::escala::visivel([e.x, e.y, e.largura, e.altura])).collect();
-                let rect = if caixas.is_empty() {
-                    [sw * 0.12, sh * 0.14, sw * 0.76, sh * 0.72]
-                } else {
-                    let x0 = caixas.iter().map(|c| c[0]).fold(f32::MAX, f32::min);
-                    let y0 = caixas.iter().map(|c| c[1]).fold(f32::MAX, f32::min);
-                    let x1 = caixas.iter().map(|c| c[0] + c[2]).fold(f32::MIN, f32::max);
-                    let y1 = caixas.iter().map(|c| c[1] + c[3]).fold(f32::MIN, f32::max);
-                    [x0, y0, (x1 - x0).max(sw * 0.2), (y1 - y0).max(sh * 0.15)]
-                };
-                let mut novos = Vec::new();
-                for (i, no) in edicao.nos.iter().enumerate() {
-                    let mut e = modelos
-                        .iter()
-                        .find(|e| e.id == no.id)
-                        .unwrap_or(&modelos[i % modelos.len()])
-                        .clone();
-                    if !edicao.originais.iter().any(|n| n.id == no.id) {
-                        e.id = s.ap.novo_id();
-                    } else {
-                        e.id = no.id;
-                    }
-                    crate::texto_formato::atualizar_indices(&mut e,&no.texto);
-                    e.texto = no.texto.clone();
-                    let [x, y, w, h] = arvore::retangulo(edicao.arranjo, &edicao.nos, i, rect);
-                    e.x = x;
-                    e.y = y;
-                    e.largura = w;
-                    e.altura = h;
-                    e.estilo.tamanho = e.estilo.tamanho.min((h * 0.3).max(6.0));
-                    novos.push(e);
-                }
-                let ids: Vec<_> = novos.iter().map(|e| e.id).collect();
-                let ligacoes = if !edicao.conectar { vec![] } else { arvore::ligacoes(edicao.arranjo, &edicao.nos) };
-                let mut conectores = Vec::new();
-                for (i, no) in edicao.nos.iter().enumerate() {
-                    let pai = no
-                        .pai
-                        .and_then(|p| edicao.nos.iter().position(|n| n.id == p))
-                        .map(|p| ids[p])
-                        .unwrap_or(0);
-                    let layout = edicao.arranjo.identificador();
-                    let anterior = novos[i]
-                        .dados
-                        .lines()
-                        .filter(|l| !l.starts_with("#DIA_"))
-                        .collect::<Vec<_>>()
-                        .join("\n");
-                    novos[i].dados = format!(
-                        "{anterior}\n#DIA_PARENT {pai}\n#DIA_LAYOUT {layout}\n#DIA_ORDER {i}\n#DIA_LINKS {}\n", u8::from(edicao.conectar)
-                    );
-                }
-                for (a, b) in ligacoes {
-                    conectores.push(Elemento {
-                        id: s.ap.novo_id(),
-                        tipo: Tipo::Caminho,
-                        grupo: edicao.grupo,
-                        largura: 1.,
-                        altura: 1.,
-                        contorno: "#8296AC".into(),
-                        espessura: 2.,
-                        dados: format!(
-                            "SVG1\nnormal\nM 0 0\nL 1 1\n#CON {} {} {}\n",
-                            ids[a],
-                            ids[b],
-                            edicao.arranjo.estilo_conector()
-                        ),
-                        ..Elemento::default()
-                    });
-                }
-                s.slide_mut().elementos.retain(|e| e.grupo != edicao.grupo);
-                s.slide_mut().elementos.extend(conectores);
-                s.slide_mut().elementos.extend(novos);
-                s.selecao = vec![ids[0]];
-                return Ok((vec![s.atual], false));
-            }
-            for no in &edicao.nos {
-                if let Some(e) = s.slide_mut().elementos.iter_mut().find(|e| e.id == no.id) {
-                    crate::texto_formato::atualizar_indices(e,&no.texto);
-                    e.texto = no.texto.clone();
-                }
-            }
-            Ok((vec![s.atual], false))
-        })
+        s.slide_mut().elementos.retain(|e| e.grupo != edicao.grupo);
+        s.slide_mut().elementos.extend(conectores);
+        s.slide_mut().elementos.extend(novos);
+        s.selecao = vec![ids[0]];
+        Ok((vec![s.atual], false))
     }
 }
 

@@ -7,10 +7,14 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
 - **Fluxograma no slide:** acrescentar um passo refaz o layout inteiro; desde 15/12 o passo arrastado sozinho
   guarda o desvio (achado pelo texto da forma: dois passos com o mesmo texto voltam ao layout; virar refaz tudo). Laço só pelo botão direito ("Voltar para:"), e só para passos de nome único (os novos já nascem
   numerados: "Novo passo 2"…).
-- **Clippy do `featherslide-core` (restante):** `dados.rs` (o desenho do gráfico) foi partido em 15/12; o `clippy --lib`
-  ainda nega três funções antigas: `editor_diagrama.rs::diagrama_textos_definir` (144 linhas), `modelos.rs` linha 47
-  (144 linhas, a lista de modelos) e `modelos.rs::decorar` (complexidade 113). Partir cada uma é trabalho próprio,
-  com o risco de mudar o desenho de 25 modelos: pedir uma rodada só para isso, conferindo as fotos dos modelos.
+- **Clippy do `featherslide-core` (restante):** `dados.rs` (o desenho do gráfico) e `diagrama_textos_definir` foram
+  partidos em 15/12; o `clippy --lib` ainda nega duas funções antigas: `modelos.rs` linha 47 (144 linhas, a lista de
+  modelos) e `modelos.rs::decorar` (complexidade 113). Partir é trabalho próprio, com o risco de mudar o desenho de
+  25 modelos: pedir uma rodada só para isso, conferindo as fotos dos modelos.
+  O `clippy --lib` do `featherslide-io` também nega funções antigas: `pdf.rs:650`, `pptx/gravar.rs:475` e `:730`,
+  `pptx/mod.rs:807` (tamanho/complexidade).
+- **Animações no `.pptx` (gravação):** Aparecer, Esmaecer, Voar e Apagar (Limpar) vão e voltam com a direção; Zoom,
+  Surgir, Flutuar, Dividir e as demais entradas/saídas ainda saem como Esmaecer, e as ênfases ficam de fora.
 - **Caminhos no `.pptx`:** setas de um `#CON` feitas de retas saem como `p:cxnSp` presas às formas
   (`stCxn`/`endCxn`): `straightConnector1` e `bentConnector2/3/4`, com o giro (`rot`) e os espelhos que levam a
   forma pronta aos pontos (conferido no LibreOffice: fluxograma em pé, deitado e em colunas viram conectores colados).

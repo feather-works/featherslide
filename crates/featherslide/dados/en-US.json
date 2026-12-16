@@ -165,7 +165,7 @@
     "corpo": [
      "The presentation is saved as .fsdz: a container with the slides in Arrow columns and the images as files.",
      "• Open also reads .pptx (PowerPoint and Google Slides) and .odp (LibreOffice Impress): slides, boxes, shapes, images, tables, shape links (including \"go to slide\"), rotated shapes, background and notes, at the file's own slide size (16:10, A4 and others are not stretched) and with the file's embedded fonts, so text wraps on the same lines. On save, the presentation becomes .fsdz (the original is not touched).",
-     "• To send to someone on PowerPoint or Google Slides: the Export as PowerPoint (.pptx) button on the top bar. Slides, text boxes, shapes, photos, tables, charts, background and notes go along; icons, WordArt and freehand drawings are still left out (the status bar says how many).",
+     "• To send to someone on PowerPoint or Google Slides: the Export as PowerPoint (.pptx) button on the top bar. Slides, text boxes, shapes, photos, tables, charts, background and notes go along, and so do animations (Appear, Fade, Fly in and Wipe keep their direction; other entrances and exits go as Fade); icons, WordArt and freehand drawings are still left out (the status bar says how many).",
      "• Each text box keeps the inner margin from the .pptx file (zero margin included), and it is stored in the .fsdz.",
      "• Each time the presentation is saved (autosave included), the previous version goes to Version history, under Files; the 20 most recent are kept.",
      "• Recovery keeps the drafts that were never saved (and a copy of any deleted file), newest first. Click one to pick up where you left off; Discard removes a draft (or all of them) after you confirm.",
