@@ -514,26 +514,7 @@ fn grafico_xml(e: &Elemento) -> String {
                 }
             }
         }
-        // Na dispersão a 1ª coluna é o x (números); nos outros, o nome da categoria.
-        let (tag_cat, tag_val) = if dispersao { ("c:xVal", "c:yVal") } else { ("c:cat", "c:val") };
-        if dispersao {
-            let _ = write!(series, r#"<c:xVal><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val="{}"/>"#, cats.len());
-            for (c, nome) in cats.iter().enumerate() {
-                let _ = write!(series, r#"<c:pt idx="{c}"><c:v>{}</c:v></c:pt>"#, featherslide_core::dados::numero(nome));
-            }
-            series.push_str("</c:numLit></c:xVal>");
-        } else {
-            let _ = write!(series, r#"<{tag_cat}><c:strLit><c:ptCount val="{}"/>"#, cats.len());
-            for (c, nome) in cats.iter().enumerate() {
-                let _ = write!(series, r#"<c:pt idx="{c}"><c:v>{}</c:v></c:pt>"#, esc(nome));
-            }
-            let _ = write!(series, "</c:strLit></{tag_cat}>");
-        }
-        let _ = write!(series, r#"<{tag_val}><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val="{}"/>"#, cats.len());
-        for c in 0..cats.len() {
-            let _ = write!(series, r#"<c:pt idx="{c}"><c:v>{}</c:v></c:pt>"#, valor(c, s));
-        }
-        let _ = write!(series, "</c:numLit></{tag_val}>");
+        valores_da_serie(&mut series, &cats, dispersao, |c| valor(c, s));
         if g.tipo == "linhas" || dispersao {
             series.push_str(r#"<c:smooth val="0"/>"#);
         }
@@ -555,17 +536,7 @@ fn grafico_xml(e: &Elemento) -> String {
             format!(r#"<c:barChart><c:barDir val="{}"/><c:grouping val="{agrupar}"/><c:varyColors val="0"/>{series}<c:gapWidth val="80"/>{sobrepor}{eixos}</c:barChart>"#, if base == "barras" { "bar" } else { "col" })
         }
     };
-    let eixos_xml = if pizza {
-        String::new()
-    } else if dispersao {
-        let eixo = |id: u32, cruza: u32, pos: &str| format!(r#"<c:valAx><c:axId val="{id}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="{pos}"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="E0E3E7"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="General" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="{cruza}"/><c:crosses val="autoZero"/><c:crossBetween val="midCat"/></c:valAx>"#);
-        format!("{}{}", eixo(1, 2, "b"), eixo(2, 1, "l"))
-    } else {
-        let (pos_cat, pos_val) = if base == "barras" { ("l", "b") } else { ("b", "l") };
-        // No 100 % empilhado o eixo vai de 0 a 1: com "0%" aparece 0 % … 100 %, como no slide.
-        let formato = if agrupar == "percentStacked" { "0%" } else { "General" };
-        format!(r#"<c:catAx><c:axId val="1"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="{pos_cat}"/><c:numFmt formatCode="General" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="2"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="{pos_val}"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="E0E3E7"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="{formato}" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="1"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>"#)
-    };
+    let eixos_xml = eixos_do_grafico(pizza, dispersao, base == "barras", agrupar == "percentStacked");
     let titulo = if g.titulo.trim().is_empty() {
         r#"<c:autoTitleDeleted val="1"/>"#.to_string()
     } else {
@@ -576,6 +547,45 @@ fn grafico_xml(e: &Elemento) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:roundedCorners val="0"/><c:chart>{titulo}<c:plotArea><c:layout/>{corpo}{eixos_xml}</c:plotArea>{legenda}<c:plotVisOnly val="1"/></c:chart><c:spPr><a:solidFill><a:srgbClr val="{fundo}"/></a:solidFill></c:spPr></c:chartSpace>"#
     )
+}
+
+/// As categorias (ou os x, na dispersão) e os valores de uma série.
+fn valores_da_serie(series: &mut String, cats: &[&str], dispersao: bool, valor: impl Fn(usize) -> f64) {
+    // Na dispersão a 1ª coluna é o x (números); nos outros, o nome da categoria.
+    let (tag_cat, tag_val) = if dispersao { ("c:xVal", "c:yVal") } else { ("c:cat", "c:val") };
+    if dispersao {
+        let _ = write!(series, r#"<c:xVal><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val="{}"/>"#, cats.len());
+        for (c, nome) in cats.iter().enumerate() {
+            let _ = write!(series, r#"<c:pt idx="{c}"><c:v>{}</c:v></c:pt>"#, featherslide_core::dados::numero(nome));
+        }
+        series.push_str("</c:numLit></c:xVal>");
+    } else {
+        let _ = write!(series, r#"<{tag_cat}><c:strLit><c:ptCount val="{}"/>"#, cats.len());
+        for (c, nome) in cats.iter().enumerate() {
+            let _ = write!(series, r#"<c:pt idx="{c}"><c:v>{}</c:v></c:pt>"#, esc(nome));
+        }
+        let _ = write!(series, "</c:strLit></{tag_cat}>");
+    }
+    let _ = write!(series, r#"<{tag_val}><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val="{}"/>"#, cats.len());
+    for c in 0..cats.len() {
+        let _ = write!(series, r#"<c:pt idx="{c}"><c:v>{}</c:v></c:pt>"#, valor(c));
+    }
+    let _ = write!(series, "</c:numLit></{tag_val}>");
+}
+
+/// Os eixos do gráfico (nenhum na pizza; dois de valor na dispersão; categoria e valor nos outros).
+fn eixos_do_grafico(pizza: bool, dispersao: bool, barras: bool, cem: bool) -> String {
+    if pizza {
+        String::new()
+    } else if dispersao {
+        let eixo = |id: u32, cruza: u32, pos: &str| format!(r#"<c:valAx><c:axId val="{id}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="{pos}"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="E0E3E7"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="General" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="{cruza}"/><c:crosses val="autoZero"/><c:crossBetween val="midCat"/></c:valAx>"#);
+        format!("{}{}", eixo(1, 2, "b"), eixo(2, 1, "l"))
+    } else {
+        let (pos_cat, pos_val) = if barras { ("l", "b") } else { ("b", "l") };
+        // No 100 % empilhado o eixo vai de 0 a 1: com "0%" aparece 0 % … 100 %, como no slide.
+        let formato = if cem { "0%" } else { "General" };
+        format!(r#"<c:catAx><c:axId val="1"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="{pos_cat}"/><c:numFmt formatCode="General" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="2"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="{pos_val}"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="E0E3E7"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="{formato}" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="1"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>"#)
+    }
 }
 
 fn rels(itens: &[(String, &str, String)]) -> String {
@@ -725,6 +735,37 @@ const TEMA: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:
 const GRUPO_VAZIO: &str = r#"<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>"#;
 const MAPA_CORES: &str = r#"<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>"#;
 
+/// Os comentários de um slide (`p:cmLst`); `autores` = (nome, último `idx`), que cresce com quem aparece.
+fn comentarios_xml(comentarios: &[featherslide_core::modelo::Comentario], autores: &mut Vec<(String, usize)>) -> String {
+    let mut xml = format!(r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:cmLst {NS}>"#);
+    for (j, c) in comentarios.iter().enumerate() {
+        let a = autores.iter().position(|(nome, _)| *nome == c.autor).unwrap_or_else(|| {
+            autores.push((c.autor.clone(), 0));
+            autores.len() - 1
+        });
+        autores[a].1 += 1;
+        let dt = match c.data.len() {
+            10 => format!(r#" dt="{}T00:00:00.000""#, esc(&c.data)),
+            19 => format!(r#" dt="{}.000""#, esc(&c.data)),
+            _ => String::new(),
+        };
+        let _ = write!(xml, r#"<p:cm authorId="{a}"{dt} idx="{}"><p:pos x="10" y="{}"/><p:text>{}</p:text></p:cm>"#, autores[a].1, 10 + 100 * j, esc(&c.texto));
+    }
+    xml.push_str("</p:cmLst>");
+    xml
+}
+
+/// A lista de autores dos comentários (`p:cmAuthorLst`).
+fn autores_xml(autores: &[(String, usize)]) -> String {
+    let mut xml = format!(r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:cmAuthorLst {NS}>"#);
+    for (i, (nome, ultimo)) in autores.iter().enumerate() {
+        let iniciais: String = nome.split_whitespace().filter_map(|p| p.chars().next()).take(3).collect();
+        let _ = write!(xml, r#"<p:cmAuthor id="{i}" name="{}" initials="{}" lastIdx="{ultimo}" clrIdx="{}"/>"#, esc(nome), esc(&iniciais), i % 8);
+    }
+    xml.push_str("</p:cmAuthorLst>");
+    xml
+}
+
 /// Grava a apresentação como `.pptx` em memória.
 /// `hoje`: a data local do rodapé ("" = a data em UTC).
 pub fn gravar(ap: &Apresentacao, hoje: &str) -> Result<Gravado, String> {
@@ -764,21 +805,7 @@ pub fn gravar(ap: &Apresentacao, hoje: &str) -> Result<Gravado, String> {
             let _ = write!(tipos, r#"<Override PartName="/ppt/notesSlides/notesSlide{k}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/>"#);
         }
         if !sl.comentarios.is_empty() {
-            let mut xml = format!(r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:cmLst {NS}>"#);
-            for (j, c) in sl.comentarios.iter().enumerate() {
-                let a = autores.iter().position(|(nome, _)| *nome == c.autor).unwrap_or_else(|| {
-                    autores.push((c.autor.clone(), 0));
-                    autores.len() - 1
-                });
-                autores[a].1 += 1;
-                let dt = match c.data.len() {
-                    10 => format!(r#" dt="{}T00:00:00.000""#, esc(&c.data)),
-                    19 => format!(r#" dt="{}.000""#, esc(&c.data)),
-                    _ => String::new(),
-                };
-                let _ = write!(xml, r#"<p:cm authorId="{a}"{dt} idx="{}"><p:pos x="10" y="{}"/><p:text>{}</p:text></p:cm>"#, autores[a].1, 10 + 100 * j, esc(&c.texto));
-            }
-            xml.push_str("</p:cmLst>");
+            let xml = comentarios_xml(&sl.comentarios, &mut autores);
             partes.push((format!("ppt/comments/comment{k}.xml"), xml.into_bytes()));
             let _ = write!(tipos, r#"<Override PartName="/ppt/comments/comment{k}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.comments+xml"/>"#);
         }
@@ -790,13 +817,7 @@ pub fn gravar(ap: &Apresentacao, hoje: &str) -> Result<Gravado, String> {
         let _ = write!(tipos, r#"<Override PartName="/ppt/charts/chart{k}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>"#);
     }
     if !autores.is_empty() {
-        let mut xml = format!(r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:cmAuthorLst {NS}>"#);
-        for (i, (nome, ultimo)) in autores.iter().enumerate() {
-            let iniciais: String = nome.split_whitespace().filter_map(|p| p.chars().next()).take(3).collect();
-            let _ = write!(xml, r#"<p:cmAuthor id="{i}" name="{}" initials="{}" lastIdx="{ultimo}" clrIdx="{}"/>"#, esc(nome), esc(&iniciais), i % 8);
-        }
-        xml.push_str("</p:cmAuthorLst>");
-        partes.push(("ppt/commentAuthors.xml".into(), xml.into_bytes()));
+        partes.push(("ppt/commentAuthors.xml".into(), autores_xml(&autores).into_bytes()));
         let _ = write!(tipos, r#"<Override PartName="/ppt/commentAuthors.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.commentAuthors+xml"/>"#);
         let rid = format!("rId{}", rels_pres.len() + 1);
         rels_pres.push((rid, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/commentAuthors", "commentAuthors.xml".into()));

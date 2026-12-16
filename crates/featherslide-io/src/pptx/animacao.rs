@@ -3,9 +3,9 @@
 //! `nodeType` (clickEffect/withEffect/afterEffect). Efeito por parágrafo aparece como um efeito por
 //! parágrafo (`p:txEl`) ou como `p:bldP build="p"`. A sequência vai em `Animacao::ordem`.
 //! shortcut: um efeito por forma (o 1º); trajetórias e efeitos sem par aqui viram Esmaecer — ler mais quando pedirem.
-//! Na gravação, Aparecer, Voar e Apagar (o "Limpar" do PowerPoint) vão com o efeito e a direção deles;
-//! as outras entradas e saídas vão como Esmaecer e ênfase fica de fora: a ordem, os cliques, os tempos e
-//! o "por parágrafo" vão certos. shortcut: gravar os outros efeitos (Zoom, Surgir…) quando pedirem.
+//! Na gravação, cada efeito (entrada, saída e ênfase) vai com o `presetID` dele ([`preset_de`]), a
+//! direção no `presetSubtype` e comportamentos que o PowerPoint toca parecidos com os do app; a ordem,
+//! os cliques, os tempos e o "por parágrafo" vão certos.
 
 use std::collections::HashMap;
 
@@ -26,12 +26,18 @@ fn tipo_de(classe: &str, preset: u32) -> TipoAnimacao {
         (_, 2) => T::Voar,
         (_, 3 | 14) => T::Barras,
         (_, 4 | 5 | 6 | 8) => T::Forma,
+        (_, 7) => T::Deslizar,
+        (_, 12) => T::Surgir,
         (_, 16) => T::Dividir,
+        (_, 17) => T::Revelar,
+        (_, 31) => T::Girar,
+        (_, 50) => T::Contrair,
+        (_, 55) => T::Expandir,
         (_, 21) => T::Roda,
         (_, 22) => T::Apagar,
         (_, 23 | 53) => T::Zoom,
         (_, 26) => T::Rebote,
-        (_, 12 | 37 | 42 | 47) => T::Flutuar,
+        (_, 37 | 42 | 47) => T::Flutuar,
         _ => T::Esmaecer,
     }
 }
@@ -85,11 +91,25 @@ pub fn ler(slide: &No, spids: &HashMap<String, Vec<u64>>, elementos: &mut [Eleme
         }
         let mut durs = Vec::new();
         c.todos("p:cTn", &mut durs);
-        let duracao = durs.iter().filter_map(|d| d.num("dur")).fold(0.0_f64, f64::max);
+        // Duração de verdade: `autoRev` toca de novo ao contrário e `repeatCount` vem em milésimos.
+        let total = |d: &&No| {
+            let vezes = d.num("repeatCount").map_or(1.0, |r| r / 1000.0) * if d.attr("autoRev") == Some("1") { 2.0 } else { 1.0 };
+            d.num("dur").map(|ms| ms * vezes)
+        };
+        let duracao = durs.iter().filter_map(total).fold(0.0_f64, f64::max);
         let atraso = c.caminho(&["p:stCondLst", "p:cond"]).and_then(|d| d.num("delay")).unwrap_or(0.0);
         let preset = c.num("presetID").unwrap_or(0.0) as u32;
+        let mut tipo = tipo_de(classe, preset);
+        if tipo == TipoAnimacao::Aumentar {
+            // Crescer/Encolher é o mesmo preset; o `p:by` abaixo de 100 % é o Diminuir.
+            let mut por = Vec::new();
+            c.todos("p:by", &mut por);
+            if por.iter().any(|b| b.num("x").is_some_and(|x| x < 100_000.0)) {
+                tipo = TipoAnimacao::Diminuir;
+            }
+        }
         let a = Animacao {
-            tipo: tipo_de(classe, preset),
+            tipo,
             inicio: match c.attr("nodeType") {
                 Some("withEffect") => InicioAnimacao::ComAnterior,
                 Some("afterEffect") => InicioAnimacao::AposAnterior,
@@ -146,7 +166,7 @@ pub fn gravar(animados: &[(usize, &Elemento)]) -> String {
     };
     for &(spid, e) in animados {
         let a = &e.animacao;
-        if a.tipo == TipoAnimacao::Nenhuma || a.tipo.enfase() {
+        if a.tipo == TipoAnimacao::Nenhuma {
             continue;
         }
         // Por parágrafo: um efeito por parágrafo com texto (os índices contam os vazios, como no .pptx).
@@ -185,23 +205,20 @@ pub fn gravar(animados: &[(usize, &Elemento)]) -> String {
             };
             let ms = |s: f32| (s * 1000.0).round() as i64;
             let aparecer = a.tipo == TipoAnimacao::Aparecer;
-            let classe = if a.saida { "exit" } else { "entr" };
-            let (preset, subtipo) = match a.tipo {
-                TipoAnimacao::Aparecer => (1, 0),
-                TipoAnimacao::Voar => (2, subtipo_de(a.direcao)),
-                TipoAnimacao::Apagar => (22, subtipo_de(a.direcao)),
-                _ => (10, 0),
-            };
+            let enfase = a.tipo.enfase();
+            let saida = a.saida && !enfase;
+            let classe = if enfase { "emph" } else if saida { "exit" } else { "entr" };
+            let (preset, subtipo) = preset_de(a);
             let (externo, efeito) = (prox(), prox());
             let mut corpo = String::new();
             let visivel = |corpo: &mut String, id: usize, atraso: i64, valor: &str| {
                 let _ = write!(corpo, r#"<p:set><p:cBhvr><p:cTn id="{id}" dur="1" fill="hold"><p:stCondLst><p:cond delay="{atraso}"/></p:stCondLst></p:cTn><p:tgtEl>{alvo}</p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="{valor}"/></p:to></p:set>"#);
             };
-            if !a.saida {
+            if !saida && !enfase {
                 visivel(&mut corpo, prox(), 0, "visible");
             }
             corpo.push_str(&movimento(a, &alvo, &mut prox));
-            if a.saida {
+            if saida {
                 visivel(&mut corpo, prox(), if aparecer { 0 } else { ms(a.duracao) - 1 }.max(0), "hidden");
             }
             let _ = write!(
@@ -222,41 +239,141 @@ pub fn gravar(animados: &[(usize, &Elemento)]) -> String {
     )
 }
 
-/// O que mexe no efeito de entrada/saída (Aparecer não mexe: só o `style.visibility` de fora).
-fn movimento(a: &Animacao, alvo: &str, prox: &mut dyn FnMut() -> usize) -> String {
+/// `presetID` e `presetSubtype` do PowerPoint para o efeito (o inverso de [`tipo_de`]); o subtipo
+/// leva a direção nos efeitos que têm direção.
+fn preset_de(a: &Animacao) -> (u32, u32) {
+    use TipoAnimacao as T;
+    let preset = match a.tipo {
+        T::Nenhuma | T::Esmaecer => 10,
+        T::Aparecer => 1,
+        T::Voar => 2,
+        T::Barras => 3,
+        T::Forma => 6,
+        T::Deslizar => 7,
+        T::Surgir => 12,
+        T::Dividir => 16,
+        T::Revelar => 17,
+        T::Roda => 21,
+        T::Apagar => 22,
+        T::Rebote | T::Pulsar => 26,
+        T::Girar => 31,
+        T::Flutuar => 42,
+        T::Contrair => 50,
+        T::Zoom => 53,
+        T::Expandir => 55,
+        T::Aumentar | T::Diminuir => 6,
+        T::Giro => 8,
+        T::Transparencia => 9,
+        T::Oscilar => 32,
+        T::Piscar => 35,
+    };
+    let subtipo = match a.tipo {
+        t if t.tem_direcao() => subtipo_de(a.direcao),
+        T::Barras => 10,
+        T::Forma => 32,
+        T::Roda => 1,
+        T::Dividir => 21,
+        T::Zoom => 16,
+        _ => 0,
+    };
+    (preset, subtipo)
+}
+
+/// Um `p:anim` de `attr` indo de `de` a `para` (número vira `fltVal`, fórmula do PowerPoint vira `strVal`).
+fn anim(corpo: &mut String, id: usize, dur: i64, alvo: &str, attr: &str, de: &str, para: &str) {
     use std::fmt::Write;
+    let val = |v: &str| if v.parse::<f64>().is_ok() { format!(r#"<p:fltVal val="{v}"/>"#) } else { format!(r#"<p:strVal val="{v}"/>"#) };
+    let _ = write!(corpo, r#"<p:anim calcmode="lin" valueType="num"><p:cBhvr additive="base"><p:cTn id="{id}" dur="{dur}" fill="hold"/><p:tgtEl>{alvo}</p:tgtEl><p:attrNameLst><p:attrName>{attr}</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst><p:tav tm="0"><p:val>{}</p:val></p:tav><p:tav tm="100000"><p:val>{}</p:val></p:tav></p:tavLst></p:anim>"#, val(de), val(para));
+}
+
+/// O que mexe no efeito (Aparecer não mexe: só o `style.visibility` de fora).
+fn movimento(a: &Animacao, alvo: &str, prox: &mut dyn FnMut() -> usize) -> String {
     let dur = (a.duracao * 1000.0).round() as i64;
     let mut corpo = String::new();
-    let sentido = if a.saida { "out" } else { "in" };
-    match a.tipo {
-        TipoAnimacao::Aparecer => {}
-        TipoAnimacao::Voar => {
-            // Sai de fora do slide (ou vai para fora, na saída), do lado de `direcao`.
-            let (fx, fy) = match a.direcao {
-                Direcao::Esquerda => ("0-#ppt_w/2", "#ppt_y"),
-                Direcao::Direita => ("1+#ppt_w/2", "#ppt_y"),
-                Direcao::Cima => ("#ppt_x", "0-#ppt_h/2"),
-                Direcao::Baixo => ("#ppt_x", "1+#ppt_h/2"),
-            };
-            for (eixo, fora) in [("ppt_x", fx), ("ppt_y", fy)] {
-                let lugar = format!("#{eixo}");
-                let (de, para) = if a.saida { (lugar.as_str(), fora) } else { (fora, lugar.as_str()) };
-                let _ = write!(corpo, r#"<p:anim calcmode="lin" valueType="num"><p:cBhvr additive="base"><p:cTn id="{}" dur="{}" fill="hold"/><p:tgtEl>{alvo}</p:tgtEl><p:attrNameLst><p:attrName>{eixo}</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst><p:tav tm="0"><p:val><p:strVal val="{de}"/></p:val></p:tav><p:tav tm="100000"><p:val><p:strVal val="{para}"/></p:val></p:tav></p:tavLst></p:anim>"#, prox(), dur);
-            }
-        }
-        _ => {
-            // A cortina do Limpar anda para o lado oposto ao de onde ela vem.
-            let filtro = match (a.tipo, a.direcao) {
-                (TipoAnimacao::Apagar, Direcao::Cima) => "wipe(down)",
-                (TipoAnimacao::Apagar, Direcao::Baixo) => "wipe(up)",
-                (TipoAnimacao::Apagar, Direcao::Esquerda) => "wipe(right)",
-                (TipoAnimacao::Apagar, Direcao::Direita) => "wipe(left)",
-                _ => "fade",
-            };
-            let _ = write!(corpo, r#"<p:animEffect transition="{sentido}" filter="{filtro}"><p:cBhvr><p:cTn id="{}" dur="{}"/><p:tgtEl>{alvo}</p:tgtEl></p:cBhvr></p:animEffect>"#, prox(), dur);
-        }
+    if a.tipo.enfase() {
+        enfase(&mut corpo, a.tipo, dur, alvo, prox);
+        return corpo;
+    }
+    // (atributo, valor fora do lugar): a entrada vai dele ao lugar, a saída do lugar a ele.
+    let (filtro, movimentos): (Option<String>, Vec<(&str, &str)>) = match a.tipo {
+        TipoAnimacao::Aparecer => (None, vec![]),
+        TipoAnimacao::Voar | TipoAnimacao::Deslizar => (None, vec![match a.direcao {
+            Direcao::Esquerda => ("ppt_x", "0-#ppt_w/2"),
+            Direcao::Direita => ("ppt_x", "1+#ppt_w/2"),
+            Direcao::Cima => ("ppt_y", "0-#ppt_h/2"),
+            Direcao::Baixo => ("ppt_y", "1+#ppt_h/2"),
+        }]),
+        TipoAnimacao::Flutuar => (Some("fade".into()), vec![match a.direcao {
+            Direcao::Esquerda => ("ppt_x", "#ppt_x-.1"),
+            Direcao::Direita => ("ppt_x", "#ppt_x+.1"),
+            Direcao::Cima => ("ppt_y", "#ppt_y-.1"),
+            Direcao::Baixo => ("ppt_y", "#ppt_y+.1"),
+        }]),
+        TipoAnimacao::Revelar => (None, vec![if matches!(a.direcao, Direcao::Esquerda | Direcao::Direita) { ("ppt_w", "0") } else { ("ppt_h", "0") }]),
+        TipoAnimacao::Zoom => (Some("fade".into()), vec![("ppt_w", "0"), ("ppt_h", "0")]),
+        TipoAnimacao::Expandir => (Some("fade".into()), vec![("ppt_w", "0.05*#ppt_w"), ("ppt_h", "0.75*#ppt_h")]),
+        TipoAnimacao::Contrair => (Some("fade".into()), vec![("ppt_w", "1.65*#ppt_w"), ("ppt_h", "1.65*#ppt_h")]),
+        TipoAnimacao::Rebote => (None, vec![("ppt_y", "#ppt_y-.25")]),
+        TipoAnimacao::Girar => (Some("fade".into()), vec![("style.rotation", "-90")]),
+        _ => (Some(filtro_de(a)), vec![]),
+    };
+    for (attr, fora) in movimentos {
+        // A rotação não é uma posição: o lugar dela é 0°.
+        let lugar = if attr == "style.rotation" { "0".to_string() } else { format!("#{attr}") };
+        let (de, para) = if a.saida { (lugar.as_str(), fora) } else { (fora, lugar.as_str()) };
+        anim(&mut corpo, prox(), dur, alvo, attr, de, para);
+    }
+    if let Some(filtro) = filtro {
+        use std::fmt::Write;
+        let sentido = if a.saida { "out" } else { "in" };
+        let _ = write!(corpo, r#"<p:animEffect transition="{sentido}" filter="{filtro}"><p:cBhvr><p:cTn id="{}" dur="{dur}"/><p:tgtEl>{alvo}</p:tgtEl></p:cBhvr></p:animEffect>"#, prox());
     }
     corpo
+}
+
+/// O filtro de transição (`animEffect`) dos efeitos que são só uma máscara ou um esmaecer.
+fn filtro_de(a: &Animacao) -> String {
+    // A cortina anda para o lado oposto ao de onde ela vem; o "slide" diz de onde o elemento vem.
+    let (cortina, de_onde) = match a.direcao {
+        Direcao::Cima => ("down", "fromTop"),
+        Direcao::Baixo => ("up", "fromBottom"),
+        Direcao::Esquerda => ("right", "fromLeft"),
+        Direcao::Direita => ("left", "fromRight"),
+    };
+    match a.tipo {
+        TipoAnimacao::Apagar => format!("wipe({cortina})"),
+        TipoAnimacao::Surgir => format!("slide({de_onde})"),
+        TipoAnimacao::Dividir => "barn(inHorizontal)".into(),
+        TipoAnimacao::Forma => "circle(in)".into(),
+        TipoAnimacao::Roda => "wheel(1)".into(),
+        TipoAnimacao::Barras => "blinds(horizontal)".into(),
+        _ => "fade".into(),
+    }
+}
+
+/// Os comportamentos de uma ênfase: o elemento já está na tela e o efeito acontece no passo dele.
+fn enfase(corpo: &mut String, tipo: TipoAnimacao, dur: i64, alvo: &str, prox: &mut dyn FnMut() -> usize) {
+    use std::fmt::Write;
+    let id = prox();
+    let _ = match tipo {
+        TipoAnimacao::Aumentar | TipoAnimacao::Diminuir | TipoAnimacao::Pulsar => {
+            let (por, volta) = match tipo {
+                TipoAnimacao::Aumentar => (150_000, ""),
+                TipoAnimacao::Diminuir => (67_000, ""),
+                _ => (105_000, r#" autoRev="1""#),
+            };
+            let dur = if volta.is_empty() { dur } else { dur / 2 };
+            write!(corpo, r#"<p:animScale><p:cBhvr><p:cTn id="{id}" dur="{dur}"{volta} fill="hold"/><p:tgtEl>{alvo}</p:tgtEl></p:cBhvr><p:by x="{por}" y="{por}"/></p:animScale>"#)
+        }
+        TipoAnimacao::Giro | TipoAnimacao::Oscilar => {
+            // Em 60 000 avos de grau: a volta inteira; ou 8° e volta, duas vezes.
+            let (por, volta) = if tipo == TipoAnimacao::Giro { (21_600_000, "") } else { (480_000, r#" autoRev="1" repeatCount="2000""#) };
+            write!(corpo, r#"<p:animRot by="{por}"><p:cBhvr><p:cTn id="{id}" dur="{}"{volta} fill="hold"/><p:tgtEl>{alvo}</p:tgtEl><p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst></p:cBhvr></p:animRot>"#, if volta.is_empty() { dur } else { dur / 4 })
+        }
+        TipoAnimacao::Transparencia => write!(corpo, r#"<p:set><p:cBhvr><p:cTn id="{id}" dur="{dur}" fill="hold"/><p:tgtEl>{alvo}</p:tgtEl><p:attrNameLst><p:attrName>style.opacity</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="0.5"/></p:to></p:set>"#),
+        // Piscar: some e volta três vezes.
+        _ => write!(corpo, r#"<p:set><p:cBhvr><p:cTn id="{id}" dur="{}" autoRev="1" repeatCount="3000" fill="hold"/><p:tgtEl>{alvo}</p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="hidden"/></p:to></p:set>"#, dur / 6),
+    };
 }
 
 #[cfg(test)]
@@ -293,6 +410,42 @@ mod testes {
         assert!(texto.por_paragrafo && texto.inicio == InicioAnimacao::AposAnterior && texto.tipo == TipoAnimacao::Esmaecer);
         assert!(els[3].animacao.saida && els[3].animacao.inicio == InicioAnimacao::ComAnterior);
         assert_eq!(els[0].animacao.tipo, TipoAnimacao::Nenhuma);
+    }
+
+    #[test]
+    fn todo_efeito_vai_e_volta_com_o_proprio_preset() {
+        for tipo in TipoAnimacao::TODOS.into_iter().filter(|t| *t != TipoAnimacao::Nenhuma) {
+            for saida in [false, true] {
+                let e = Elemento {
+                    id: 7,
+                    animacao: Animacao { tipo, direcao: Direcao::Cima, saida, duracao: 0.6, ..Animacao::default() },
+                    ..Elemento::default()
+                };
+                let timing = gravar(&[(2, &e)]);
+                let xml = format!(r#"<p:sld xmlns:p="p">{timing}</p:sld>"#);
+                let no = crate::xml::ler(xml.as_bytes(), "slide1.xml").unwrap();
+                let mut els = vec![Elemento { id: 7, ..Elemento::default() }];
+                ler(&no, &[("2".into(), vec![7])].into(), &mut els);
+                let lido = &els[0].animacao;
+                let saida = saida && !tipo.enfase();
+                assert_eq!((lido.tipo, lido.saida), (tipo, saida), "{timing}");
+                if tipo != TipoAnimacao::Aparecer {
+                    assert_eq!(lido.duracao, 0.6, "{tipo:?}"); // Aparecer não tem duração no arquivo
+                }
+                if tipo.tem_direcao() {
+                    assert_eq!(lido.direcao, Direcao::Cima, "{tipo:?}");
+                }
+                let (preset, _) = preset_de(&e.animacao);
+                let classe = if tipo.enfase() { "emph" } else if saida { "exit" } else { "entr" };
+                assert!(timing.contains(&format!(r#"presetID="{preset}" presetClass="{classe}""#)), "{timing}");
+                assert_eq!(timing.contains("style.visibility"), !tipo.enfase() || tipo == TipoAnimacao::Piscar, "{tipo:?}");
+            }
+        }
+        let gravado = |tipo| gravar(&[(2, &Elemento { animacao: Animacao { tipo, ..Animacao::default() }, ..Elemento::default() })]);
+        assert!(gravado(TipoAnimacao::Giro).contains(r#"<p:animRot by="21600000">"#));
+        assert!(gravado(TipoAnimacao::Diminuir).contains(r#"<p:by x="67000" y="67000"/>"#));
+        assert!(gravado(TipoAnimacao::Zoom).contains(r#"<p:attrName>ppt_w</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/>"#));
+        assert!(gravado(TipoAnimacao::Girar).contains(r#"<p:fltVal val="-90"/>"#));
     }
 
     #[test]

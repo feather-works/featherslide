@@ -11,10 +11,9 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   partidos em 15/12; o `clippy --lib` ainda nega duas funções antigas: `modelos.rs` linha 47 (144 linhas, a lista de
   modelos) e `modelos.rs::decorar` (complexidade 113). Partir é trabalho próprio, com o risco de mudar o desenho de
   25 modelos: pedir uma rodada só para isso, conferindo as fotos dos modelos.
-  O `clippy --lib` do `featherslide-io` também nega funções antigas: `pdf.rs:650`, `pptx/gravar.rs:475` e `:730`,
-  `pptx/mod.rs:807` (tamanho/complexidade).
-- **Animações no `.pptx` (gravação):** Aparecer, Esmaecer, Voar e Apagar (Limpar) vão e voltam com a direção; Zoom,
-  Surgir, Flutuar, Dividir e as demais entradas/saídas ainda saem como Esmaecer, e as ênfases ficam de fora.
+- **Animações no `.pptx` (gravação):** todo efeito vai e volta com o seu preset e direção (teste de ida e volta de
+  cada um). Os comportamentos são aproximados dos do app (ex.: Rebote sem o quique, Revelar sem a âncora na borda)
+  e não foram tocados no PowerPoint/LibreOffice: conferir lá quando houver como.
 - **Caminhos no `.pptx`:** setas de um `#CON` feitas de retas saem como `p:cxnSp` presas às formas
   (`stCxn`/`endCxn`): `straightConnector1` e `bentConnector2/3/4`, com o giro (`rot`) e os espelhos que levam a
   forma pronta aos pontos (conferido no LibreOffice: fluxograma em pé, deitado e em colunas viram conectores colados).

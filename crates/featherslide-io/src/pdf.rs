@@ -645,40 +645,27 @@ mod testes {
     }
 
 }
-/// Aparência personalizada com a mesma geometria usada pelo PDF.
-/// Buffer limitado a 1024 px no maior lado; pixels retornados sem premultiplicação.
-pub fn raster_forma(el: &ElementoDesenhado) -> Option<ImagemRgba> {
+fn cor_skia(c: &str) -> Option<tiny_skia::Color> {
+    use tiny_skia::Color;
+    featherslide_core::estilo_forma::validar_cor(c, false).ok()?;
+    let n = u32::from_str_radix(&c[1..7], 16).ok()?;
+    Some(Color::from_rgba8(
+        (n >> 16) as u8,
+        (n >> 8) as u8,
+        n as u8,
+        if c.len() == 9 {
+            u8::from_str_radix(&c[7..], 16).ok()?
+        } else {
+            255
+        },
+    ))
+}
+
+/// O preenchimento da forma (gradiente ou cor) e se ela tem preenchimento.
+fn tinta_da_forma(el: &ElementoDesenhado) -> Option<(tiny_skia::Paint<'static>, bool)> {
     use featherslide_core::estilo_forma::TipoGradiente;
     use tiny_skia::*;
-    if !el.largura.is_finite()
-        || !el.altura.is_finite()
-        || el.largura <= 0.0
-        || el.altura <= 0.0
-        || !el.espessura.is_finite()
-        || !(0.0..=50.0).contains(&el.espessura)
-        || !el.opacidade.is_finite()
-    {
-        return None;
-    }
-    let escala = (1024.0 / el.largura.max(el.altura)).min(2.0);
-    let w = (el.largura * escala).ceil().max(1.0) as u32;
-    let h = (el.altura * escala).ceil().max(1.0) as u32;
-    let borda = (margem_forma(el) * escala).round() as u32;
-    let mut pix = Pixmap::new(w + 2 * borda, h + 2 * borda)?;
-    let cor = |c: &str| -> Option<Color> {
-        featherslide_core::estilo_forma::validar_cor(c, false).ok()?;
-        let n = u32::from_str_radix(&c[1..7], 16).ok()?;
-        Some(Color::from_rgba8(
-            (n >> 16) as u8,
-            (n >> 8) as u8,
-            n as u8,
-            if c.len() == 9 {
-                u8::from_str_radix(&c[7..], 16).ok()?
-            } else {
-                255
-            },
-        ))
-    };
+    let cor = cor_skia;
     let mut paint = Paint::default();
     let preencher = if let Some(g) = &el.gradiente {
         g.validar().ok()?;
@@ -715,6 +702,12 @@ pub fn raster_forma(el: &ElementoDesenhado) -> Option<ImagemRgba> {
     } else {
         false
     };
+    Some((paint, preencher))
+}
+
+/// Os contornos da forma, em pontos a partir do canto dela, e a regra de preenchimento.
+fn caminhos_da_forma(el: &ElementoDesenhado) -> Option<(Vec<tiny_skia::Path>, tiny_skia::FillRule)> {
+    use tiny_skia::*;
     let mut paths = Vec::new();
     let mut regra = FillRule::Winding;
     for p in &el.primitivas {
@@ -766,6 +759,31 @@ pub fn raster_forma(el: &ElementoDesenhado) -> Option<ImagemRgba> {
         }
         paths.push(b.finish()?);
     }
+    Some((paths, regra))
+}
+
+/// Aparência personalizada com a mesma geometria usada pelo PDF.
+/// Buffer limitado a 1024 px no maior lado; pixels retornados sem premultiplicação.
+pub fn raster_forma(el: &ElementoDesenhado) -> Option<ImagemRgba> {
+    use tiny_skia::*;
+    if !el.largura.is_finite()
+        || !el.altura.is_finite()
+        || el.largura <= 0.0
+        || el.altura <= 0.0
+        || !el.espessura.is_finite()
+        || !(0.0..=50.0).contains(&el.espessura)
+        || !el.opacidade.is_finite()
+    {
+        return None;
+    }
+    let escala = (1024.0 / el.largura.max(el.altura)).min(2.0);
+    let w = (el.largura * escala).ceil().max(1.0) as u32;
+    let h = (el.altura * escala).ceil().max(1.0) as u32;
+    let borda = (margem_forma(el) * escala).round() as u32;
+    let mut pix = Pixmap::new(w + 2 * borda, h + 2 * borda)?;
+    let (paint, preencher) = tinta_da_forma(el)?;
+    let (paths, regra) = caminhos_da_forma(el)?;
+    let cor = cor_skia;
     let t = Transform::from_row(escala, 0.0, 0.0, escala, borda as f32, borda as f32);
     for p in paths {
         if preencher {

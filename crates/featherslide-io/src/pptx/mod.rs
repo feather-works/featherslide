@@ -829,30 +829,7 @@ impl Leitor<'_> {
             "c:scatterChart" => "dispersao".into(),
             _ => "radar".into(),
         };
-        // Os pontos de uma série (`c:pt idx`), na posição do índice.
-        let pontos = |n: Option<&No>| -> Vec<String> {
-            let mut pts = Vec::new();
-            if let Some(n) = n {
-                n.todos("c:pt", &mut pts);
-            }
-            let mut v = Vec::new();
-            for p in pts {
-                let i = p.num("idx").map_or(v.len(), |i| i as usize);
-                if i >= LINHAS_MAX {
-                    continue;
-                }
-                if v.len() <= i {
-                    v.resize(i + 1, String::new());
-                }
-                v[i] = p.filho("c:v").map_or(String::new(), |t| t.texto.trim().to_string());
-            }
-            v
-        };
-        let texto_rico = |n: &No| {
-            let mut ts = Vec::new();
-            n.todos("a:t", &mut ts);
-            ts.iter().map(|t| t.texto.as_str()).collect::<String>()
-        };
+        let pontos = pontos_da_serie;
         let series: Vec<&No> = corpo.filhos("c:ser").take(COLUNAS_MAX - 1).collect();
         if series.is_empty() {
             return None;
@@ -1040,4 +1017,31 @@ impl Leitor<'_> {
         // As anotações são texto simples (o gravador separa só por `\n`): a quebra de linha vira parágrafo.
         corpo.and_then(|f| f.filho("p:txBody")).map(|tx| texto::texto(tx, &heranca).replace(featherslide_core::quadro::QUEBRA_DE_LINHA, "\n")).unwrap_or_default()
     }
+}
+
+/// Os pontos de uma série do gráfico (`c:pt idx`), cada um na posição do índice.
+fn pontos_da_serie(n: Option<&No>) -> Vec<String> {
+    let mut pts = Vec::new();
+    if let Some(n) = n {
+        n.todos("c:pt", &mut pts);
+    }
+    let mut v = Vec::new();
+    for p in pts {
+        let i = p.num("idx").map_or(v.len(), |i| i as usize);
+        if i >= featherslide_core::dados::LINHAS_MAX {
+            continue;
+        }
+        if v.len() <= i {
+            v.resize(i + 1, String::new());
+        }
+        v[i] = p.filho("c:v").map_or(String::new(), |t| t.texto.trim().to_string());
+    }
+    v
+}
+
+/// O texto de um `c:rich` (título do gráfico, nome da série): os `a:t` juntos.
+fn texto_rico(n: &No) -> String {
+    let mut ts = Vec::new();
+    n.todos("a:t", &mut ts);
+    ts.iter().map(|t| t.texto.as_str()).collect::<String>()
 }
