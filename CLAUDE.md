@@ -330,8 +330,9 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   em `apresentacao.arrow`), `core/src/rodape.rs` gera caixas `Papel::Fundo` na hora do quadro (ids no
   topo do u64; não ficam no slide), `Dicas::hoje` traz a data local; com número, a versão do quadro
   leva o índice (miniatura não fica velha). Vai para o PDF como caixas comuns; no `.pptx`, caixas com o nome
-  `pptx::NOMES_DO_RODAPE` ("Rodapé data/texto/número"), o número como campo `a:fld type="slidenum"` e o
-  `firstSlideNum` da numeração inicial. Ao abrir o `.pptx` ou o `.odp` (o LibreOffice guarda o `draw:name`),
+  `pptx::NOMES_DO_RODAPE` ("Rodapé data/texto/número"), o número como campo `a:fld type="slidenum"`, a data
+  "de hoje" (sem data fixa) como campo `datetime1` e o `firstSlideNum` da numeração inicial. A data que volta
+  como campo (`a:fld datetime…` ou `text:date` sem `text:fixed`) é a "de hoje" de novo. Ao abrir o `.pptx` ou o `.odp` (o LibreOffice guarda o `draw:name`),
   `pptx::rodape_das_caixas` tira essas caixas e refaz o `Apresentacao::rodape`.
   Falta: numeração inicial, por slide, e em anotações/folhetos.
 - **Gráficos rosca e área:** `dados::primitivas_grafico` (rosca = pizza com furo de 55% na cor do fundo;

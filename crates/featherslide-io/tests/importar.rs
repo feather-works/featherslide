@@ -306,6 +306,7 @@ fn odp_do_libreoffice_volta_com_a_letra_a_tabela_e_o_rodape() {
 <table:table-row><table:table-cell table:style-name="ce#ffffff"><text:p><text:span text:style-name="T4">Fev</text:span></text:p></table:table-cell><table:table-cell table:style-name="ce#ddeafc"><text:p><text:span text:style-name="T9">20</text:span></text:p></table:table-cell></table:table-row>
 <table:table-row table:default-cell-style-name="ce#1a73e8"><table:table-cell><text:p><text:span text:style-name="T7">Total</text:span></text:p></table:table-cell><table:table-cell><text:p><text:span text:style-name="T7">30</text:span></text:p></table:table-cell></table:table-row>
 </table:table></draw:frame>
+<draw:custom-shape draw:name="Rodapé data 4" svg:x="2cm" svg:y="14cm" svg:width="6cm" svg:height="1cm"><text:p><text:date>16/12/2026</text:date></text:p><draw:enhanced-geometry draw:type="ooxml-rect"/></draw:custom-shape>
 <draw:custom-shape draw:name="Rodapé texto 5" svg:x="11cm" svg:y="14cm" svg:width="6cm" svg:height="1cm"><text:p>Rodapé do deck</text:p><draw:enhanced-geometry draw:type="ooxml-rect"/></draw:custom-shape>
 <draw:custom-shape draw:name="Rodapé número 6" svg:x="20cm" svg:y="14cm" svg:width="6cm" svg:height="1cm"><text:p><text:span><text:page-number>&lt;número&gt;</text:page-number></text:span></text:p><draw:enhanced-geometry draw:type="ooxml-rect"/></draw:custom-shape>
 </draw:page></office:presentation></office:body></office:document-content>"##,
@@ -323,7 +324,8 @@ fn odp_do_libreoffice_volta_com_a_letra_a_tabela_e_o_rodape() {
     assert_eq!(t.ajustes, vec![1.0, 1.0, 1.0], "faixas, 1ª coluna em negrito e totais pelo visual");
     assert!((t.estilo.tamanho - 14.0 * f).abs() < 0.1 && !t.estilo.negrito && t.estilo.cor == "#202124", "{:?}", t.estilo);
     // O rodapé volta a ser o do app (a capa sem ele: "não mostrar no título"), e as caixas não ficam no slide.
-    assert_eq!(ap.rodape, featherslide_core::modelo::Rodape { numero: true, texto: "Rodapé do deck".into(), sem_no_titulo: true, ..Default::default() });
+    // A data como campo que se atualiza (`text:date`) volta como a "de hoje" (sem data fixa).
+    assert_eq!(ap.rodape, featherslide_core::modelo::Rodape { data: true, numero: true, texto: "Rodapé do deck".into(), sem_no_titulo: true, ..Default::default() });
     assert!(ap.slides.iter().flat_map(|s| &s.elementos).all(|e| !e.texto.contains("Rodapé") && !e.texto.contains("número")));
 }
 
@@ -352,6 +354,17 @@ fn pptx_rodape_caixa_vazia_e_tabela_sem_marcas_voltam_iguais() {
     assert!(slide.contains(r#"type="slidenum"><a:rPr"#), "o número vai como campo: renumera em outro programa");
     let lida = pptx::ler(&bytes).unwrap();
     assert_eq!(lida.rodape, rodape, "o rodapé volta a ser o do app");
+    assert!(!slide.contains("datetime"), "a data fixa vai como texto");
+    // A data "de hoje" vai como campo de data e volta sem data fixa (não congela no dia em que se gravou).
+    let hoje = featherslide_core::modelo::Rodape { data_fixa: String::new(), ..rodape.clone() };
+    let mut s2 = Sessao::default();
+    s2.slide_novo("em_branco").unwrap();
+    s2.rodape_definir(hoje.clone()).unwrap();
+    let b2 = pptx::gravar::gravar(s2.apresentacao(), "16/12/2026").unwrap().bytes;
+    let mut slide2 = String::new();
+    std::io::Read::read_to_string(&mut zip::ZipArchive::new(Cursor::new(b2.clone())).unwrap().by_name("ppt/slides/slide2.xml").unwrap(), &mut slide2).unwrap();
+    assert!(slide2.contains(r#"type="datetime1"><a:rPr"#) && slide2.contains("16/12/2026"), "campo de data, com a data de hoje à mostra");
+    assert_eq!(pptx::ler(&b2).unwrap().rodape, hoje);
     assert!(lida.slides.iter().flat_map(|s| &s.elementos).all(|e| e.texto != "Empresa"), "sem caixas soltas repetindo o rodapé");
     // O subtítulo vazio da capa volta com a letra dele (a do fim do parágrafo), não com a do layout.
     let sub = |ap: &featherslide_core::modelo::Apresentacao| ap.slides[0].elementos.iter().find(|e| e.papel == Papel::Subtitulo).map(|e| (e.estilo.tamanho, e.estilo.cor.clone()));

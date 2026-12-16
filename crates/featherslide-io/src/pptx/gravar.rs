@@ -190,7 +190,14 @@ fn corpo(e: &Elemento, escala: f32) -> String {
             }
             if !linha.is_empty() {
                 // O número do rodapé vai como campo: o PowerPoint e o LibreOffice renumeram ao mudar a ordem.
-                let (abre, fecha) = if e.id == featherslide_core::rodape::PRIMEIRO_ID + 2 { (r#"<a:fld id="{5C8D3F7A-1B2C-4D5E-8F90-A1B2C3D4E5F6}" type="slidenum">"#, "</a:fld>") } else { ("<a:r>", "</a:r>") };
+                let (abre, fecha) = if e.id == featherslide_core::rodape::PRIMEIRO_ID + 2 {
+                    (r#"<a:fld id="{5C8D3F7A-1B2C-4D5E-8F90-A1B2C3D4E5F6}" type="slidenum">"#, "</a:fld>")
+                } else if e.id == featherslide_core::rodape::PRIMEIRO_ID && e.dados == DATA_DE_HOJE {
+                    // A data curta do idioma do PowerPoint, atualizada ao abrir (a nossa "de hoje").
+                    (r#"<a:fld id="{5C8D3F7A-1B2C-4D5E-8F90-A1B2C3D4E5F7}" type="datetime1">"#, "</a:fld>")
+                } else {
+                    ("<a:r>", "</a:r>")
+                };
                 let _ = write!(s, r#"{abre}<a:rPr{rpr}>{dentro}</a:rPr><a:t>{}</a:t>{fecha}"#, esc(linha));
             }
         }
@@ -209,6 +216,9 @@ fn ph(papel: Papel, idx: usize) -> String {
         _ => "<p:nvPr/>".into(),
     }
 }
+
+/// Marca da caixa de data do rodapé quando a data é a de hoje (vai como campo `datetime1`).
+const DATA_DE_HOJE: &str = "#DATA_DE_HOJE";
 
 /// Uma forma ou caixa de texto.
 fn forma(e: &Elemento, id: usize, geom: &str, escala: f32) -> String {
@@ -789,7 +799,11 @@ pub fn gravar(ap: &Apresentacao, hoje: &str) -> Result<Gravado, String> {
     for (i, sl) in ap.slides.iter().enumerate() {
         let k = i + 1;
         // O rodapé (data, número, texto) vai como caixas de texto comuns em cada slide.
-        let rodape = featherslide_core::rodape::elementos(ap, i, hoje);
+        let mut rodape = featherslide_core::rodape::elementos(ap, i, hoje);
+        // A data "de hoje" (sem data fixa) vai como campo: marca a caixa gerada (ela nunca é guardada).
+        for e in rodape.iter_mut().filter(|e| e.id == featherslide_core::rodape::PRIMEIRO_ID && ap.rodape.data_fixa.trim().is_empty()) {
+            e.dados = DATA_DE_HOJE.into();
+        }
         // As formas do mestre não se animam na nossa apresentação; sem a animação, cada slide do .pptx também não.
         // shortcut: o slide mestre vai como formas comuns em cada slide (atrás das dele), não no slideMaster1; gravar lá quando o .pptx tiver mais de um mestre.
         let mestre = ap.mestre.as_ref().filter(|_| !sl.ocultar_mestre).map_or(&[][..], |m| &m.elementos[..]);

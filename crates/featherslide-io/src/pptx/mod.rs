@@ -401,7 +401,8 @@ pub(crate) fn parte_do_rodape(nome: &str) -> Option<usize> {
 
 /// O rodapé do app pelas caixas "Rodapé …" de cada slide (`por_slide[i]`: (parte, texto)): as do 1º slide que
 /// tem; o número dele menos a posição dá o número inicial.
-/// shortcut: a data volta fixa (a "de hoje" não se distingue no arquivo), vale o texto do 1º slide com rodapé
+/// A data sem texto (era campo no arquivo) volta como a "de hoje".
+/// shortcut: vale o texto do 1º slide com rodapé
 /// (editado diferente em outro slide, fica o do 1º) e só a capa sem rodapé vira "não mostrar no título";
 /// guardar mais se pedirem.
 pub(crate) fn rodape_das_caixas(por_slide: &[Vec<(usize, String)>]) -> featherslide_core::modelo::Rodape {
@@ -628,7 +629,12 @@ impl Leitor<'_> {
             let Some(c) = sp.caminho(&["p:nvSpPr", "p:cNvPr"]) else { continue };
             let (Some(parte), Some(ids)) = (parte_do_rodape(c.attr("name").unwrap_or("")), c.attr("id").and_then(|id| self.spids.get(id))) else { continue };
             if let Some(i) = elementos.iter().position(|e| ids.contains(&e.id)) {
-                caixas.push((parte, elementos.remove(i).texto));
+                let texto = elementos.remove(i).texto;
+                // A data como campo (`a:fld type="datetime…"`) é a "de hoje": volta sem data fixa.
+                let mut campos = Vec::new();
+                sp.todos("a:fld", &mut campos);
+                let hoje = parte == 0 && campos.iter().any(|f| f.attr("type").is_some_and(|t| t.starts_with("datetime")));
+                caixas.push((parte, if hoje { String::new() } else { texto }));
             }
         }
         self.rodape.push(caixas);

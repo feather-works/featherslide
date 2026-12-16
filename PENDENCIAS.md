@@ -2,6 +2,61 @@
 
 Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica em `CLAUDE.md`.
 
+## Texto rico por trecho
+
+Levantamento de 16/12, sem código. É perda de dado em arquivo real: negrito, itálico, cor, fonte ou tamanho
+de uma palavra dentro do parágrafo some ao abrir um `.pptx`/`.odp` e salvar. Hoje a caixa (`Elemento`) tem um
+estilo só, `estilo: EstiloDoTexto`, e a leitura fica com o predominante (`pptx/texto.rs::estilo`, que pesa
+letras × tamanho; `odp.rs::estilo`, o trecho com mais letras).
+
+**Onde o estilo da caixa é usado:**
+- Modelo e edição (core):
+  - `modelo.rs` (`EstiloDoTexto`, `Elemento`);
+  - `elementos.rs::aplicar` (o `Formatacao` muda a caixa inteira) e `formatar`;
+  - `texto_formato.rs`, `topicos.rs`, `wordart.rs`, `layouts.rs`/`modelos.rs` (estilos iniciais), `outras_galerias.rs`, `busca.rs`, `acessibilidade.rs`, `folhetos.rs`.
+- Desenho:
+  - `quadro.rs` mede, quebra e posiciona com uma fonte só por caixa (`medida::quebrar_na_fonte`);
+  - já existe o caminho "personalizado" (`quebrar_personalizado` + `Glifo`, letra a letra) para sobrescrito, subscrito e espaçamento entre letras;
+  - `cursor.rs` usa esses glifos para pôr o cursor;
+  - os desenhistas leem `Primitiva::Texto` (só `tamanho`, `cor`, `negrito`) e o estilo da caixa: app `desenho.rs`/`drawing_iced.rs`, `io/drawing.rs` (PNG), `io/pdf.rs`, `io/svg.rs`, `mcp/renderizar.rs`.
+- Interface (app): `app.rs`, `faixa.rs`, `faixa_abas.rs`, `ferramentas_texto.rs`. Os botões mostram e mudam o estilo da caixa selecionada; com texto marcado, só o sobrescrito e o subscrito vão por trecho (`texto_indice`).
+- MCP: `ferramentas.rs` lê `estilo.negrito`/`italico`/`sublinhado` e formata a caixa toda.
+- io:
+  - `fsdz.rs` (uma coluna por campo do estilo);
+  - `pptx/gravar.rs::corpo` (um `a:rPr` igual em todos os `a:r`);
+  - `pptx/texto.rs` e `odp.rs` (o predominante);
+  - `pdf.rs`/`svg.rs`/`drawing.rs`.
+- Desfazer: guarda a apresentação inteira (`Retrato`), então um campo novo no `Elemento` entra sem trabalho.
+
+**Precedente que dá o caminho:** `indices_texto: Vec<Indice { inicio, fim, nivel }>`. São faixas de bytes sobre o
+texto, que `atualizar_indices` desloca, corta e apaga a cada edição. Já são gravadas no `.fsdz` (coluna JSON, e
+arquivo antigo lê `[]`), já têm teste (`editar_preserva_desloca_e_remove_trechos`) e já são desenhadas letra a
+letra. O texto rico é o mesmo mecanismo com mais campos.
+
+**Etapas pequenas** (cada uma sobe sozinha e não quebra o editor):
+1. **Modelo** (core, ~150 linhas + testes):
+   - `trechos_texto: Vec<Trecho { inicio, fim, negrito, italico, sublinhado, cor, fonte, tamanho }>`, com cada campo `Option`: é a diferença em relação ao estilo da caixa, que continua sendo a base (nada que lê `estilo` muda);
+   - `atualizar_indices` generalizado para as duas listas;
+   - `Formatacao::Limpar` e `topicos` limpam;
+   - coluna JSON no `.fsdz` (arquivo antigo lê `[]`).
+2. **Ler e gravar sem perder** (io, ~200 linhas):
+   - o `.pptx` e o `.odp` guardam como trecho o que difere do predominante;
+   - o `.pptx` grava um `a:r` por trecho;
+   - com isto acaba a perda de dado, mesmo antes de a tela mostrar (abrir e salvar preserva; editar desloca as faixas).
+3. **Desenhar** (core + desenhistas, ~250 linhas):
+   - a caixa com trechos usa o caminho personalizado, e o `Glifo` ganha negrito, itálico, cor e fonte;
+   - medir por trecho na quebra;
+   - app, PNG, PDF, SVG e MCP desenham cada glifo com o estilo dele.
+   - Risco: velocidade em caixa longa (medir letra a letra), então medir por pedaço de mesmo estilo.
+4. **Editar** (app + core, ~200 linhas):
+   - com texto marcado, negrito, itálico, sublinhado, cor, fonte e tamanho vão para o trecho, como o `texto_indice`;
+   - os botões mostram o estilo onde está o cursor;
+   - digitar no fim de um trecho continua nele.
+5. **MCP:** a ferramenta de formatar aceita um trecho (início e fim) e descreve os trechos ao ler a caixa.
+
+Tamanho estimado: ~800 linhas mais testes, em 4 a 5 rodadas. A etapa 2 é a que resolve a perda de dado; as outras
+fazem o editor mostrar e mudar os trechos.
+
 ## Abertas
 
 - **Fluxograma no slide:** acrescentar um passo refaz o layout inteiro; desde 15/12 o passo arrastado sozinho
@@ -27,7 +82,7 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   pinta todas as células da tabela com a cor do cabeçalho (as faixas somem); tira o espaço antes = 0 que
   gravamos e o parágrafo herda o do mestre dele (14 pt); a caixa vazia perde a letra no `.odp`. Nosso modelo:
   a caixa guarda um estilo só, então negrito e itálico misturados num parágrafo abrem com o estilo que cobre
-  mais texto (a caixa inteira). Mudar isso é o texto rico por trecho, uma mudança grande no modelo.
+  mais texto (a caixa inteira). Mudar isso é o texto rico por trecho: plano na seção "Texto rico por trecho".
 - **Caminhos no `.pptx`:** setas de um `#CON` feitas de retas saem como `p:cxnSp` presas às formas
   (`stCxn`/`endCxn`): `straightConnector1` e `bentConnector2/3/4`, com o giro (`rot`) e os espelhos que levam a
   forma pronta aos pontos (conferido no LibreOffice: fluxograma em pé, deitado e em colunas viram conectores colados).

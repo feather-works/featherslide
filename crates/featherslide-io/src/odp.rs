@@ -443,7 +443,12 @@ impl Leitor<'_> {
             let antes = saida.len();
             // As caixas do rodapé que gravamos no `.pptx` (o LibreOffice guarda o nome) voltam a ser o rodapé do app.
             if let (Some(parte), Some(caixas)) = (crate::pptx::parte_do_rodape(f.attr("draw:name").unwrap_or("")), self.rodape.last_mut()) {
-                caixas.push((parte, texto_da_caixa(f.filho("draw:text-box").unwrap_or(f))));
+                let caixa = f.filho("draw:text-box").unwrap_or(f);
+                // A data como campo que se atualiza (`text:date` sem `text:fixed="true"`) é a "de hoje".
+                let mut datas = Vec::new();
+                caixa.todos("text:date", &mut datas);
+                let hoje = parte == 0 && datas.iter().any(|d| d.attr("text:fixed") != Some("true"));
+                caixas.push((parte, if hoje { String::new() } else { texto_da_caixa(caixa) }));
                 continue;
             }
             match f.nome.as_str() {
