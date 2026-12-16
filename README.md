@@ -28,18 +28,23 @@ format and runs entirely on your machine.
 Full inventory: [`docs/INVENTARIO-FUNCIONALIDADES.md`](docs/INVENTARIO-FUNCIONALIDADES.md) ·
 verification evidence: [`docs/VERIFICACAO-FUNCIONALIDADES.md`](docs/VERIFICACAO-FUNCIONALIDADES.md).
 
-## Next version
+## New in 0.6.0
 
-On `main`, not released yet:
-
-- **Spanish and English interface.** Menus, ribbon, messages, dialogs and the F1 help in
-  Portuguese, English and Spanish. Settings ▸ Appearance ▸ Interface language switches right
-  away; with nothing chosen, the app follows the system language.
 - **Flowcharts on the slide.** Insert ▸ Flowchart; the + buttons around a selected step add the
-  next step or a decision; right-click a step to turn the chart or select all of it.
-- **Flip shapes** (Arrange ▸ Flip), and comments that travel with `.pptx`/`.odp`.
-- **Check accessibility** (Review ▸ Accessibility): lists pictures without alt text, slides without a title and low-contrast text; click one to go to it.
-- **Replace font** (Design ▸ Replace font): swap one font for another on every slide in one step — handy after opening a `.pptx` made in a font you don't have.
+  next step or a decision; right-click a step to turn the chart, select all of it or loop back.
+- **Type faster.** Autoformat as you type (bullets, dashes, arrows, curly quotes), Enter continues a
+  list, Tab changes its level, Shift+Enter breaks a line, drop a picture on the window to insert it.
+- **Flip shapes** (Arrange ▸ Flip), **Replace font** (Design ▸ Replace font) and every installed font
+  in the font lists.
+- **Check accessibility** (Review ▸ Accessibility): pictures without alt text, slides without a title
+  and low-contrast text; click one to go to it.
+- **`.pptx`:** every animation keeps its effect and direction, flowchart arrows stay attached to their
+  shapes, comments (with replies) and embedded fonts travel with the file, the footer's slide number
+  and date are live fields.
+- **`.odp`:** opens animations, charts, attached arrows, comments and the real fonts, sizes, bold,
+  italic and colors of the text.
+- **AI agent (MCP):** checks its input and reports mistakes, fills tables and charts, inserts pictures
+  from a file and opens `.pptx`/`.odp`.
 
 ## The `.fsdz` format
 

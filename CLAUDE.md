@@ -177,6 +177,9 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   (`dados::fracoes_colunas`, `ElementoDesenhado::divisas`), e vão ao `.pptx` como `a:gridCol`. Linhas iguais: arrastar a divisa
   horizontal muda a altura (`ajustes` = 3 opções + m larguras + n alturas, as alturas só se alguma mudou; `a:tr h`). Coluna ou
   linha inserida/apagada no fim mantém as medidas das outras (`dados::seguir_medidas` em `tabela_dados_definir`).
+- **v0.6.0 (16/12/2026):** fluxograma no slide, diagramas com +, formatação ao digitar, espelhar formas, Substituir fonte,
+  Acessibilidade, as 24 animações no `.pptx`, `.odp` com animações, gráficos, setas presas, letra e tabelas, rodapé com
+  campos, MCP com `slide_dados`; notas em `pacote/notas-0.6.0.md`.
 - **v0.3.0 (24/11/2026):** interface em inglês e espanhol, caneta/laser/grade ao apresentar, transições no `.pptx`/`.odp`,
   `.pptx` com forma livre (`custGeom`), degradê, entrelinha, caixa alta e a base do texto certa (`desenho::BASE_DO_TEXTO`).
 - **v0.2.2 (16/11/2026):** fontes embutidas no `.pptx` (Barlow Condensed etc.) medidas e desenhadas
