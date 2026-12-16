@@ -1663,16 +1663,8 @@ fn efeito_do_elemento(p: f32, a: &Animacao, el: &ElementoDesenhado, ex: f32, ey:
             rotacao: -(1.0-e)*std::f32::consts::FRAC_PI_2,
             opacidade: e, ..normal
         }),
-        TipoAnimacao::Rebote => {
-            let t = e - 1.0;
-            let voltar = 1.0 + 2.70158*t.powi(3) + 1.70158*t.powi(2);
-            Some(Transformacao {
-                dy: (1.0-voltar)*-100.0*escala,
-                sx: 0.85 + 0.15*voltar,
-                sy: 0.85 + 0.15*voltar,
-                ..normal
-            })
-        }
+        // Cai de cima e quica três vezes, cada vez mais baixo, como o "Saltar" do PowerPoint.
+        TipoAnimacao::Rebote => Some(Transformacao { dy: (1.0 - quique(p)) * -100.0 * escala, ..normal }),
         TipoAnimacao::Expandir => Some(Transformacao {
             sx: (0.05 + 0.95*e).max(0.001), sy: 0.75 + 0.25*e,
             opacidade: e, ..normal
@@ -1680,6 +1672,25 @@ fn efeito_do_elemento(p: f32, a: &Animacao, el: &ElementoDesenhado, ex: f32, ey:
         TipoAnimacao::Contrair => Some(Transformacao {
             sx: 1.65 - 0.65*e, sy: 1.65 - 0.65*e, opacidade: e, ..normal
         }),
+    }
+}
+
+/// A queda com quiques (o "ease out bounce"): 0 no começo, 1 no chão; toca o chão em 36 %, 73 % e 91 %.
+fn quique(p: f32) -> f32 {
+    const N: f32 = 7.5625;
+    const D: f32 = 2.75;
+    let t = p.clamp(0.0, 1.0);
+    if t < 1.0 / D {
+        N * t * t
+    } else if t < 2.0 / D {
+        let t = t - 1.5 / D;
+        N * t * t + 0.75
+    } else if t < 2.5 / D {
+        let t = t - 2.25 / D;
+        N * t * t + 0.9375
+    } else {
+        let t = t - 2.625 / D;
+        N * t * t + 0.984375
     }
 }
 
@@ -2121,6 +2132,24 @@ mod testes_animacoes_entrada {
         }
     }
 
+
+    #[test]
+    fn rebote_quica_e_revelar_cresce_da_borda() {
+        let s = Sessao::default();
+        let q = s.quadro(0, None, false).unwrap().unwrap();
+        let el = &q.elementos[0];
+        let quadro = |tipo, direcao, p| {
+            let a = Animacao { tipo, direcao, ..Animacao::default() };
+            efeito_do_elemento(p, &a, el, el.x, el.y, el.largura, el.altura, &q, 1.0).unwrap()
+        };
+        // Rebote: no chão em 36 %, de novo no ar em 55 % (o quique), no chão no fim.
+        let alturas: Vec<f32> = [0.001, 0.3636, 0.5454, 0.7272, 1.0].iter().map(|p| quadro(TipoAnimacao::Rebote, Direcao::Direita, *p).dy).collect();
+        assert!(alturas[0] < -99.0 && alturas[1].abs() < 0.1 && alturas[2] < -20.0 && alturas[3].abs() < 0.1 && alturas[4].abs() < 0.01, "{alturas:?}");
+        // Revelar da esquerda: a meio caminho, metade da largura presa na borda esquerda.
+        let t = quadro(TipoAnimacao::Revelar, Direcao::Esquerda, 0.5);
+        assert!(t.sx > 0.0 && t.sx < 1.0 && (t.sy - 1.0).abs() < 1e-6, "{:?}", (t.sx, t.sy));
+        assert!((t.ancora.x - el.x).abs() < 0.01, "presa na borda esquerda: {} vs {}", t.ancora.x, el.x);
+    }
 
     #[test]
     fn mascaras_produzem_revelacoes_distintas() {

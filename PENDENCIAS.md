@@ -12,8 +12,12 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   modelos) e `modelos.rs::decorar` (complexidade 113). Partir é trabalho próprio, com o risco de mudar o desenho de
   25 modelos: pedir uma rodada só para isso, conferindo as fotos dos modelos.
 - **Animações no `.pptx` (gravação):** todo efeito vai e volta com o seu preset e direção (teste de ida e volta de
-  cada um). Os comportamentos são aproximados dos do app (ex.: Rebote sem o quique, Revelar sem a âncora na borda)
-  e não foram tocados no PowerPoint/LibreOffice: conferir lá quando houver como.
+  cada um). Conferido em 15/12 no LibreOffice sem janela (.pptx → .odp → .pptx): os 24 efeitos viram efeitos com
+  nome no Impress e o .pptx de volta reabre igual (tipo, direção, duração, início, ordem), com tabela, gráfico,
+  diagrama e fluxograma. Falta tocar no PowerPoint de verdade.
+- **Leitura do `.odp`:** abre sem as animações (`anim:par` não é lido), sem o gráfico (`draw:object` com
+  `chart:chart` fica de fora), com os conectores como `Linha` e as caixas de texto como retângulos. Ler as
+  animações pelo `presentation:preset-id` (`ooo-entrance-fly-in`…) é o próximo passo natural.
 - **Caminhos no `.pptx`:** setas de um `#CON` feitas de retas saem como `p:cxnSp` presas às formas
   (`stCxn`/`endCxn`): `straightConnector1` e `bentConnector2/3/4`, com o giro (`rot`) e os espelhos que levam a
   forma pronta aos pontos (conferido no LibreOffice: fluxograma em pé, deitado e em colunas viram conectores colados).

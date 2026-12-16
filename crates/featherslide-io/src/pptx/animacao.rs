@@ -281,10 +281,19 @@ fn preset_de(a: &Animacao) -> (u32, u32) {
 
 /// Um `p:anim` de `attr` indo de `de` a `para` (número vira `fltVal`, fórmula do PowerPoint vira `strVal`).
 fn anim(corpo: &mut String, id: usize, dur: i64, alvo: &str, attr: &str, de: &str, para: &str) {
+    anim_quadros(corpo, id, dur, alvo, attr, &[(0, de), (100_000, para)]);
+}
+
+/// Um `p:anim` com quadros-chave: (tempo em milésimos de 100 %, valor).
+fn anim_quadros(corpo: &mut String, id: usize, dur: i64, alvo: &str, attr: &str, quadros: &[(u32, &str)]) {
     use std::fmt::Write;
     let val = |v: &str| if v.parse::<f64>().is_ok() { format!(r#"<p:fltVal val="{v}"/>"#) } else { format!(r#"<p:strVal val="{v}"/>"#) };
-    let _ = write!(corpo, r#"<p:anim calcmode="lin" valueType="num"><p:cBhvr additive="base"><p:cTn id="{id}" dur="{dur}" fill="hold"/><p:tgtEl>{alvo}</p:tgtEl><p:attrNameLst><p:attrName>{attr}</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst><p:tav tm="0"><p:val>{}</p:val></p:tav><p:tav tm="100000"><p:val>{}</p:val></p:tav></p:tavLst></p:anim>"#, val(de), val(para));
+    let tavs: String = quadros.iter().map(|(tm, v)| format!(r#"<p:tav tm="{tm}"><p:val>{}</p:val></p:tav>"#, val(v))).collect();
+    let _ = write!(corpo, r#"<p:anim calcmode="lin" valueType="num"><p:cBhvr additive="base"><p:cTn id="{id}" dur="{dur}" fill="hold"/><p:tgtEl>{alvo}</p:tgtEl><p:attrNameLst><p:attrName>{attr}</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst>{tavs}</p:tavLst></p:anim>"#);
 }
+
+/// Rebote: cai de cima e quica três vezes, cada quique mais baixo (como o `quique` do app).
+const QUIQUE: [(u32, &str); 7] = [(0, "#ppt_y-.25"), (36_364, "#ppt_y"), (54_545, "#ppt_y-.0625"), (72_727, "#ppt_y"), (81_818, "#ppt_y-.0156"), (90_909, "#ppt_y"), (100_000, "#ppt_y")];
 
 /// O que mexe no efeito (Aparecer não mexe: só o `style.visibility` de fora).
 fn movimento(a: &Animacao, alvo: &str, prox: &mut dyn FnMut() -> usize) -> String {
@@ -309,11 +318,25 @@ fn movimento(a: &Animacao, alvo: &str, prox: &mut dyn FnMut() -> usize) -> Strin
             Direcao::Cima => ("ppt_y", "#ppt_y-.1"),
             Direcao::Baixo => ("ppt_y", "#ppt_y+.1"),
         }]),
-        TipoAnimacao::Revelar => (None, vec![if matches!(a.direcao, Direcao::Esquerda | Direcao::Direita) { ("ppt_w", "0") } else { ("ppt_h", "0") }]),
+        // Cresce a partir da borda de onde vem: o tamanho sai de 0 e o centro sai da borda.
+        TipoAnimacao::Revelar => (None, match a.direcao {
+            Direcao::Esquerda => vec![("ppt_w", "0"), ("ppt_x", "#ppt_x-#ppt_w/2")],
+            Direcao::Direita => vec![("ppt_w", "0"), ("ppt_x", "#ppt_x+#ppt_w/2")],
+            Direcao::Cima => vec![("ppt_h", "0"), ("ppt_y", "#ppt_y-#ppt_h/2")],
+            Direcao::Baixo => vec![("ppt_h", "0"), ("ppt_y", "#ppt_y+#ppt_h/2")],
+        }),
         TipoAnimacao::Zoom => (Some("fade".into()), vec![("ppt_w", "0"), ("ppt_h", "0")]),
         TipoAnimacao::Expandir => (Some("fade".into()), vec![("ppt_w", "0.05*#ppt_w"), ("ppt_h", "0.75*#ppt_h")]),
         TipoAnimacao::Contrair => (Some("fade".into()), vec![("ppt_w", "1.65*#ppt_w"), ("ppt_h", "1.65*#ppt_h")]),
-        TipoAnimacao::Rebote => (None, vec![("ppt_y", "#ppt_y-.25")]),
+        TipoAnimacao::Rebote => {
+            // Na saída, o quique de trás para a frente.
+            let mut quadros: Vec<(u32, &str)> = QUIQUE.to_vec();
+            if a.saida {
+                quadros = quadros.into_iter().rev().map(|(tm, v)| (100_000 - tm, v)).collect();
+            }
+            anim_quadros(&mut corpo, prox(), dur, alvo, "ppt_y", &quadros);
+            (None, vec![])
+        }
         TipoAnimacao::Girar => (Some("fade".into()), vec![("style.rotation", "-90")]),
         _ => (Some(filtro_de(a)), vec![]),
     };
@@ -446,6 +469,9 @@ mod testes {
         assert!(gravado(TipoAnimacao::Diminuir).contains(r#"<p:by x="67000" y="67000"/>"#));
         assert!(gravado(TipoAnimacao::Zoom).contains(r#"<p:attrName>ppt_w</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/>"#));
         assert!(gravado(TipoAnimacao::Girar).contains(r#"<p:fltVal val="-90"/>"#));
+        assert!(gravado(TipoAnimacao::Rebote).contains(r##"<p:tav tm="54545"><p:val><p:strVal val="#ppt_y-.0625"/>"##), "quica");
+        let revelar = gravar(&[(2, &Elemento { animacao: Animacao { tipo: TipoAnimacao::Revelar, direcao: Direcao::Direita, ..Animacao::default() }, ..Elemento::default() })]);
+        assert!(revelar.contains(r##"<p:strVal val="#ppt_x+#ppt_w/2"/></p:val></p:tav><p:tav tm="100000"><p:val><p:strVal val="#ppt_x"/>"##), "cresce da borda direita: {revelar}");
     }
 
     #[test]
