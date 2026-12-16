@@ -928,6 +928,40 @@ fn odp_le_formas_espelhadas() {
     assert!((visivel[2] - e[2].largura).abs() < 0.01 && visivel[0] < e[2].x, "mesmo tamanho, à esquerda: {visivel:?}");
 }
 
+/// Como o LibreOffice grava um fluxograma: setas presas (reta e dobrada) voltam presas às formas pela rota do
+/// fluxograma; o losango volta losango; o texto solto volta caixa de texto; o efeito apontado para cada
+/// parágrafo da caixa volta "por parágrafo".
+#[test]
+fn odp_setas_presas_losango_e_animacao_por_paragrafo() {
+    use featherslide_core::modelo::TipoAnimacao;
+    let conteudo = r#"<office:document-content xmlns:office="o" xmlns:draw="d" xmlns:svg="v" xmlns:text="t" xmlns:anim="a" xmlns:smil="s" xmlns:presentation="p" xmlns:xml="x"><office:body><office:presentation>
+<draw:page draw:name="Fluxo">
+<draw:custom-shape draw:id="A" svg:x="2cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><draw:enhanced-geometry draw:type="ooxml-rect"/></draw:custom-shape>
+<draw:custom-shape draw:id="B" svg:x="10cm" svg:y="6cm" svg:width="4cm" svg:height="2cm"><draw:enhanced-geometry draw:type="ooxml-diamond"/></draw:custom-shape>
+<draw:custom-shape draw:id="C" svg:x="2cm" svg:y="5cm" svg:width="4cm" svg:height="2cm"><draw:enhanced-geometry draw:type="ooxml-rect"/></draw:custom-shape>
+<draw:connector draw:type="line" svg:x1="4cm" svg:y1="3cm" svg:x2="4cm" svg:y2="5cm" draw:start-shape="A" draw:end-shape="C" svg:d="M4000 3000v2000"/>
+<draw:connector svg:x1="6cm" svg:y1="2cm" svg:x2="12cm" svg:y2="6cm" draw:start-shape="A" draw:end-shape="B" svg:d="M6000 2000h6000v4000"/>
+<draw:connector svg:x1="2cm" svg:y1="2cm" svg:x2="10cm" svg:y2="7cm" draw:start-shape="A" draw:end-shape="B" svg:d="M2000 2000h-1000v5000h9000"/>
+<draw:custom-shape svg:x="16cm" svg:y="1cm" svg:width="8cm" svg:height="4cm"><text:p xml:id="p1">um</text:p><text:p xml:id="p2">dois</text:p><draw:enhanced-geometry draw:type="ooxml-rect"/></draw:custom-shape>
+<anim:par presentation:node-type="timing-root"><anim:seq presentation:node-type="main-sequence"><anim:par smil:begin="next"><anim:par smil:begin="0s">
+<anim:par smil:begin="0s" presentation:node-type="on-click" presentation:preset-class="entrance" presentation:preset-id="ooo-entrance-fly-in" presentation:preset-sub-type="from-bottom"><anim:animate smil:dur="0.8s" smil:targetElement="p1" anim:sub-item="text"/></anim:par>
+<anim:par smil:begin="0s" presentation:node-type="after-previous" presentation:preset-class="entrance" presentation:preset-id="ooo-entrance-fly-in" presentation:preset-sub-type="from-bottom"><anim:animate smil:dur="0.8s" smil:targetElement="p2" anim:sub-item="text"/></anim:par>
+</anim:par></anim:par></anim:seq></anim:par>
+</draw:page></office:presentation></office:body></office:document-content>"#;
+    let ap = odp::ler(&zip(&[("mimetype", "application/vnd.oasis.opendocument.presentation"), ("content.xml", conteudo)])).unwrap();
+    let e = &ap.slides[0].elementos;
+    let tipos: Vec<Tipo> = e.iter().map(|e| e.tipo).collect();
+    assert_eq!(tipos, vec![Tipo::Retangulo, Tipo::Losango, Tipo::Retangulo, Tipo::Caminho, Tipo::Caminho, Tipo::Caminho, Tipo::Texto]);
+    let con = |i: usize| e[i].dados.lines().find(|l| l.starts_with("#CON ")).map(str::to_string);
+    let (a, b, c) = (e[0].id, e[1].id, e[2].id);
+    assert_eq!(con(3), Some(format!("#CON {a} {c} reto")), "a reta, presa");
+    assert_eq!(con(4), Some(format!("#CON {a} {b} fluxo")), "a dobrada que a nossa rota refaz, presa");
+    assert_eq!(con(5), None, "a dobrada por outro caminho fica solta, no desenho do arquivo");
+    assert_eq!(featherslide_core::vetores::decodificar(&e[5]).unwrap().1.len(), 4, "os quatro pontos do arquivo");
+    let t = &e[6].animacao;
+    assert!(t.tipo == TipoAnimacao::Voar && t.por_paragrafo && (t.duracao - 0.8).abs() < 1e-6, "{t:?}");
+}
+
 /// As fontes embutidas do documento vão ao `.pptx` exportado (`.fntdata` EOT) e voltam ao abrir.
 #[test]
 fn pptx_gravado_leva_as_fontes_embutidas() {

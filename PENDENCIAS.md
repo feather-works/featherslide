@@ -15,10 +15,12 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   cada um). Conferido em 15/12 no LibreOffice sem janela (.pptx → .odp → .pptx): os 24 efeitos viram efeitos com
   nome no Impress e o .pptx de volta reabre igual (tipo, direção, duração, início, ordem), com tabela, gráfico,
   diagrama e fluxograma. Falta tocar no PowerPoint de verdade.
-- **Leitura do `.odp`:** animações (pelo `presentation:preset-id`), gráficos (objeto embutido), conectores presos
-  e caixas de texto entram desde 15/12 (conferido com o LibreOffice: .pptx → .odp volta igual). Faltam: o "por
-  parágrafo" das animações (`anim:iterate`), o conector dobrado preso às formas (abre como caminho solto, no
-  desenho certo) e o Contrair de saída, que o próprio LibreOffice troca por "stretchy" (abre como Revelar).
+- **Leitura do `.odp`:** animações (pelo `presentation:preset-id`, com o "por parágrafo"), gráficos (objeto
+  embutido), conectores presos (retos e dobrados) e caixas de texto entram desde 15–16/12 (conferido com o
+  LibreOffice). Ficam como estão: o conector dobrado que o LibreOffice redesenha por outro lado da forma (o
+  Impress refaz a rota pelos pontos de cola dele; abre solto, no desenho do arquivo) e o Contrair de saída, que o
+  próprio LibreOffice troca por "stretchy" (abre como Revelar). No `.pptx`, o conector dobrado girado (`rot`,
+  o do fluxograma deitado) também abre solto.
 - **Caminhos no `.pptx`:** setas de um `#CON` feitas de retas saem como `p:cxnSp` presas às formas
   (`stCxn`/`endCxn`): `straightConnector1` e `bentConnector2/3/4`, com o giro (`rot`) e os espelhos que levam a
   forma pronta aos pontos (conferido no LibreOffice: fluxograma em pé, deitado e em colunas viram conectores colados).

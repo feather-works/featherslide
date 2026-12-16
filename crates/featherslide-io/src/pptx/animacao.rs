@@ -116,7 +116,9 @@ pub fn ler(slide: &No, spids: &HashMap<String, Vec<u64>>, elementos: &mut [Eleme
                 _ => InicioAnimacao::AoClicar,
             },
             direcao: direcao_de(c.num("presetSubtype").unwrap_or(8.0) as u32),
-            duracao: if duracao > 0.0 { (duracao / 1000.0).clamp(0.05, 60.0) as f32 } else { 0.5 },
+            // Só o `set` de visibilidade (1 ms, o Aparecer): o arquivo não diz duração, vale a padrão (0,5 s).
+            // Em centésimos: o Piscar grava 1/6 da duração em ms e voltaria 1,248 s em vez de 1,25 s.
+            duracao: if duracao > 10.0 { ((duracao / 1000.0).clamp(0.05, 60.0) * 100.0).round() as f32 / 100.0 } else { Animacao::default().duracao },
             atraso: (atraso / 1000.0).clamp(0.0, 60.0) as f32,
             saida: classe == "exit",
             por_paragrafo: false,
@@ -452,9 +454,8 @@ mod testes {
                 let lido = &els[0].animacao;
                 let saida = saida && !tipo.enfase();
                 assert_eq!((lido.tipo, lido.saida), (tipo, saida), "{timing}");
-                if tipo != TipoAnimacao::Aparecer {
-                    assert_eq!(lido.duracao, 0.6, "{tipo:?}"); // Aparecer não tem duração no arquivo
-                }
+                // Aparecer não grava duração (é instantâneo): volta com a padrão, não com o 1 ms do `set`.
+                assert_eq!(lido.duracao, if tipo == TipoAnimacao::Aparecer { 0.5 } else { 0.6 }, "{tipo:?}");
                 if tipo.tem_direcao() {
                     assert_eq!(lido.direcao, Direcao::Cima, "{tipo:?}");
                 }

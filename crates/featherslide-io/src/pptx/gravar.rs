@@ -64,7 +64,7 @@ fn hex(cor: &str) -> Option<String> {
 }
 
 /// A geometria pronta do PowerPoint para um tipo (`None`: sem equivalente, fica de fora).
-fn geometria(t: Tipo) -> Option<&'static str> {
+pub(crate) fn geometria(t: Tipo) -> Option<&'static str> {
     Some(match t {
         Tipo::Texto | Tipo::Retangulo => "rect",
         Tipo::RetanguloArredondado => "roundRect",

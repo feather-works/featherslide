@@ -255,9 +255,10 @@ pub(crate) fn tipo_da_forma(prst: &str, preenchida: bool) -> Tipo {
         "ellipse" | "circle" => Tipo::Elipse,
         "pie" => Tipo::Setor,
         "roundRect" | "round2SameRect" | "snipRoundRect" => Tipo::RetanguloArredondado,
-        "triangle" | "rtTriangle" => Tipo::Triangulo,
-        "rightArrow" | "leftArrow" | "notchedRightArrow" | "stripedRightArrow" => Tipo::Seta,
-        _ if preenchida => Tipo::Retangulo,
+        "triangle" => Tipo::Triangulo,
+        "rightArrow" | "notchedRightArrow" | "stripedRightArrow" => Tipo::Seta,
+        // As outras que gravamos (losango, estrelas, polígonos…) voltam como o tipo que as gravou.
+        _ if preenchida => Tipo::TODOS.into_iter().find(|t| prst != "rect" && gravar::geometria(*t) == Some(prst)).unwrap_or(Tipo::Retangulo),
         _ => Tipo::Texto,
     }
 }
@@ -372,13 +373,6 @@ fn conector_dobrado(prst: &str, geom: Option<&No>, flip_h: bool, flip_v: bool, p
 /// a forma leva a seta junto. Só quando a nossa rota refaz as mesmas pontas (senão o desenho do arquivo mudaria na
 /// primeira edição); as outras ficam soltas como estão.
 fn prender_conectores(arvore: &No, spids: &HashMap<String, Vec<u64>>, slide: &mut Slide) {
-    use featherslide_core::vetores::{decodificar, Segmento};
-    let pontas = |e: &Elemento| -> Option<[[f32; 2]; 2]> {
-        match decodificar(e).ok()?.1.as_slice() {
-            [Segmento::M(a), Segmento::L(b)] => Some([*a, *b]),
-            _ => None,
-        }
-    };
     let mut cxns = Vec::new();
     arvore.todos("p:cxnSp", &mut cxns);
     for c in cxns {
@@ -387,18 +381,51 @@ fn prender_conectores(arvore: &No, spids: &HashMap<String, Vec<u64>>, slide: &mu
         let ligacao = nv.filho("p:cNvCxnSpPr");
         let (Some(eu), Some(a), Some(b)) = (id_de(nv.filho("p:cNvPr")), id_de(ligacao.and_then(|l| l.filho("a:stCxn"))), id_de(ligacao.and_then(|l| l.filho("a:endCxn")))) else { continue };
         let Some(i) = slide.elementos.iter().position(|e| e.id == eu && e.tipo == Tipo::Caminho && e.rotacao.abs() < 0.01 && !e.dados.contains("#CON ")) else { continue };
-        let Some(antes) = pontas(&slide.elementos[i]) else { continue };
-        let candidato = Elemento { dados: format!("{}#CON {a} {b} reto\n", slide.elementos[i].dados), ..slide.elementos[i].clone() };
-        if let Some(nova) = conector_que_refaz(slide, candidato, a, b, antes) {
-            slide.elementos[i] = nova;
-        }
+        let Some(antes) = pontos_retos(&slide.elementos[i]) else { continue };
+        prender_se_refaz(slide, i, a, b, &antes, false);
     }
 }
 
-/// O `candidato` (um caminho com `#CON a b`) depois da nossa rota, se ela refaz as pontas `antes` (até 1 pt);
-/// `None` se a rota mudaria o desenho do arquivo. Vale para o `.pptx` e para o `.odp`.
-pub(crate) fn conector_que_refaz(slide: &mut Slide, candidato: Elemento, a: u64, b: u64, antes: [[f32; 2]; 2]) -> Option<Elemento> {
+/// Os pontos de um caminho feito só de retas (`M` e `L`); `None` se tiver curva ou outro subcaminho.
+pub(crate) fn pontos_retos(e: &Elemento) -> Option<Vec<[f32; 2]>> {
     use featherslide_core::vetores::{decodificar, Segmento};
+    let (_, segmentos) = decodificar(e).ok()?;
+    let mut pontos = Vec::new();
+    for (k, s) in segmentos.iter().enumerate() {
+        match (k, s) {
+            (0, Segmento::M(p)) | (1.., Segmento::L(p)) => pontos.push(*p),
+            _ => return None,
+        }
+    }
+    (pontos.len() >= 2).then_some(pontos)
+}
+
+/// Prende `slide.elementos[i]` (desenhado pelos pontos `antes`) às formas `a` e `b`: vira `#CON` com a primeira
+/// das nossas rotas — a reta e a do fluxograma (em pé, deitado) — que refaz os mesmos pontos (até 1 pt); se
+/// nenhuma refaz, fica solto como está (senão o desenho do arquivo mudaria na primeira edição). `seta` põe a
+/// ponta. Vale para o `.pptx` e o `.odp`.
+pub(crate) fn prender_se_refaz(slide: &mut Slide, i: usize, a: u64, b: u64, antes: &[[f32; 2]], seta: bool) -> bool {
+    let base = &slide.elementos[i];
+    let mut extras: String = base.dados.lines().filter(|l| l.starts_with('#') && !l.starts_with("#CON ")).map(|l| format!("{l}\n")).collect();
+    if seta && !extras.lines().any(|l| l == "#SETA") {
+        extras.push_str("#SETA\n");
+    }
+    // A reta primeiro: no fluxograma deitado, a rota "fluxo" (em pé) também refaz a seta reta, mas não segue o
+    // passo arrastado. As do fluxograma ficam para as dobradas.
+    for estilo in ["reto", "fluxo", "fluxo_deitado"] {
+        let base = &slide.elementos[i];
+        let candidato = Elemento { tipo: Tipo::Caminho, largura: 1.0, altura: 1.0, dados: format!("SVG1\nnormal\nM 0 0\nL 1 1\n#CON {a} {b} {estilo}\n{extras}"), ..base.clone() };
+        if let Some(nova) = conector_que_refaz(slide, candidato, a, b, antes) {
+            slide.elementos[i] = nova;
+            return true;
+        }
+    }
+    false
+}
+
+/// O `candidato` (um caminho com `#CON a b`) depois da nossa rota, se ela refaz os pontos `antes` (até 1 pt);
+/// `None` se a rota mudaria o desenho do arquivo.
+fn conector_que_refaz(slide: &mut Slide, candidato: Elemento, a: u64, b: u64, antes: &[[f32; 2]]) -> Option<Elemento> {
     let formas: Vec<Elemento> = slide.elementos.iter().filter(|e| e.id == a || e.id == b).cloned().collect();
     if a == b || formas.len() != 2 {
         return None;
@@ -411,12 +438,9 @@ pub(crate) fn conector_que_refaz(slide: &mut Slide, candidato: Elemento, a: u64,
     let nova = slide.elementos.pop();
     slide.elementos = todos;
     let nova = nova?;
-    let perto = |p: [f32; 2], q: [f32; 2]| (p[0] - q[0]).abs() < 1.0 && (p[1] - q[1]).abs() < 1.0;
-    let depois = match decodificar(&nova).ok()?.1.as_slice() {
-        [Segmento::M(p), Segmento::L(q)] => [*p, *q],
-        _ => return None,
-    };
-    (perto(depois[0], antes[0]) && perto(depois[1], antes[1])).then_some(nova)
+    let perto = |p: &[f32; 2], q: &[f32; 2]| (p[0] - q[0]).abs() < 1.0 && (p[1] - q[1]).abs() < 1.0;
+    let depois = pontos_retos(&nova)?;
+    (depois.len() == antes.len() && depois.iter().zip(antes).all(|(p, q)| perto(p, q))).then_some(nova)
 }
 
 /// O valor de um ajuste da geometria (`<a:gd name="adj1" fmla="val 50000"/>`).
@@ -1060,4 +1084,19 @@ fn texto_rico(n: &No) -> String {
     let mut ts = Vec::new();
     n.todos("a:t", &mut ts);
     ts.iter().map(|t| t.texto.as_str()).collect::<String>()
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn toda_geometria_gravada_volta_como_o_mesmo_tipo() {
+        for t in Tipo::TODOS {
+            // Texto/Retângulo dividem "rect"; o Círculo grava "ellipse" (volta Elipse, o mesmo desenho).
+            if let Some(g) = gravar::geometria(t).filter(|_| !matches!(t, Tipo::Texto | Tipo::Circulo)) {
+                assert_eq!(tipo_da_forma(g, true), t, "{g}");
+            }
+        }
+    }
 }

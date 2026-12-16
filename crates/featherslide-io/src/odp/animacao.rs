@@ -2,9 +2,10 @@
 //! um `anim:par` com `presentation:preset-class` (entrance/exit/emphasis), `presentation:preset-id`
 //! (`ooo-entrance-fly-in`…), `presentation:preset-sub-type` (a direção) e `presentation:node-type` (o
 //! começo); o alvo é o `smil:targetElement` (o `draw:id` da forma). A sequência vai em `Animacao::ordem`.
-//! shortcut: um efeito por forma (o 1º) e sem o "por parágrafo" (`anim:iterate`); ler quando pedirem.
+//! Por parágrafo: o LibreOffice grava um efeito por parágrafo, com o alvo no `xml:id` do parágrafo.
+//! shortcut: um efeito por forma (o 1º); os outros parágrafos só marcam o "por parágrafo".
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use featherslide_core::modelo::{Animacao, Direcao, Elemento, InicioAnimacao, TipoAnimacao};
 
@@ -86,7 +87,8 @@ fn duracao(no: &No) -> f32 {
 }
 
 /// Lê as animações de `pagina` e põe nos elementos: `ids` liga o `draw:id` da forma aos elementos que ela virou.
-pub fn ler(pagina: &No, ids: &HashMap<String, Vec<u64>>, elementos: &mut [Elemento]) {
+/// `paragrafos`: os ids que são de parágrafo (o efeito neles é "por parágrafo").
+pub fn ler(pagina: &No, ids: &HashMap<String, Vec<u64>>, paragrafos: &HashSet<String>, elementos: &mut [Elemento]) {
     let Some(raiz) = pagina.filhos("anim:par").find(|p| p.attr("presentation:node-type") == Some("timing-root")) else { return };
     let mut lista = Vec::new();
     efeitos(raiz, &mut lista);
@@ -96,7 +98,8 @@ pub fn ler(pagina: &No, ids: &HashMap<String, Vec<u64>>, elementos: &mut [Elemen
         if !matches!(classe, "entrance" | "exit" | "emphasis") {
             continue; // trajetória, mídia
         }
-        let Some(alvos) = alvo(ef).and_then(|a| ids.get(a)) else { continue };
+        let Some((alvo_id, alvos)) = alvo(ef).and_then(|a| Some((a, ids.get(a)?))) else { continue };
+        let por_paragrafo = paragrafos.contains(alvo_id);
         if alvos.iter().any(|id| ordem.contains(id)) {
             continue;
         }
@@ -120,10 +123,11 @@ pub fn ler(pagina: &No, ids: &HashMap<String, Vec<u64>>, elementos: &mut [Elemen
                 _ => InicioAnimacao::AoClicar,
             },
             direcao: direcao_de(ef.attr("presentation:preset-sub-type")),
-            duracao: if d > 0.01 { d.clamp(0.05, 60.0) } else { 0.5 },
+            // Em centésimos: o Piscar grava 1/6 da duração em ms e voltaria 1,248 s em vez de 1,25 s.
+            duracao: if d > 0.01 { (d.clamp(0.05, 60.0) * 100.0).round() / 100.0 } else { Animacao::default().duracao },
             atraso: ef.attr("smil:begin").and_then(super::segundos).unwrap_or(0.0).clamp(0.0, 60.0),
             saida: classe == "exit",
-            por_paragrafo: false,
+            por_paragrafo,
             ordem: 0,
         };
         for e in elementos.iter_mut().filter(|e| alvos.contains(&e.id)) {
@@ -154,7 +158,7 @@ mod testes {
         let no = crate::xml::ler(xml.as_bytes(), "content.xml").unwrap();
         let mut els: Vec<Elemento> = (1..=5).map(|id| Elemento { id, ..Elemento::default() }).collect();
         let ids: HashMap<String, Vec<u64>> = [("id5".into(), vec![1]), ("id7".into(), vec![2]), ("id9".into(), vec![3]), ("id11".into(), vec![4])].into();
-        ler(&no, &ids, &mut els);
+        ler(&no, &ids, &HashSet::new(), &mut els);
         let a: Vec<_> = els.iter().map(|e| (e.animacao.tipo, e.animacao.ordem)).collect();
         assert_eq!(a, vec![(TipoAnimacao::Apagar, 2), (TipoAnimacao::Voar, 1), (TipoAnimacao::Diminuir, 3), (TipoAnimacao::Piscar, 4), (TipoAnimacao::Nenhuma, 0)]);
         let voar = &els[1].animacao;
@@ -164,8 +168,12 @@ mod testes {
         assert_eq!(els[2].animacao.inicio, InicioAnimacao::ComAnterior);
         // Piscar: o anim:set de 0,1 s que volta e repete 3 vezes dura 0,6 s; não é a visibilidade de 1 ms.
         let mut piscar = vec![Elemento { id: 9, ..Elemento::default() }];
-        ler(&no, &[("id11".into(), vec![9])].into(), &mut piscar);
+        ler(&no, &[("id11".into(), vec![9])].into(), &HashSet::new(), &mut piscar);
         assert_eq!(piscar[0].animacao.tipo, TipoAnimacao::Piscar);
         assert!((piscar[0].animacao.duracao - 0.6).abs() < 1e-4, "{}", piscar[0].animacao.duracao);
+        // O mesmo efeito apontado para um parágrafo da caixa (o `xml:id` dele) é "por parágrafo".
+        let mut texto = vec![Elemento { id: 9, ..Elemento::default() }];
+        ler(&no, &[("id5".into(), vec![9])].into(), &["id5".to_string()].into(), &mut texto);
+        assert!(texto[0].animacao.por_paragrafo && texto[0].animacao.tipo == TipoAnimacao::Apagar);
     }
 }

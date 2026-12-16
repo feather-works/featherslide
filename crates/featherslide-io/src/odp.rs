@@ -86,8 +86,11 @@ struct Leitor<'a> {
     proximo: u64,
     /// O nome de cada slide (`draw:name`), na ordem: o clique "ir ao slide" (`#nome`) vira o número dele.
     paginas: Vec<String>,
-    /// Do slide sendo lido: o `draw:id` de cada forma → os elementos que ela virou (alvo das animações e dos conectores).
+    /// Do slide sendo lido: o `draw:id` de cada forma (e o `xml:id` de cada parágrafo dela) → os elementos que
+    /// ela virou (alvo das animações e dos conectores).
     ids: HashMap<String, Vec<u64>>,
+    /// Do slide sendo lido: os ids que são de parágrafo (a animação "por parágrafo" aponta para eles).
+    paragrafos: std::collections::HashSet<String>,
     /// Do slide sendo lido: (elemento da linha, forma do começo, forma do fim, tem ponta) de cada `draw:connector` preso.
     conectores: Vec<(u64, String, String, bool)>,
 }
@@ -114,7 +117,7 @@ pub fn ler(bytes: &[u8]) -> Result<Apresentacao, String> {
     let (proporcao, dimensoes) = Proporcao::de_tamanho(pw, ph);
     let (w, h) = if dimensoes[0] > 0.0 { (dimensoes[0], dimensoes[1]) } else { proporcao.tamanho() };
     let apresentacao = conteudo.caminho(&["office:body", "office:presentation"]).ok_or("O .odp não tem apresentação (falta office:presentation).")?;
-    let mut leitor = Leitor { pac, estilos, sx: f64::from(w) / pw, sy: f64::from(h) / ph, proximo: 1, paginas: apresentacao.filhos("draw:page").map(|p| p.attr("draw:name").unwrap_or("").to_string()).collect(), ids: HashMap::new(), conectores: Vec::new() };
+    let mut leitor = Leitor { pac, estilos, sx: f64::from(w) / pw, sy: f64::from(h) / ph, proximo: 1, paginas: apresentacao.filhos("draw:page").map(|p| p.attr("draw:name").unwrap_or("").to_string()).collect(), ids: HashMap::new(), paragrafos: Default::default(), conectores: Vec::new() };
     let mut slides = Vec::new();
     let mestres = estilos_xml.as_deref().and_then(|e| e.filho("office:master-styles"));
     for p in apresentacao.filhos("draw:page") {
@@ -365,9 +368,10 @@ impl Leitor<'_> {
         let oculto = self.estilos.propriedade(p.attr("draw:style-name"), "style:drawing-page-properties", "presentation:visibility").as_deref() == Some("hidden");
         let mut elementos = Vec::new();
         self.ids.clear();
+        self.paragrafos.clear();
         self.conectores.clear();
         self.formas(p, &mut elementos)?;
-        animacao::ler(p, &self.ids, &mut elementos);
+        animacao::ler(p, &self.ids, &self.paragrafos, &mut elementos);
         let notas = p.filho("presentation:notes").map(|n| {
             let mut v = Vec::new();
             n.todos("draw:frame", &mut v);
@@ -404,21 +408,18 @@ impl Leitor<'_> {
         Ok(slide)
     }
 
-    /// A linha de um `draw:connector` preso a duas formas vira conector nosso (`#CON a b reto`, com a ponta
-    /// se tiver): arrastar a forma leva a seta junto. Só quando a nossa rota refaz as mesmas pontas (senão o
-    /// desenho do arquivo mudaria na primeira edição); as outras ficam como linha solta.
+    /// O `draw:connector` preso a duas formas (reto ou dobrado) vira conector nosso, com a ponta se tiver:
+    /// arrastar a forma leva a seta junto. Só quando uma rota nossa refaz os mesmos pontos (`prender_se_refaz`);
+    /// os outros ficam soltos, no desenho do arquivo.
     fn prender_conectores(&self, slide: &mut Slide) {
         for (eu, de, para, ponta) in &self.conectores {
             let forma = |k: &String| self.ids.get(k).and_then(|v| v.first().copied());
             let (Some(a), Some(b)) = (forma(de), forma(para)) else { continue };
-            let Some(i) = slide.elementos.iter().position(|e| e.id == *eu && e.tipo == Tipo::Linha) else { continue };
+            let Some(i) = slide.elementos.iter().position(|e| e.id == *eu && matches!(e.tipo, Tipo::Linha | Tipo::Caminho)) else { continue };
             let l = &slide.elementos[i];
-            let antes = [[l.x, l.y], [l.x + l.largura, l.y + l.altura]];
-            let seta = if *ponta { "#SETA\n" } else { "" };
-            let candidato = Elemento { tipo: Tipo::Caminho, largura: 1.0, altura: 1.0, dados: format!("SVG1\nnormal\nM 0 0\nL 1 1\n#CON {a} {b} reto\n{seta}"), ..l.clone() };
-            if let Some(nova) = crate::pptx::conector_que_refaz(slide, candidato, a, b, antes) {
-                slide.elementos[i] = nova;
-            }
+            // A reta vai de uma ponta à outra da caixa; o dobrado já virou caminho (`conector_dobrado`).
+            let antes = if l.tipo == Tipo::Linha { vec![[l.x, l.y], [l.x + l.largura, l.y + l.altura]] } else if let Some(p) = crate::pptx::pontos_retos(l) { p } else { continue };
+            crate::pptx::prender_se_refaz(slide, i, a, b, &antes, *ponta);
         }
     }
 
@@ -431,8 +432,18 @@ impl Leitor<'_> {
                 "draw:g" => self.formas(f, saida)?,
                 _ => {}
             }
+            let novos: Vec<u64> = saida[antes..].iter().map(|e| e.id).collect();
             if let Some(id) = f.attr("draw:id").or_else(|| f.attr("xml:id")) {
-                self.ids.entry(id.to_string()).or_default().extend(saida[antes..].iter().map(|e| e.id));
+                self.ids.entry(id.to_string()).or_default().extend(&novos);
+            }
+            if f.nome != "draw:g" && !novos.is_empty() {
+                let mut pars = Vec::new();
+                f.todos("text:p", &mut pars);
+                f.todos("text:h", &mut pars);
+                for id in pars.iter().filter_map(|p| p.attr("xml:id").or_else(|| p.attr("text:id"))) {
+                    self.ids.entry(id.to_string()).or_default().extend(&novos);
+                    self.paragrafos.insert(id.to_string());
+                }
             }
             if f.nome == "draw:connector" && saida.len() == antes + 1 {
                 if let (Some(de), Some(para)) = (f.attr("draw:start-shape"), f.attr("draw:end-shape")) {
