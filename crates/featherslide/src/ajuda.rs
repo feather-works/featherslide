@@ -14,7 +14,7 @@ pub fn t(caminho: &str) -> String {
     localidade::no_caminho(caminho).and_then(Value::as_str).unwrap_or(caminho).to_string()
 }
 
-const TOPICOS: [&str; 8] = [
+const TOPICOS: [&str; 9] = [
     "comecar",
     "slides",
     "elementos",
@@ -23,6 +23,7 @@ const TOPICOS: [&str; 8] = [
     "apresentar",
     "arquivos",
     "configuracoes",
+    "opiniao",
 ];
 
 const GRUPOS: [(&str, &[(&str, &str)]); 5] = [

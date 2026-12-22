@@ -7,6 +7,7 @@ mod revisao;
 mod propriedades;
 mod imprimir;
 mod regua;
+mod opiniao;
 mod ortografia;
 mod ferramentas_texto;
 mod editor_diagrama;

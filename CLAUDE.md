@@ -16,7 +16,12 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   chamava `featherslide-pelicano` e convivia com o `featherslide-gui` (Iced), apagado nessa data
   junto com o `featherslide-ponte` (sem uso); os dois ficam no histórico do git. Menções ao
   Iced abaixo são registro histórico.
-- Dependências: pelicano 0.1.36 (crates.io; `system_fonts()` alimenta as listas de fonte via `faixa::fontes_do_sistema`) e feather-ui pela tag v0.3.16.
+- Dependências: pelicano 0.1.36 (crates.io; `system_fonts()` alimenta as listas de fonte via `faixa::fontes_do_sistema`) e feather-ui pela tag v0.3.19.
+- **21/12/2026, depois da 0.6.0 (no `main`):** "Enviar opinião…" no menu lateral de Arquivos (`opiniao.rs`, diálogo
+  `feather_ui::opiniao`): só abre o rascunho no e-mail ou no GitHub; pergunta sozinho uma vez, na 10ª abertura pela tela
+  inicial (`config.aberturas`). Anotações do slide num `text_editor` de várias linhas (`notas_campo`, acertado em
+  `acompanhar_notas`; sem `idle_focus(false)` ele rouba as teclas do palco). A lista da Recuperação lê só o cabeçalho
+  dos rascunhos (`fsdz::titulo_e_slides`): antes a abertura do app lia até 6 apresentações inteiras.
 - **24/11/2026, depois da v0.3.0 (no `main`):** `.pptx` pula formas `hidden="1"` (guias de modelo), troca o campo
   `slidenum` pelo número, marcador de espaço invisível não vira "•", `alphaModFix` vira `Elemento::opacidade`; fonte que
   não existe (nem embutida) desenha na Liberation/Arial com que `medida` mediu (`desenho::fonte_para_desenhar`, via `fontdb`).

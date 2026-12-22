@@ -101,7 +101,7 @@
         "corpo": [
           "Na página inicial, escolha Nova apresentação ou Abrir. A apresentação nova já vem com um slide de título.",
           "• A página inicial também tem 24 modelos prontos, com slides de exemplo: aula, treinamento, reunião semanal, relatório, estudo de caso, defesa de TCC, evento, pitch, alto contraste e outros.",
-          "• À esquerda fica o painel de slides; no meio, o slide em edição; embaixo, as anotações do apresentador.",
+          "• À esquerda fica o painel de slides; no meio, o slide em edição; embaixo, as anotações do apresentador (Enter começa outra linha).",
           "• A faixa de opções em cima tem as abas Página inicial, Inserir, Design, Transições, Animações, Apresentação e Exibir. Duplo clique numa aba (ou Ctrl+F1) troca a faixa pelos menus.",
           "• Os comandos marcados como \"Em breve\" ainda não funcionam: a dica de cada um diz o que vai fazer."
         ]
@@ -175,6 +175,14 @@
         "corpo": [
           "A engrenagem no canto de cima abre as Configurações: tema, esquema de cores, cor de destaque, idioma e atalhos.",
           "• F12 abre o Monitor: memória, processador e placa de vídeo, o console e as métricas de cada comando do motor."
+        ]
+      },
+      "opiniao": {
+        "titulo": "Enviar opinião",
+        "corpo": [
+          "Em Arquivos, Enviar opinião… abre uma janela para contar como está o uso, um defeito ou uma ideia.",
+          "O FeatherSlide só abre um rascunho no seu e-mail ou no GitHub: você confere e envia por lá. Vão o seu texto, a nota, a versão do app e o sistema; no GitHub, o relato é público.",
+          "O app pergunta sozinho uma única vez, depois de algumas aberturas."
         ]
       }
     },

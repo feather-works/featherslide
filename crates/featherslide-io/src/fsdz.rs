@@ -603,13 +603,8 @@ fn elementos_arrow(slides: &[Slide], imagens: &mut Vec<(String, Vec<u8>)>) -> Re
 // Ler
 // ---------------------------------------------------------------------------
 
-/// Lê um `.fsdz`. Arquivo malformado dá erro em português, nunca pânico.
-pub fn ler(bytes: &[u8]) -> Result<Apresentacao, String> {
-    let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| "Este arquivo não é um .fsdz (não é um ZIP).".to_string())?;
-    let mut parte = |nome: &str| -> Result<Vec<u8>, String> {
-        let f = zip.by_name(nome).map_err(|_| format!("O .fsdz está incompleto: falta {nome}."))?;
-        crate::pacote::ler_com_teto(f, nome)
-    };
+/// O cabeçalho do arquivo e o número do formato, já conferidos.
+fn cabecalho(parte: &mut dyn FnMut(&str) -> Result<Vec<u8>, String>) -> Result<(Lida, u32), String> {
     let cabeca = Lida::de(&parte("data/apresentacao.arrow")?, "apresentacao.arrow")?;
     if cabeca.meta("aplicativo") != Some(APLICATIVO) {
         return Err("Este arquivo não foi gravado pelo FeatherSlide.".into());
@@ -621,6 +616,29 @@ pub fn ler(bytes: &[u8]) -> Result<Apresentacao, String> {
     if cabeca.linhas() != 1 {
         return Err("apresentacao.arrow: precisa ter exatamente uma linha.".into());
     }
+    Ok((cabeca, formato))
+}
+
+/// O título e quantos slides tem um `.fsdz`, sem ler as fotos, as fontes nem os elementos.
+pub fn titulo_e_slides(caminho: &std::path::Path) -> Result<(String, usize), String> {
+    let arquivo = std::fs::File::open(caminho).map_err(|e| erro(&e))?;
+    let mut zip = zip::ZipArchive::new(std::io::BufReader::new(arquivo)).map_err(|e| erro(&e))?;
+    let mut parte = |nome: &str| crate::pacote::ler_com_teto(zip.by_name(nome).map_err(|e| erro(&e))?, nome);
+    let (cabeca, _) = cabecalho(&mut parte)?;
+    let slides = Lida::de(&parte("data/slides.arrow")?, "slides.arrow")?;
+    let n = slides.linhas();
+    let mestre = n > 1 && slides.texto("layout", n - 1)? == LAYOUT_MESTRE;
+    Ok((cabeca.texto("titulo", 0)?, n - usize::from(mestre)))
+}
+
+/// Lê um `.fsdz`. Arquivo malformado dá erro em português, nunca pânico.
+pub fn ler(bytes: &[u8]) -> Result<Apresentacao, String> {
+    let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| "Este arquivo não é um .fsdz (não é um ZIP).".to_string())?;
+    let mut parte = |nome: &str| -> Result<Vec<u8>, String> {
+        let f = zip.by_name(nome).map_err(|_| format!("O .fsdz está incompleto: falta {nome}."))?;
+        crate::pacote::ler_com_teto(f, nome)
+    };
+    let (cabeca, formato) = cabecalho(&mut parte)?;
     let slides = Lida::de(&parte("data/slides.arrow")?, "slides.arrow")?;
     let elementos = Lida::de(&parte("data/elementos.arrow")?, "elementos.arrow")?;
     let fontes = ler_fontes_fsdz(&mut parte)?;

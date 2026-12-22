@@ -103,7 +103,7 @@
     "corpo": [
      "En la página de inicio, elige Nueva presentación o Abrir. La presentación nueva ya trae una diapositiva de título.",
      "• La página de inicio también tiene 24 plantillas listas, con diapositivas de ejemplo: clase, capacitación, reunión semanal, informe, estudio de caso, defensa de tesis, evento, pitch, alto contraste y otras.",
-     "• A la izquierda está el panel de diapositivas; en el centro, la diapositiva en edición; abajo, las notas del orador.",
+     "• A la izquierda está el panel de diapositivas; en el centro, la diapositiva en edición; abajo, las notas del orador (Intro empieza otra línea).",
      "• La cinta de opciones de arriba tiene las pestañas Inicio, Insertar, Diseño, Transiciones, Animaciones, Presentación y Vista. Doble clic en una pestaña (o Ctrl+F1) cambia la cinta por los menús.",
      "• Los comandos marcados como \"Próximamente\" aún no funcionan: la pista de cada uno dice lo que hará."
     ]
@@ -179,6 +179,14 @@
      "El engranaje de la esquina superior abre la Configuración: tema, esquema de colores, color de énfasis, idioma y atajos.",
      "• F12 abre el Monitor: memoria, procesador y tarjeta gráfica, la consola y las métricas de cada comando del motor."
     ]
+   },
+   "opiniao": {
+     "titulo": "Enviar opinión",
+     "corpo": [
+       "En Archivos, Enviar opinión… abre una ventana para contar cómo va el uso, un fallo o una idea.",
+       "FeatherSlide solo abre un borrador en tu correo o en GitHub: lo revisas y lo envías desde allí. Van tu texto, la nota, la versión de la aplicación y el sistema; en GitHub, el informe es público.",
+       "La aplicación pregunta por su cuenta una sola vez, después de abrirla algunas veces."
+     ]
    }
   },
   "teclas": {
@@ -1530,5 +1538,24 @@
  "imagem sem texto alternativo": "imagen sin texto alternativo",
  "texto com pouco contraste ({}:1)": "texto con poco contraste ({}:1)",
  "Slide {}: {}": "Diapositiva {}: {}",
- "e mais {}": "y {} más"
+ "e mais {}": "y {} más",
+ "Enviar opinião…": "Enviar opinión…",
+ "Texto copiado": "Texto copiado al portapapeles",
+ "Rascunho aberto: confira e envie por lá. Se nada abriu, use Copiar texto.": "Borrador abierto: revísalo y envíalo desde allí. Si no se abrió nada, usa Copiar el texto.",
+ "Não consegui abrir o rascunho: {}. Use Copiar texto.": "No pude abrir el borrador: {}. Usa Copiar el texto.",
+ "Como está sendo usar o {}?": "¿Qué tal te va con {}?",
+ "Como está o uso": "Cómo va el uso",
+ "Um defeito": "Un fallo",
+ "Uma ideia": "Una idea",
+ "O que ajuda e o que atrapalha no seu dia?": "¿Qué te ayuda y qué te estorba en el día a día?",
+ "O que você fez, o que esperava e o que aconteceu?": "¿Qué hiciste, qué esperabas y qué pasó?",
+ "O que você gostaria de fazer e hoje não consegue?": "¿Qué te gustaría hacer y hoy no puedes?",
+ "Ruim": "Malo",
+ "Dá para usar": "Se puede usar",
+ "Bom": "Bueno",
+ "Ótimo": "Excelente",
+ "Abre um rascunho para você conferir e enviar. Vão só este texto, a versão do app e o sistema; no GitHub, o relato é público.": "Abre un borrador para que lo revises y lo envíes. Solo van este texto, la versión de la aplicación y el sistema; en GitHub, el informe es público.",
+ "Copiar texto": "Copiar el texto",
+ "Relatar no GitHub": "Informar en GitHub",
+ "Enviar por e-mail": "Enviar por correo"
 }

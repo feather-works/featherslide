@@ -51,6 +51,8 @@ pub struct Configuracao {
     pub traducoes: HashMap<String, String>,
     /// Idioma da interface (`pt-BR`, `en-US`, `es-ES`); vazio = o do sistema.
     pub idioma: String,
+    /// Aberturas na tela inicial, contadas até o app perguntar (uma vez) como está o uso.
+    pub aberturas: u32,
 }
 
 /// Os atalhos que se podem regravar: (id, rótulo, padrão).
@@ -93,7 +95,7 @@ impl Default for Configuracao {
             autocorrecao: false, capitalizacao: true, formatar_ao_digitar: true, cores_recentes: Vec::new(),
             correcoes: [("nao", "não"), ("voce", "você"), ("tbm", "também")].into_iter().map(|(a,b)| (a.into(),b.into())).collect(),
             sinonimos: [("importante", "relevante;significativo"), ("rápido", "veloz;ligeiro"), ("bonito", "belo;formoso"), ("iniciar", "começar;principiar"), ("finalizar", "concluir;terminar")].into_iter().map(|(a,b)| (a.into(),b.into())).collect(),
-            traducoes: HashMap::new(), idioma: String::new() }
+            traducoes: HashMap::new(), idioma: String::new(), aberturas: 0 }
     }
 }
 
@@ -138,9 +140,12 @@ impl Configuracao {
     /// Carregamento com caminho explícito para testar disco real sem trocar
     /// HOME/XDG_CONFIG_HOME do processo nem tocar nas preferências do usuário.
     fn carregar_de(path: &std::path::Path) -> Self {
-        std::fs::read(path).ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default()
+        let Ok(bytes) = std::fs::read(path) else { return Self::default() };
+        serde_json::from_slice(&bytes).unwrap_or_else(|_| {
+            // O arquivo ilegível é regravado logo na abertura: guarda uma cópia dele antes.
+            let _ = std::fs::copy(path, path.with_extension("ilegivel.json"));
+            Self::default()
+        })
     }
 
     fn gravar_em(&self, path: &std::path::Path) -> std::io::Result<()> {
@@ -293,6 +298,7 @@ mod testes_ui010 {
         let fallback = Configuracao::carregar_de(&p);
         assert_eq!(fallback.intervalo, Configuracao::default().intervalo);
         assert_eq!(fallback.atalho("salvar"), "Ctrl+S");
+        assert!(p.with_extension("ilegivel.json").exists(), "o arquivo ilegível fica guardado antes de ser regravado");
         std::fs::remove_dir_all(p.parent().unwrap()).unwrap();
     }
 }

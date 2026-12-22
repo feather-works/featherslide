@@ -11,6 +11,7 @@ use featherslide_core::Formatacao;
 use feather_tables::Navegacao;
 use featherslide_io::base64;
 use pelicano::{
+    text_editor, Content,
     button, column, container, program, row, text, text_input, Space, Align, App, Background, Border, Color,
     Element, Event, Key, Length, Modifiers, NamedKey, Point, Settings, Shadow, Size, Status, Style,
     Subscription, Task, Theme, WindowCmd, WindowId,
@@ -55,6 +56,12 @@ pub struct FeatherSlideApp {
     pub repro: Reproducao,
     pub previa: Option<crate::previa::Previa>,
     pub em_tela_inicio: bool,
+    /// "Enviar opinião…" aberta por cima da janela, e o aviso no alto dela.
+    pub(crate) opiniao: Option<feather_ui::opiniao::Opiniao>,
+    pub(crate) opiniao_aviso: String,
+    /// As anotações do slide atual no campo de várias linhas, e de que slide e texto vieram.
+    pub(crate) notas_campo: Content,
+    notas_vistas: (u64, String),
     pub texto_edicao: String,
     /// Onde está a barrinha de escrita dentro de `texto_edicao` (em bytes; o motor garante o limite de letra).
     pub cursor_edicao: usize,
@@ -435,7 +442,9 @@ pub enum Mensagem {
     ApresentadorMonitor(String),
     TelaApresentacao(u8),
     // Notas
-    NotasMudou(String),
+    NotasMudou,
+    OpiniaoAbrir,
+    Opiniao(feather_ui::opiniao::Msg),
     // Evento de teclado
     Teclado(Event),
     TecladoJanela(Event, WindowId),
@@ -469,6 +478,10 @@ impl Default for FeatherSlideApp {
             repro: Reproducao::default(),
             previa: None,
             em_tela_inicio: false,
+            opiniao: None,
+            opiniao_aviso: String::new(),
+            notas_campo: Content::new(),
+            notas_vistas: Default::default(),
             texto_edicao: String::new(),
             cursor_edicao: 0,
             ancora_edicao: None,
@@ -608,6 +621,8 @@ impl FeatherSlideApp {
         app.atualizar_arquivos();
 
         app.abrir_argumentos(std::env::args_os().skip(1));
+        app.acompanhar_notas();
+        app.talvez_perguntar_opiniao();
         app.n_monitores = crate::monitores::listar().len();
         app.modelos = featherslide_core::modelos::MODELOS
             .iter()
@@ -770,6 +785,7 @@ impl FeatherSlideApp {
                 self.status = tr("Apresentação somente para leitura; use Duplicar para editar uma cópia").into();
             }
         }
+        self.acompanhar_notas();
         if self.sessao.estado().versao != versao_antes {
             self.auto_inicio = std::time::Instant::now();
         }
@@ -791,6 +807,16 @@ impl FeatherSlideApp {
             return Task::batch([tarefa, Self::carregar_corretor(self.config.idiomas_ortografia.clone())]);
         }
         tarefa
+    }
+
+    /// Põe no campo as anotações do slide atual quando elas mudam por fora dele (outro slide, desfazer, MCP).
+    fn acompanhar_notas(&mut self) {
+        let slide = self.sessao.slide();
+        if self.notas_vistas.0 != slide.id || self.notas_vistas.1 != slide.notas {
+            // Campo novo, e não `set_text`: o Ctrl+Z dele não traz de volta as notas de outro slide ou documento.
+            self.notas_campo = Content::with_text(&slide.notas);
+            self.notas_vistas = (slide.id, slide.notas.clone());
+        }
     }
 
     /// O elemento `id` como foi desenhado (as linhas já quebradas e a fonte em que foram medidas).
@@ -1772,9 +1798,13 @@ impl FeatherSlideApp {
                     }
                 }
             }
-            Mensagem::NotasMudou(notas) => {
+            Mensagem::NotasMudou => {
+                let notas = self.notas_campo.text();
                 let _ = self.sessao.notas_definir(&notas);
+                self.notas_vistas.1 = notas;
             }
+            Mensagem::OpiniaoAbrir => self.abrir_opiniao(),
+            Mensagem::Opiniao(m) => return self.tratar_opiniao(m),
             Mensagem::Zoom(delta) => {
                 self.zoom = (self.zoom + delta).clamp(0.2, 4.0);
                 if self.zoom <= 1.0 {
@@ -2134,6 +2164,10 @@ impl FeatherSlideApp {
                 modifiers,
                 text,
                 pressed: true, .. }) => {
+                if self.opiniao.is_some() {
+                    if matches!(key, Key::Named(NamedKey::Escape)) { self.opiniao = None; }
+                    return Task::none();
+                }
                 if self.formato_forma.is_some() && matches!(key, Key::Named(NamedKey::Escape)) {
                     self.sessao.cancelar_previa();
                     self.formato_forma = None;
@@ -5117,6 +5151,10 @@ impl FeatherSlideApp {
             Some(m) => self.com_menu(tela, m),
             None => tela,
         };
+        let tela = match &self.opiniao {
+            Some(o) => o.dialogo(Mensagem::Opiniao).subtitulo(self.opiniao_aviso.as_str()).sobre(tela),
+            None => tela,
+        };
         if let (Some(idx), Some(pos)) = (self.arrastando_slide, self.cursor_arrasto) {
             self.com_arrasto_slide(tela, idx, pos)
         } else if let (Some(inicio), Some(primeiro), Some(pos)) =
@@ -5659,16 +5697,18 @@ impl FeatherSlideApp {
         let canvas_palco: Element<'_, Mensagem> = container(canvas_palco).width(Length::FILL).height(Length::FILL).clip(true).into();
 
         // Painel de Anotações do apresentador
-        let notas_do_slide = &self.sessao.slide().notas;
         let painel_notas = container(
             row![
                 container(icone_comentario(15.0, "#5f6368")).padding(pelicano::Padding { top: 2.0, ..Default::default() }),
-                text_input(tr("Clique para adicionar anotações do apresentador"), notas_do_slide)
-                    .on_input(Mensagem::NotasMudou)
+                text_editor(&self.notas_campo)
+                    .placeholder(tr("Clique para adicionar anotações do apresentador"))
+                    .wrap(true)
+                    .id("featherslide.notas")
+                    // Só escreve depois de clicado: senão as teclas do palco (Delete, setas) cairiam nas anotações.
+                    .idle_focus(false)
+                    .on_change(Mensagem::NotasMudou)
                     .padding([2, 4])
-                    .size(13)
-                    .width(Length::FILL)
-                    .placeholder_color(COR_TEXTO_MUTED())
+                    .size(13.0)
                     .selection_color(COR_AZUL_ACENTO().alpha(0.3))
                     .style(|_, _| Style { text_color: Some(COR_TEXTO()), ..Style::default() }),
             ]
@@ -7132,7 +7172,7 @@ pub fn limpar_midia_antiga() {
 }
 
 /// Abre o endereço no navegador ou no cliente de e-mail do sistema.
-fn abrir_endereco(url: &str) -> std::io::Result<std::process::Child> {
+pub(crate) fn abrir_endereco(url: &str) -> std::io::Result<std::process::Child> {
     #[cfg(target_os = "windows")]
     return std::process::Command::new("rundll32").arg("url.dll,FileProtocolHandler").arg(url).spawn();
     #[cfg(target_os = "macos")]

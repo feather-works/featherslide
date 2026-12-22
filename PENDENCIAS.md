@@ -57,7 +57,16 @@ letra. O texto rico é o mesmo mecanismo com mais campos.
 Tamanho estimado: ~800 linhas mais testes, em 4 a 5 rodadas. A etapa 2 é a que resolve a perda de dado; as outras
 fazem o editor mostrar e mudar os trechos.
 
+## Novidades para a próxima versão (já no `main`)
+
+- Enviar opinião…, em Arquivos: conta como está o uso, um defeito ou uma ideia; abre um rascunho no e-mail ou no GitHub.
+- Anotações do apresentador com várias linhas: Enter começa outra linha e o texto longo quebra.
+- O app abre mais rápido quando há rascunhos com fotos para recuperar.
+
 ## Abertas
+
+- **Tab nas anotações:** desde o campo de várias linhas, Tab escreve uma tabulação em vez de ir ao próximo campo, e Esc
+  não tira o foco (clicar fora tira). Correção no `text_editor` do pelicano, se alguém sentir falta.
 
 - **Fluxograma no slide:** acrescentar um passo refaz o layout inteiro; desde 15/12 o passo arrastado sozinho
   guarda o desvio (achado pelo texto da forma: dois passos com o mesmo texto voltam ao layout; virar refaz tudo). Laço só pelo botão direito ("Voltar para:"), e só para passos de nome único (os novos já nascem

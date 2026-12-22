@@ -11,7 +11,7 @@ name = "featherslide"
 path = "src/main.rs"
 
 [dependencies]
-feather-ui = { git = "https://github.com/feather-works/feather-ui.git", tag = "v0.3.16" }
+feather-ui = { git = "https://github.com/feather-works/feather-ui.git", tag = "v0.3.19" }
 pelicano = "0.1.36"
 fontdb = "0.16"
 feather-draw = { git = "https://github.com/feather-works/feather-draw", tag = "v0.1.1" }

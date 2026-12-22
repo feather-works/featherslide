@@ -103,7 +103,7 @@
     "corpo": [
      "On the home page, choose New presentation or Open. A new presentation starts with a title slide.",
      "• The home page also has 24 ready-made templates with sample slides: class, training, weekly meeting, report, case study, thesis defense, event, pitch, high contrast and more.",
-     "• The slide panel is on the left; the slide being edited in the middle; the speaker notes below.",
+     "• The slide panel is on the left; the slide being edited in the middle; the speaker notes below (Enter starts another line).",
      "• The ribbon on top has the Home, Insert, Design, Transitions, Animations, Slide Show and View tabs. Double-click a tab (or Ctrl+F1) to swap the ribbon for menus.",
      "• Commands marked \"Coming soon\" do not work yet: each tooltip says what it will do."
     ]
@@ -179,6 +179,14 @@
      "The gear in the top corner opens Settings: theme, color scheme, accent color, language and shortcuts.",
      "• F12 opens the Monitor: memory, processor and graphics card, the console and the metrics of each engine command."
     ]
+   },
+   "opiniao": {
+     "titulo": "Send feedback",
+     "corpo": [
+       "In Files, Send feedback… opens a window to tell us how it's going, a problem or an idea.",
+       "FeatherSlide only opens a draft in your email or on GitHub: you check it and send it from there. Your text, the rating, the app version and the system go with it; on GitHub, the report is public.",
+       "The app asks on its own only once, after you have opened it a few times."
+     ]
    }
   },
   "teclas": {
@@ -1530,5 +1538,24 @@
  "imagem sem texto alternativo": "picture without alt text",
  "texto com pouco contraste ({}:1)": "low-contrast text ({}:1)",
  "Slide {}: {}": "Slide {}: {}",
- "e mais {}": "and {} more"
+ "e mais {}": "and {} more",
+ "Enviar opinião…": "Send feedback…",
+ "Texto copiado": "Text copied",
+ "Rascunho aberto: confira e envie por lá. Se nada abriu, use Copiar texto.": "Draft opened: check it and send it from there. If nothing opened, use Copy text.",
+ "Não consegui abrir o rascunho: {}. Use Copiar texto.": "Could not open the draft: {}. Use Copy text.",
+ "Como está sendo usar o {}?": "How is {} working for you?",
+ "Como está o uso": "How it's going",
+ "Um defeito": "A problem",
+ "Uma ideia": "An idea",
+ "O que ajuda e o que atrapalha no seu dia?": "What helps and what gets in your way day to day?",
+ "O que você fez, o que esperava e o que aconteceu?": "What did you do, what did you expect and what happened?",
+ "O que você gostaria de fazer e hoje não consegue?": "What would you like to do that you can't do today?",
+ "Ruim": "Bad",
+ "Dá para usar": "Usable",
+ "Bom": "Good",
+ "Ótimo": "Great",
+ "Abre um rascunho para você conferir e enviar. Vão só este texto, a versão do app e o sistema; no GitHub, o relato é público.": "Opens a draft for you to check and send. Only this text, the app version and the system go with it; on GitHub, the report is public.",
+ "Copiar texto": "Copy text",
+ "Relatar no GitHub": "Report on GitHub",
+ "Enviar por e-mail": "Send by email"
 }

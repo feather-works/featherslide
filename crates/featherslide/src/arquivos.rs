@@ -457,7 +457,7 @@ impl FeatherSlideApp {
         self.arquivos.recuperacoes.sort_by_key(|p| {
             std::cmp::Reverse(std::fs::metadata(p).and_then(|m| m.modified()).ok())
         });
-        // Ler um rascunho é abrir a apresentação inteira (fotos e tudo): só os que aparecem na lista.
+        // Só os que aparecem na lista, e só o cabeçalho: a lista também é montada na abertura do app.
         let visiveis = if self.arquivos.recuperacoes_todas { usize::MAX } else { RECUPERACOES_VISIVEIS };
         self.arquivos.nomes_recuperacoes = self
             .arquivos
@@ -465,12 +465,12 @@ impl FeatherSlideApp {
             .iter()
             .take(visiveis)
             .map(|path| {
-                let nome = ler(path)
-                    .map(|ap| {
-                        if ap.titulo.trim().is_empty() {
-                            crate::localidade::trf("Apresentação · {} slides", &[&(ap.slides.len())])
+                let nome = fsdz::titulo_e_slides(path)
+                    .map(|(titulo, slides)| {
+                        if titulo.trim().is_empty() {
+                            crate::localidade::trf("Apresentação · {} slides", &[&slides])
                         } else {
-                            ap.titulo
+                            titulo
                         }
                     })
                     .unwrap_or_else(|_| tr("Rascunho recuperável").to_string());
@@ -989,6 +989,12 @@ impl FeatherSlideApp {
                 icone_apresentar(18.0, cinza),
                 Mensagem::Arquivos(Acao::Abrir(true))
             ),
+            // Antes dos comandos da apresentação: no fim da lista ficaria escondida pela rolagem.
+            menu(
+                tr("Enviar opinião…"),
+                icone_comentario(18.0, cinza),
+                Mensagem::OpiniaoAbrir
+            ),
         ]
         .spacing(3);
         if self.arquivos.ativo {
@@ -1403,6 +1409,19 @@ mod testes {
         app.config = crate::configuracao::Configuracao::default();
         app.config.ortografia_automatica = false;
         app
+    }
+    #[test]
+    fn titulo_e_slides_sem_abrir_a_apresentacao() {
+        let pasta = Pasta::nova();
+        let arquivo = pasta.arquivo("rascunho.fsdz");
+        let mut ap = app().sessao.apresentacao().clone();
+        ap.titulo = "Vendas".into();
+        ap.mestre = Some(featherslide_core::modelo::Slide { layout: featherslide_core::mestre::LAYOUT_MESTRE.into(), ..ap.slides[0].clone() });
+        fsdz::salvar(&ap, &arquivo).unwrap();
+        // O mestre vai no arquivo como um slide a mais: não conta.
+        assert_eq!(fsdz::titulo_e_slides(&arquivo).unwrap(), ("Vendas".to_string(), ler(&arquivo).unwrap().slides.len()));
+        std::fs::write(&arquivo, b"nada").unwrap();
+        assert!(fsdz::titulo_e_slides(&arquivo).is_err());
     }
     #[test]
     fn duas_apresentacoes_preservam_edicoes_desfazer_e_caminho_ao_alternar() {
