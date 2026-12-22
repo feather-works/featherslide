@@ -16,7 +16,7 @@ FeatherCAD. Checklist completa: `docs/INVENTARIO-FUNCIONALIDADES.md` (44 áreas,
   chamava `featherslide-pelicano` e convivia com o `featherslide-gui` (Iced), apagado nessa data
   junto com o `featherslide-ponte` (sem uso); os dois ficam no histórico do git. Menções ao
   Iced abaixo são registro histórico.
-- Dependências: pelicano 0.1.36 (crates.io; `system_fonts()` alimenta as listas de fonte via `faixa::fontes_do_sistema`) e feather-ui pela tag v0.3.19.
+- Dependências: pelicano 0.1.36 (crates.io; `system_fonts()` alimenta as listas de fonte via `faixa::fontes_do_sistema`) e feather-ui pela tag v0.3.21.
 - **21/12/2026, depois da 0.6.0 (no `main`):** "Enviar opinião…" no menu lateral de Arquivos (`opiniao.rs`, diálogo
   `feather_ui::opiniao`): só abre o rascunho no e-mail ou no GitHub; pergunta sozinho uma vez, na 10ª abertura pela tela
   inicial (`config.aberturas`). Anotações do slide num `text_editor` de várias linhas (`notas_campo`, acertado em
