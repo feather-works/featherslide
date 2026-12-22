@@ -20,7 +20,7 @@ pub fn sobrepor<'a>(
     estado: &'a Estado,
     sessao: &'a Sessao,
     marcados: &BTreeSet<usize>,
-    largura_janela: f32,
+    janela: Size,
 ) -> Element<'a, Mensagem> {
     let fundo = mouse_area(Space::new(Length::FILL, Length::FILL))
         .on_press(Mensagem::PersonalizadasFechar);
@@ -82,7 +82,7 @@ pub fn sobrepor<'a>(
             .size(11.5).color(COR_TEXTO_MUTED()),
         criar,
         scrollable(lista).scrollbar_width(10).scrollbar_track(COR_TRILHO_ROLAGEM()).scrollbar_color(COR_POLEGAR_ROLAGEM()).height(Length::Fixed(110.0)),
-        scrollable(detalhe).scrollbar_width(10).scrollbar_track(COR_TRILHO_ROLAGEM()).scrollbar_color(COR_POLEGAR_ROLAGEM()).height(Length::Fixed(290.0)),
+        scrollable(detalhe).scrollbar_width(10).scrollbar_track(COR_TRILHO_ROLAGEM()).scrollbar_color(COR_POLEGAR_ROLAGEM()).height(Length::Fixed((janela.height - 370.0).clamp(80.0, 290.0))),
     ].spacing(12))
     .width(Length::Fixed(760.0))
     .padding(16)
@@ -94,7 +94,7 @@ pub fn sobrepor<'a>(
             offset: Point::new(0.0, 6.0), blur: 18.0 }),
         ..Default::default()
     });
-    let x = ((largura_janela - 760.0)/2.0).max(8.0);
+    let x = ((janela.width - 760.0)/2.0).max(8.0);
     let pop = container(painel).padding(Padding {
         top: 70.0, left: x, right: 0.0, bottom: 0.0,
     });

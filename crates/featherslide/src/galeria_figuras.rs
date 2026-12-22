@@ -446,10 +446,10 @@ fn cartao<'a>(o: Opcao) -> Element<'a, FaixaMensagem> {
 }
 
 /// A galeria por cima da tela; clicar fora fecha.
-pub fn sobrepor<'a>(base: Element<'a, Mensagem>, qual: Figuras, busca_icones: &str, largura_janela: f32) -> Element<'a, Mensagem> {
+pub fn sobrepor<'a>(base: Element<'a, Mensagem>, qual: Figuras, busca_icones: &str, janela: pelicano::Size) -> Element<'a, Mensagem> {
     let fundo = mouse_area(Space::new(Length::FILL, Length::FILL)).on_press(Mensagem::Faixa(FaixaMensagem::FecharFiguras));
     if matches!(qual, Figuras::Icones | Figuras::TrocarIcone) {
-        let (esquerda, topo) = crate::medido::ancora("icones", 400.0, largura_janela, (250.0, 128.0));
+        let (esquerda, topo) = crate::medido::ancora("icones", 400.0, janela.width, (250.0, 128.0));
         let painel = container(column![text(tr("Ícones")).size(12).color(COR_TEXTO_MUTED()), galeria_icones(busca_icones, qual == Figuras::TrocarIcone)].spacing(8))
             .width(Length::Fixed(400.0))
             .padding(12)
@@ -468,7 +468,7 @@ pub fn sobrepor<'a>(base: Element<'a, Mensagem>, qual: Figuras, busca_icones: &s
         Figuras::Recorte => (tr("Cortar como figura"), recorte(), "recorte_figura", 330.0),
         Figuras::Icones | Figuras::TrocarIcone => unreachable!("tratado acima"),
     };
-    let (esquerda, topo) = crate::medido::ancora(nome, 440.0, largura_janela, (padrao, 128.0));
+    let (esquerda, topo) = crate::medido::ancora(nome, 480.0, janela.width, (padrao, 128.0));
     let mut grade = column![].spacing(4);
     let mut atual = row![].spacing(4);
     let mut n = 0;
@@ -493,7 +493,7 @@ pub fn sobrepor<'a>(base: Element<'a, Mensagem>, qual: Figuras, busca_icones: &s
     if n % 4 != 0 {
         grade = grade.push(atual);
     }
-    let painel = container(column![text(titulo).size(12).color(COR_TEXTO_MUTED()), container(pelicano::scrollable(grade).scrollbar_width(10).scrollbar_track(COR_TRILHO_ROLAGEM()).scrollbar_color(COR_POLEGAR_ROLAGEM()).height(Length::Shrink)).max_height(420.0)].spacing(8))
+    let painel = container(column![text(titulo).size(12).color(COR_TEXTO_MUTED()), container(pelicano::scrollable(grade.padding(FOLGA_DA_BARRA)).width(Length::Shrink).height(Length::Shrink).scrollbar_width(10).scrollbar_track(COR_TRILHO_ROLAGEM()).scrollbar_color(COR_POLEGAR_ROLAGEM())).max_height((janela.height - topo - 60.0).clamp(120.0, 420.0))].spacing(8))
         .padding(12)
         .style(|_| Style {
             background: Some(Background::Color(COR_PAINEL())),

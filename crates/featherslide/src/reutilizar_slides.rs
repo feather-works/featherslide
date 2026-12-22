@@ -32,7 +32,7 @@ impl Estado {
     }
 }
 
-pub fn sobrepor<'a>(base: Element<'a, Mensagem>, estado: &'a Estado, largura_janela: f32) -> Element<'a, Mensagem> {
+pub fn sobrepor<'a>(base: Element<'a, Mensagem>, estado: &'a Estado, janela: Size) -> Element<'a, Mensagem> {
     let fundo = mouse_area(Space::new(Length::FILL, Length::FILL))
         .on_press(Mensagem::ReutilizarFechar);
     let nome = estado.caminho.file_name().unwrap_or_default().to_string_lossy();
@@ -72,7 +72,7 @@ pub fn sobrepor<'a>(base: Element<'a, Mensagem>, estado: &'a Estado, largura_jan
         text(crate::localidade::trf("Arquivo: {} · {} de {} slides selecionados",
             &[&nome, &estado.selecionados.len(), &estado.apresentacao.slides.len()]))
             .size(12).color(COR_TEXTO_MUTED()),
-        scrollable(lista).scrollbar_width(10).scrollbar_track(COR_TRILHO_ROLAGEM()).scrollbar_color(COR_POLEGAR_ROLAGEM()).height(Length::Fixed(425.0)),
+        scrollable(lista).scrollbar_width(10).scrollbar_track(COR_TRILHO_ROLAGEM()).scrollbar_color(COR_POLEGAR_ROLAGEM()).height(Length::Fixed((janela.height - 260.0).clamp(80.0, 425.0))),
         botoes,
     ].spacing(12))
         .width(Length::Fixed(650.0))
@@ -85,7 +85,7 @@ pub fn sobrepor<'a>(base: Element<'a, Mensagem>, estado: &'a Estado, largura_jan
                 offset: Point::new(0.0,6.0), blur: 18.0 }),
             ..Default::default()
         });
-    let x = ((largura_janela - 650.0) / 2.0).max(8.0);
+    let x = ((janela.width - 650.0) / 2.0).max(8.0);
     let pop = container(painel).padding(Padding {
         top: 85.0, left: x, right: 0.0, bottom: 0.0
     });

@@ -604,7 +604,7 @@ pub fn sobrepor<'a>(
         }
     }
     conteudo = conteudo.push(text(&e.aviso).size(12));
-    let painel: Element<'a, Msg> = container(scrollable(conteudo).scrollbar_width(10).scrollbar_track(COR_TRILHO_ROLAGEM()).scrollbar_color(COR_POLEGAR_ROLAGEM()))
+    let painel: Element<'a, Msg> = container(scrollable(conteudo.padding(FOLGA_DA_BARRA)).scrollbar_width(10).scrollbar_track(COR_TRILHO_ROLAGEM()).scrollbar_color(COR_POLEGAR_ROLAGEM()))
         .padding(18)
         .width(480)
         .max_height(550)

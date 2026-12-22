@@ -609,6 +609,7 @@ impl FeatherSlideApp {
         let abrir = Task::open_window(WindowId::MAIN, feather_ui::marca::preparar_janela(Settings {
             title: "FeatherSlide".into(),
             size: Size::new(1280.0, 800.0),
+            min_size: Some(Size::new(800.0, 480.0)),
             decorations: !config.barra_propria,
             // Com a barra própria, a janela tem alfa para os cantos arredondados (no Windows quem arredonda é o DWM).
             transparent: config.barra_propria && !cfg!(windows),
@@ -5056,7 +5057,7 @@ impl FeatherSlideApp {
         }
         let tela = if self.painel_simbolos { crate::simbolos::sobrepor(tela, self.tamanho_janela.width) } else { tela };
         let tela = match &self.reutilizacao {
-            Some(e) => reutilizar_slides::sobrepor(tela, e, self.tamanho_janela.width),
+            Some(e) => reutilizar_slides::sobrepor(tela, e, self.tamanho_janela),
             None => tela,
         };
         let tela = match &self.rodape {
@@ -5064,11 +5065,11 @@ impl FeatherSlideApp {
             None => tela,
         };
         let tela = match &self.topicos {
-            Some(t) => crate::topicos::sobrepor(tela, t, self.tamanho_janela.width),
+            Some(t) => crate::topicos::sobrepor(tela, t, self.tamanho_janela),
             None => tela,
         };
         let tela = match &self.personalizadas {
-            Some(p) => personalizadas::sobrepor(tela, p, &self.sessao, &self.slides_sel, self.tamanho_janela.width),
+            Some(p) => personalizadas::sobrepor(tela, p, &self.sessao, &self.slides_sel, self.tamanho_janela),
             None => tela,
         };
         let tela = match &self.ir_numero {
@@ -5103,7 +5104,7 @@ impl FeatherSlideApp {
         let tela = match &self.configuracao_slide { Some(e) => crate::configuracao_slide::sobrepor(tela, e), None => tela };
         let tela = match &self.ferramentas_texto { Some(e) => crate::ferramentas_texto::sobrepor(tela, e, &self.config), None => tela };
         let tela = match &self.propriedades {
-            Some(p) => propriedades::sobrepor(tela, p, self.sessao.estatisticas(), self.tamanho_janela.width),
+            Some(p) => propriedades::sobrepor(tela, p, self.sessao.estatisticas(), self.tamanho_janela),
             None => tela,
         };
         let tela = match &self.impressao {
@@ -5131,7 +5132,7 @@ impl FeatherSlideApp {
                 let usadas = if m == crate::menu_fonte::MenuFonte::Substituir { self.sessao.fontes_usadas() } else { Vec::new() };
                 let de = self.fonte_substituir_atual();
                 let avisos = if m == crate::menu_fonte::MenuFonte::Acessibilidade { self.sessao.acessibilidade() } else { Vec::new() };
-                crate::menu_fonte::sobrepor(tela, m, esp, duplos, f.as_ref(), (&usadas, &de), &avisos, self.tamanho_janela.width)
+                crate::menu_fonte::sobrepor(tela, m, esp, duplos, f.as_ref(), (&usadas, &de), &avisos, self.tamanho_janela)
             }
             None => tela,
         };
@@ -5140,11 +5141,11 @@ impl FeatherSlideApp {
             None => tela,
         };
         let tela = match self.galeria_figuras {
-            Some(q) => crate::galeria_figuras::sobrepor(tela, q, &self.busca_icones, self.tamanho_janela.width),
+            Some(q) => crate::galeria_figuras::sobrepor(tela, q, &self.busca_icones, self.tamanho_janela),
             None => tela,
         };
         let tela = match self.galeria_layouts {
-            Some(novo) => crate::galeria_layouts::sobrepor(tela, novo, &self.sessao, self.tamanho_janela.width),
+            Some(novo) => crate::galeria_layouts::sobrepor(tela, novo, &self.sessao, self.tamanho_janela),
             None => tela,
         };
         let tela = match &self.menu {
@@ -5152,7 +5153,7 @@ impl FeatherSlideApp {
             None => tela,
         };
         let tela = match &self.opiniao {
-            Some(o) => o.dialogo(Mensagem::Opiniao).subtitulo(self.opiniao_aviso.as_str()).sobre(tela),
+            Some(o) => o.dialogo(Mensagem::Opiniao).subtitulo(self.opiniao_aviso.as_str()).altura_janela(self.tamanho_janela.height).sobre(tela),
             None => tela,
         };
         if let (Some(idx), Some(pos)) = (self.arrastando_slide, self.cursor_arrasto) {
@@ -6540,6 +6541,125 @@ fn ui010_arrasto_de_secao_cancelado_nao_reordena_slides() {
 
 #[cfg(test)]
 mod testes_do_app {
+    /// Um PNG por tela, em janela normal e de notebook, e a lista dos botões que caem fora dela:
+    /// `CAPTURA_TELAS=pasta cargo test fotografar_telas -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "imagens: rode à mão"]
+    fn fotografar_telas() {
+        let pasta = std::path::PathBuf::from(std::env::var_os("CAPTURA_TELAS").expect("CAPTURA_TELAS=pasta"));
+        for janela in [Size::new(1280.0, 800.0), Size::new(1024.0, 600.0)] {
+            for (nome, abrir) in TELAS {
+                let mut app = app_de_exemplo(janela);
+                abrir(&mut app);
+                let (mut r, st, tema) = (pelicano::Renderer::new(), pelicano::States::default(), crate::tema::tema());
+                let _ = pelicano::capture(&app.view(WindowId::MAIN), janela, 1.0, &tema, &mut r, None);
+                for b in botoes_fora(&app, janela, &mut r, &st, &tema) { println!("{}x{} {nome}: {b}", janela.width, janela.height); }
+                std::fs::write(pasta.join(format!("{}-{nome}.png", janela.height)), pelicano::capture(&app.view(WindowId::MAIN), janela, 1.0, &tema, &mut r, None)).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn os_botoes_dos_paineis_cabem_na_janela_minima() {
+        let janela = Size::new(800.0, 480.0);
+        for (tela, botao) in [("propriedades", "Aplicar"), ("reutilizar", "Manter original"), ("topicos", "Aplicar aos slides"),
+            ("imprimir", "Cancelar"), ("comentario", "Comentar"), ("rodape", "Aplicar a todos"), ("opiniao", "Copiar texto")] {
+            let mut app = app_de_exemplo(janela);
+            (TELAS.iter().find(|t| t.0 == tela).unwrap().1)(&mut app);
+            let (mut r, st, tema) = (pelicano::Renderer::new(), pelicano::States::default(), crate::tema::tema());
+            let el = app.view(WindowId::MAIN);
+            r.begin(janela, 1.0, tema.background);
+            let no = pelicano::layout(&el, janela, &mut r, &st, &tema);
+            let arvore = pelicano::access_tree(&el, &no, &mut r, &st, &tema, "");
+            let nome = if tela == "opiniao" { "Copiar texto" } else { tr(botao) };
+            let b = arvore.nodes.iter().rev().find(|(_, n)| n.label() == Some(nome)).and_then(|(_, n)| n.bounds()).unwrap_or_else(|| panic!("{tela}: {botao}"));
+            assert!(b.y1 <= 480.0, "{tela}: {botao} {b:?}");
+        }
+    }
+
+    #[test]
+    fn menu_curto_nao_estica_ate_embaixo() {
+        let janela = Size::new(1280.0, 800.0);
+        let (st, tema) = (pelicano::States::default(), crate::tema::tema());
+        let base = || Space::new(Length::FILL, Length::FILL).into();
+        for menu in [
+            crate::menu_fonte::sobrepor(base(), crate::menu_fonte::MenuFonte::Caixa, 0.0, (false, false), None, (&[], ""), &[], janela),
+            crate::galeria_layouts::sobrepor(base(), true, &FeatherSlideApp::default().sessao, janela),
+            crate::galeria_figuras::sobrepor(base(), crate::galeria_figuras::Figuras::Diagramas, "", janela),
+        ] {
+            let mut r = pelicano::Renderer::new();
+            r.begin(janela, 1.0, tema.background);
+            let no = pelicano::layout(&menu, janela, &mut r, &st, &tema);
+            // base, fundo e a camada do menu; o painel é o filho dela.
+            let painel = no.children[2].children[0].rect;
+            assert!(painel.height < 600.0 && painel.width < 700.0, "{painel:?}");
+        }
+    }
+
+    type Abrir = fn(&mut FeatherSlideApp);
+    const TELAS: &[(&str, Abrir)] = &[
+        ("inicio", |a| a.em_tela_inicio = true),
+        ("aba-inicio", |_| {}),
+        ("aba-inserir", |a| a.aba_faixa = AbaDaFaixa::Inserir),
+        ("aba-organizar", |a| a.aba_faixa = AbaDaFaixa::Organizar),
+        ("aba-design", |a| a.aba_faixa = AbaDaFaixa::Design),
+        ("aba-transicoes", |a| a.aba_faixa = AbaDaFaixa::Transicoes),
+        ("aba-animacoes", |a| a.aba_faixa = AbaDaFaixa::Animacoes),
+        ("aba-apresentacao", |a| a.aba_faixa = AbaDaFaixa::Apresentacao),
+        ("aba-revisao", |a| a.aba_faixa = AbaDaFaixa::Revisao),
+        ("aba-exibir", |a| a.aba_faixa = AbaDaFaixa::Exibir),
+        ("classificacao", |a| a.classificacao = true),
+        ("simbolos", |a| a.painel_simbolos = true),
+        ("reutilizar", |a| a.reutilizacao = Some(reutilizar_slides::Estado::novo(a.sessao.apresentacao().clone(), "exemplo.fsdz".into()))),
+        ("rodape", |a| a.rodape = Some(a.sessao.rodape().clone())),
+        ("topicos", |a| a.topicos = Some(crate::topicos::Estado { texto: pelicano::Content::with_text(&a.sessao.topicos()) })),
+        ("personalizadas", |a| a.personalizadas = Some(personalizadas::Estado::default())),
+        ("ir-para", |a| a.ir_numero = Some("1".into())),
+        ("configuracao-slide", |a| a.configuracao_slide = Some(crate::configuracao_slide::Estado::novo(&a.sessao))),
+        ("propriedades", |a| a.propriedades = Some(propriedades::Estado::nova(a.sessao.apresentacao()))),
+        ("imprimir", |a| a.impressao = Some(crate::imprimir::Impressao::nova())),
+        ("ortografia", |a| a.ortografia = Some(crate::ortografia::Ortografia::nova())),
+        ("link", |a| a.revisao = Some(Revisao::Link(String::new()))),
+        ("comentario", |a| a.revisao = Some(Revisao::Comentario(String::new()))),
+        ("fonte-caixa", |a| a.menu_fonte = Some(crate::menu_fonte::MenuFonte::Caixa)),
+        ("fonte-paragrafo", |a| a.menu_fonte = Some(crate::menu_fonte::MenuFonte::Paragrafo)),
+        ("fonte-substituir", |a| a.menu_fonte = Some(crate::menu_fonte::MenuFonte::Substituir)),
+        ("acessibilidade", |a| a.menu_fonte = Some(crate::menu_fonte::MenuFonte::Acessibilidade)),
+        ("cor", |a| a.seletor_cor = Some(crate::faixa::AlvoCor::Preenchimento)),
+        ("formas", |a| a.galeria_figuras = Some(crate::galeria_figuras::Figuras::Formas)),
+        ("graficos", |a| a.galeria_figuras = Some(crate::galeria_figuras::Figuras::Graficos)),
+        ("diagramas", |a| a.galeria_figuras = Some(crate::galeria_figuras::Figuras::Diagramas)),
+        ("icones", |a| a.galeria_figuras = Some(crate::galeria_figuras::Figuras::Icones)),
+        ("layouts", |a| a.galeria_layouts = Some(true)),
+        ("opiniao", |a| a.abrir_opiniao()),
+    ];
+
+    fn app_de_exemplo(janela: Size) -> FeatherSlideApp {
+        let mut app = FeatherSlideApp::default();
+        for _ in 0..6 {
+            app.sessao.slide_novo("titulo_conteudo").or_else(|_| app.sessao.slide_novo("em_branco")).unwrap();
+            app.sessao.elemento_inserir(Tipo::Texto, None, None).unwrap();
+            let id = app.sessao.slide().elementos.last().unwrap().id;
+            app.sessao.texto_definir(id, "Texto de exemplo com algumas palavras").unwrap();
+            app.sessao.selecionar_por_id(id);
+        }
+        app.aplicar_dicas();
+        app.em_tela_inicio = false;
+        app.tamanho_janela = janela;
+        app
+    }
+
+    /// Os botões com nome que passam da borda da janela (dentro de uma rolagem a árvore já os corta).
+    fn botoes_fora(app: &FeatherSlideApp, janela: Size, r: &mut pelicano::Renderer, st: &pelicano::States, tema: &pelicano::Theme) -> Vec<String> {
+        let el = app.view(WindowId::MAIN);
+        r.begin(janela, 1.0, tema.background);
+        let no = pelicano::layout(&el, janela, r, st, tema);
+        pelicano::access_tree(&el, &no, r, st, tema, "").nodes.iter()
+            .filter_map(|(_, n)| Some((n.label()?, n.bounds()?)))
+            .filter(|(_, b)| b.y1 > janela.height as f64 + 1.0 || b.x1 > janela.width as f64 + 1.0)
+            .map(|(l, b)| format!("{l} ({:.0},{:.0})-({:.0},{:.0})", b.x0, b.y0, b.x1, b.y1)).collect()
+    }
+
     /// Tempos e memória do dia a dia numa apresentação de 5 e numa de 200 slides:
     /// `cargo test --release medir_tempos -- --ignored --nocapture`.
     #[test]

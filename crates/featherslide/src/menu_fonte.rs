@@ -185,9 +185,9 @@ fn itens_acessibilidade<'a>(avisos: &[featherslide_core::acessibilidade::Aviso])
 
 /// `substituir`: as fontes usadas no documento e a escolhida para sair (menu Substituir fonte).
 #[allow(clippy::too_many_arguments)]
-pub fn sobrepor<'a>(base: Element<'a, Mensagem>, menu: MenuFonte, espacamento_atual: f32, duplos: (bool, bool), formato: Option<&featherslide_core::sessao::Formato>, substituir: (&[String], &str), avisos: &[featherslide_core::acessibilidade::Aviso], largura_janela: f32) -> Element<'a, Mensagem> {
+pub fn sobrepor<'a>(base: Element<'a, Mensagem>, menu: MenuFonte, espacamento_atual: f32, duplos: (bool, bool), formato: Option<&featherslide_core::sessao::Formato>, substituir: (&[String], &str), avisos: &[featherslide_core::acessibilidade::Aviso], janela: pelicano::Size) -> Element<'a, Mensagem> {
     let largura: f32 = if menu == MenuFonte::Acessibilidade { 360.0 } else { 250.0 };
-    let (esquerda, topo) = crate::medido::ancora(menu.ancora(), largura, largura_janela, (420.0, 128.0));
+    let (esquerda, topo) = crate::medido::ancora(menu.ancora(), largura, janela.width, (420.0, 128.0));
     let (titulo, itens): (&str, Vec<Element<'a, FaixaMensagem>>) = match menu {
         MenuFonte::Caixa => (
             tr("Maiúsculas e minúsculas"),
@@ -223,8 +223,10 @@ pub fn sobrepor<'a>(base: Element<'a, Mensagem>, menu: MenuFonte, espacamento_at
             ],
         ),
     };
-    let conteudo = column![text(titulo).size(11).color(COR_TEXTO_MUTED())].push(column(itens).spacing(1)).spacing(6);
-    let painel = container(Element::from(conteudo).map(Mensagem::Faixa))
+    let conteudo = column![text(titulo).size(11).color(COR_TEXTO_MUTED())].push(column(itens).spacing(1)).spacing(6)
+        .padding(pelicano::Padding { right: if menu == MenuFonte::Paragrafo { 12.0 } else { 0.0 }, ..Default::default() });
+    let painel = container(pelicano::scrollable(Element::from(conteudo).map(Mensagem::Faixa)).height(Length::Shrink).scrollbar_width(10).scrollbar_track(COR_TRILHO_ROLAGEM()).scrollbar_color(COR_POLEGAR_ROLAGEM()))
+        .max_height((janela.height - topo - 12.0).max(120.0))
         .padding(8)
         .width(Length::Fixed(largura))
         .style(|_| Style {

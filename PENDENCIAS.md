@@ -2,6 +2,15 @@
 
 Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica em `CLAUDE.md`.
 
+## Telas conferidas por imagem (22/12/2026)
+
+- `CAPTURA_TELAS=pasta cargo test fotografar_telas -- --ignored --nocapture` grava 34 telas em 1280×800 e 1024×600.
+- Painéis, menus e galerias recebem o tamanho da janela (`Size`) e rolam em vez de cortar os botões; janela mínima
+  de 800×480. Rolagem que deve ficar do tamanho do conteúdo precisa de `.height(Length::Shrink)` (e `.width`), senão
+  o painel estica até a borda. `tema::FOLGA_DA_BARRA` afasta os campos da barra.
+- Datas das Propriedades na hora do computador (o arquivo continua em UTC).
+- **Falta:** faixa sem rolagem em Inserir, Design e Imagem (grupo que não cabe vira botão com ▾, como no FeatherCAD).
+
 ## Texto rico por trecho
 
 Levantamento de 16/12, sem código. É perda de dado em arquivo real: negrito, itálico, cor, fonte ou tamanho

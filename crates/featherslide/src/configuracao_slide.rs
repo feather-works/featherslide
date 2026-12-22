@@ -167,7 +167,7 @@ fn corpo(e: &Estado) -> Element<'_, Mensagem> {
 }
 pub fn sobrepor<'a>(base: Element<'a, Mensagem>, e: &'a Estado) -> Element<'a, Mensagem> {
     let overlay = container(
-        container(scrollable(corpo(e)).scrollbar_width(10).scrollbar_track(crate::tema::COR_TRILHO_ROLAGEM()).scrollbar_color(crate::tema::COR_POLEGAR_ROLAGEM()))
+        container(scrollable(container(corpo(e)).padding(crate::tema::FOLGA_DA_BARRA)).scrollbar_width(10).scrollbar_track(crate::tema::COR_TRILHO_ROLAGEM()).scrollbar_color(crate::tema::COR_POLEGAR_ROLAGEM()))
             .padding(20)
             .width(Length::FILL)
             .max_width(620.0)

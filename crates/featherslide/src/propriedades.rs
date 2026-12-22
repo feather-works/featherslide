@@ -2,7 +2,7 @@
 //! A edição usa um rascunho e um único comando de confirmação no motor Rust.
 
 use crate::localidade::tr;
-use featherslide_core::metadados::{data_utc, Estatisticas, Metadados};
+use featherslide_core::metadados::{Estatisticas, Metadados};
 use featherslide_core::modelo::Apresentacao;
 use pelicano::*;
 use pelicano::column;
@@ -143,11 +143,18 @@ fn painel_mapa<'a>(
 }
 
 /// Mostra um painel rolável; o rascunho somente é salvo quando "Aplicar" é clicado.
+/// No arquivo a data é UTC; na tela, a hora do computador (0 = arquivo sem a data).
+fn data_local(segundos: u64) -> String {
+    if segundos == 0 { return "—".into(); }
+    let (dia, hora) = crate::data_local::formatar(segundos as i64);
+    format!("{dia} {hora}")
+}
+
 pub fn sobrepor<'a>(
     base: Element<'a, Mensagem>,
     estado: &'a Estado,
     estat: Estatisticas,
-    largura_janela: f32,
+    janela: Size,
 ) -> Element<'a, Mensagem> {
     let fundo = mouse_area(Space::new(Length::FILL, Length::FILL))
         .on_press(Mensagem::Propriedades(Msg::Fechar));
@@ -166,8 +173,8 @@ pub fn sobrepor<'a>(
         campo(tr("Idioma"), "idioma", &dados.idioma),
         text(tr("Identificação e histórico (gerados pelo FeatherSlide)")).size(14),
         informacao(tr("Identificador"), &dados.identificador),
-        informacao(tr("Criação"), &data_utc(dados.criado_em_utc)),
-        informacao(tr("Modificação"), &data_utc(dados.modificado_em_utc)),
+        informacao(tr("Criação"), &data_local(dados.criado_em_utc)),
+        informacao(tr("Modificação"), &data_local(dados.modificado_em_utc)),
         informacao(tr("Último autor"), &dados.ultimo_autor),
         informacao(tr("Revisões"), &dados.revisoes.to_string()),
         informacao(tr("Tempo de edição"), &crate::localidade::trf("{} minutos (estimativa)", &[&(dados.tempo_edicao_segundos / 60)])),
@@ -186,7 +193,7 @@ pub fn sobrepor<'a>(
         informacao(tr("Comentários / resolvidos"), &format!("{} / {}", estat.comentarios, estat.comentarios_resolvidos)),
         informacao(tr("Palavras / caracteres"), &format!("{} / {}", estat.palavras, estat.caracteres)),
         informacao(tr("Fontes incorporadas"), &estat.fontes_embutidas.to_string()),
-    ].spacing(10);
+    ].spacing(10).padding(FOLGA_DA_BARRA);
 
     if !estado.aviso.is_empty() {
         campos = campos.push(text(&estado.aviso).size(12).color(COR_TEXTO_MUTED()));
@@ -201,7 +208,7 @@ pub fn sobrepor<'a>(
     ].spacing(8).align(Align::Center);
 
     let painel: Element<'a, Msg> = container(column![
-        scrollable(campos).scrollbar_width(10).scrollbar_track(COR_TRILHO_ROLAGEM()).scrollbar_color(COR_POLEGAR_ROLAGEM()).height(Length::Fixed(550.0)),
+        scrollable(campos).scrollbar_width(10).scrollbar_track(COR_TRILHO_ROLAGEM()).scrollbar_color(COR_POLEGAR_ROLAGEM()).height(Length::Fixed((janela.height - 160.0).clamp(80.0, 550.0))),
         botoes,
     ].spacing(12))
         .width(Length::Fixed(700.0))
@@ -214,7 +221,7 @@ pub fn sobrepor<'a>(
                 offset: Point::new(0.0, 6.0), blur: 18.0 }),
             ..Default::default()
         }).into();
-    let esquerda = ((largura_janela - 700.0) / 2.0).max(8.0);
+    let esquerda = ((janela.width - 700.0) / 2.0).max(8.0);
     let pop = container(painel.map(Mensagem::Propriedades))
         .padding(Padding { top: 48.0, left: esquerda, right: 0.0, bottom: 0.0 });
     stack![base, fundo, pop].into()

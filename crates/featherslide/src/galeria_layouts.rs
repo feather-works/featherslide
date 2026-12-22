@@ -31,8 +31,9 @@ pub const NOMES: [(&str, &str); 14] = [
 fn cartao<'a>(layout: &'static str, nome: &'static str, quadro: Quadro) -> Element<'a, FaixaMensagem> {
     button(
         column![
-            Element::from(program(Miniatura::nova(Some(quadro), None, false)).width(Length::Fixed(132.0)).height(Length::Fixed(74.0)))
-                .map(|_: MiniaturaMensagem| FaixaMensagem::FecharGaleria),
+            container(Element::from(program(Miniatura::nova(Some(quadro), None, false)).width(Length::Fixed(132.0)).height(Length::Fixed(74.0)))
+                .map(|_: MiniaturaMensagem| FaixaMensagem::FecharGaleria))
+                .padding(1).style(|_| Style { border: Border { color: COR_BORDA(), width: 1.0, radius: [0.0; 4] }, ..Style::default() }),
             text(tr(nome)).size(12),
         ]
         .spacing(6)
@@ -49,7 +50,7 @@ fn cartao<'a>(layout: &'static str, nome: &'static str, quadro: Quadro) -> Eleme
 }
 
 /// A galeria sobre a tela; clicar fora fecha. `novo`: cria um slide; senão troca o layout do atual.
-pub fn sobrepor<'a>(base: Element<'a, Mensagem>, novo: bool, sessao: &featherslide_core::sessao::Sessao, largura_janela: f32) -> Element<'a, Mensagem> {
+pub fn sobrepor<'a>(base: Element<'a, Mensagem>, novo: bool, sessao: &featherslide_core::sessao::Sessao, janela: pelicano::Size) -> Element<'a, Mensagem> {
     let fundo = mouse_area(Space::new(Length::FILL, Length::FILL)).on_press(Mensagem::Faixa(FaixaMensagem::FecharGaleria));
     let mut grade = column![].spacing(4);
     for par in NOMES.chunks(4) {
@@ -60,14 +61,16 @@ pub fn sobrepor<'a>(base: Element<'a, Mensagem>, novo: bool, sessao: &feathersli
         grade = grade.push(linha);
     }
     let titulo = if novo { tr("Novo slide") } else { tr("Layout do slide") };
-    let painel = container(column![text(titulo).size(12).color(COR_TEXTO_MUTED()), grade].spacing(8))
+    let (esquerda, topo) = crate::medido::ancora("novo_slide", 660.0, janela.width, (110.0, 128.0));
+    let conteudo = column![text(titulo).size(12).color(COR_TEXTO_MUTED()), grade].spacing(8).padding(FOLGA_DA_BARRA);
+    let painel = container(pelicano::scrollable(conteudo).width(Length::Shrink).height(Length::Shrink).scrollbar_width(10).scrollbar_track(COR_TRILHO_ROLAGEM()).scrollbar_color(COR_POLEGAR_ROLAGEM()))
+        .max_height((janela.height - topo - 12.0).max(120.0))
         .padding(12)
         .style(|_| Style {
             background: Some(Background::Color(COR_PAINEL())),
             text_color: Some(COR_TEXTO()),
             border: Border { color: COR_BORDA(), width: 1.0, radius: [8.0; 4] },
             shadow: Some(Shadow { color: Color::rgb8(0, 0, 0).alpha(0.3), offset: Point::new(0.0, 6.0), blur: 18.0 }), ..Style::default() });
-    let (esquerda, topo) = crate::medido::ancora("novo_slide", 640.0, largura_janela, (110.0, 128.0));
     let sobreposto = container(painel.map_fixed()).padding(pelicano::Padding { top: topo, left: esquerda, right: 0.0, bottom: 0.0 });
     pelicano::stack![base, fundo, sobreposto].into()
 }

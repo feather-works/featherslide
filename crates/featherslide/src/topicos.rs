@@ -12,7 +12,7 @@ pub struct Estado {
     pub texto: Content,
 }
 
-pub fn sobrepor<'a>(base: Element<'a, Mensagem>, estado: &'a Estado, largura_janela: f32) -> Element<'a, Mensagem> {
+pub fn sobrepor<'a>(base: Element<'a, Mensagem>, estado: &'a Estado, janela: Size) -> Element<'a, Mensagem> {
     let fundo = mouse_area(Space::new(Length::FILL, Length::FILL)).on_press(Mensagem::TopicosFechar);
     let painel = container(column![
         row![
@@ -24,7 +24,7 @@ pub fn sobrepor<'a>(base: Element<'a, Mensagem>, estado: &'a Estado, largura_jan
             .size(11.5)
             .color(COR_TEXTO_MUTED()),
         container(text_editor(&estado.texto).size(13.0).wrap(true).id("featherslide.topicos"))
-            .height(Length::Fixed(380.0))
+            .height(Length::Fixed((janela.height - 270.0).clamp(80.0, 380.0)))
             .width(Length::FILL),
         row![
             Space::new(Length::FILL, Length::Fixed(1.0)),
@@ -41,7 +41,7 @@ pub fn sobrepor<'a>(base: Element<'a, Mensagem>, estado: &'a Estado, largura_jan
         shadow: Some(Shadow { color: Color::rgb8(0, 0, 0).alpha(0.25), offset: Point::new(0.0, 6.0), blur: 18.0 }),
         ..Default::default()
     });
-    let x = ((largura_janela - 720.0) / 2.0).max(8.0);
+    let x = ((janela.width - 720.0) / 2.0).max(8.0);
     let pop = container(painel).padding(Padding { top: 70.0, left: x, right: 0.0, bottom: 0.0 });
     stack![base, fundo, pop].into()
 }
