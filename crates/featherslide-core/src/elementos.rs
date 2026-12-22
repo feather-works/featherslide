@@ -293,9 +293,7 @@ impl Sessao {
             Ok((vec![s.atual], false))
         })?;
         // "Inserir" e "preencher" são um passo só do desfazer.
-        if let (Some(r), Some(ultimo)) = (inserido, self.desfazer.last_mut()) {
-            *ultimo = r;
-        }
+        self.desfazer.trocar_ultimo(inserido);
         Ok(m)
     }
 
@@ -1377,9 +1375,7 @@ impl Sessao {
         // Junta o "inserir" e o "escrever" num passo só do desfazer.
         let inserido = self.desfazer.pop();
         let m = self.texto_definir(id, &texto)?;
-        if let (Some(r), Some(ultimo)) = (inserido, self.desfazer.last_mut()) {
-            *ultimo = r;
-        }
+        self.desfazer.trocar_ultimo(inserido);
         Ok(m)
     }
 

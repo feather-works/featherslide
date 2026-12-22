@@ -89,12 +89,12 @@ pub struct Sessao {
     pub(crate) ap: Apresentacao,
     pub(crate) atual: usize,
     pub(crate) selecao: Vec<u64>,
-    pub(crate) desfazer: Vec<Retrato>,
+    pub(crate) desfazer: crate::edicao::Passos,
     /// O estado de antes de uma prévia em andamento (o seletor de cor aberto): vira UM passo do
     /// desfazer quando a prévia é confirmada.
     pub(crate) previa: Option<Retrato>,
     pub(crate) previa_sujo: bool,
-    pub(crate) refazer: Vec<Retrato>,
+    pub(crate) refazer: crate::edicao::Passos,
     pub(crate) versao: u64,
     /// A versão de cada slide, pelo `id` (não vai para o arquivo).
     pub(crate) versoes: HashMap<u64, u64>,
@@ -134,7 +134,7 @@ impl Sessao {
             let slide = slide_com_layout(&mut ap, "titulo");
             ap.slides.push(slide);
         }
-        Self { ap, atual: 0, selecao: Vec::new(), desfazer: Vec::new(), previa: None, previa_sujo: false, refazer: Vec::new(), versao: 1, versoes: HashMap::new(), sujo: false, dicas: Dicas::default(), transferencia: Vec::new(), busca: None, ultima_edicao: None, digitacao: None, empurrao: None, item_clicado: None, no_mestre: false }
+        Self { ap, atual: 0, selecao: Vec::new(), desfazer: Default::default(), previa: None, previa_sujo: false, refazer: Default::default(), versao: 1, versoes: HashMap::new(), sujo: false, dicas: Dicas::default(), transferencia: Vec::new(), busca: None, ultima_edicao: None, digitacao: None, empurrao: None, item_clicado: None, no_mestre: false }
     }
 
     /// Uma cópia recuperada ainda precisa de um destino escolhido pelo usuário.

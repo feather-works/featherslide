@@ -6540,6 +6540,67 @@ fn ui010_arrasto_de_secao_cancelado_nao_reordena_slides() {
 
 #[cfg(test)]
 mod testes_do_app {
+    /// Tempos e memória do dia a dia numa apresentação de 5 e numa de 200 slides:
+    /// `cargo test --release medir_tempos -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "medição: rode à mão"]
+    fn medir_tempos() {
+        use std::time::Instant;
+        let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
+        let memoria = || std::fs::read_to_string("/proc/self/statm").ok().and_then(|s| s.split(' ').nth(1)?.parse::<f64>().ok()).map_or(0.0, |p| p * 4096.0 / 1048576.0);
+        let t = Instant::now();
+        let n = featherslide_core::modelos::MODELOS.iter().filter_map(|m| Sessao::nova(featherslide_core::modelos::criar(m.id)?).quadro(0, None, false).ok().flatten()).count();
+        println!("montar os {n} modelos: {:.1} ms", ms(t));
+        for slides in [5, 200] {
+            let mut app = FeatherSlideApp::default();
+            for _ in 0..slides {
+                app.sessao.slide_novo("em_branco").unwrap();
+                for k in 0..12 {
+                    app.sessao.elemento_inserir(Tipo::Retangulo, Some([20.0 + 70.0 * k as f32, 40.0 + 30.0 * k as f32, 160.0, 60.0]), None).unwrap();
+                    let id = app.sessao.slide().elementos.last().unwrap().id;
+                    app.sessao.texto_definir(id, "Texto de exemplo com algumas palavras na caixa").unwrap();
+                }
+            }
+            app.sessao = Sessao::nova(app.sessao.apresentacao().clone());
+            app.em_tela_inicio = false;
+            app.config.ortografia_automatica = true;
+            app.corretor = featherslide_ortografia::Corretor::carregar(&["pt-BR".to_string()]).ok();
+            let mut desenho = pelicano::Renderer::new();
+            let mut medir = |app: &mut FeatherSlideApp, nome: &str, vezes: usize, f: &mut dyn FnMut(&mut FeatherSlideApp)| {
+                let (mut so, mut com) = (Vec::new(), Vec::new());
+                for _ in 0..vezes {
+                    let t = Instant::now();
+                    f(app);
+                    so.push(ms(t));
+                    let _ = pelicano::capture(&app.view(WindowId::MAIN), Size::new(1280.0, 800.0), 1.0, &crate::tema::tema(), &mut desenho, None);
+                    com.push(ms(t));
+                }
+                so.sort_by(f64::total_cmp);
+                com.sort_by(f64::total_cmp);
+                println!("{slides} slides: {nome}: {:.1} ms (com o desenho {:.1} ms)", so[vezes / 2], com[vezes / 2]);
+            };
+            medir(&mut app, "primeiro quadro", 1, &mut |_| {});
+            medir(&mut app, "parado", 7, &mut |_| {});
+            app.sessao.selecionar_no_ponto(30.0, 45.0, false);
+            let e = app.sessao.slide().elementos[0].id;
+            medir(&mut app, "mudar o texto", 7, &mut |a| { let t = format!("{} x", a.sessao.slide().elementos[0].texto); a.sessao.texto_definir(e, &t).unwrap(); });
+            medir(&mut app, "desfazer", 5, &mut |a| { let _ = a.sessao.desfazer(); });
+            let mut k = 0;
+            medir(&mut app, "trocar de slide", 7, &mut |a| { k = (k + 1) % slides; a.sessao.slide_ir(k).unwrap(); });
+            // Sem devolver ao sistema o que a preparação soltou, o desfazer reaproveita aquilo e parece de graça.
+            #[cfg(target_env = "gnu")]
+            unsafe { libc::malloc_trim(0); }
+            let antes = memoria();
+            let t = Instant::now();
+            for i in 0..200 {
+                let id = app.sessao.slide().elementos[i % 12].id;
+                app.sessao.texto_definir(id, &format!("edição {i}")).unwrap();
+            }
+            let (tempo, gasto) = (ms(t), memoria() - antes);
+            println!("{slides} slides: 200 edições: {tempo:.1} ms, +{gasto:.0} MB em {} passos de desfazer, {} elementos", app.sessao.marca_desfazer(), app.sessao.apresentacao().slides.iter().map(|s| s.elementos.len()).sum::<usize>());
+        }
+    }
+
     #[test]
     fn conector_pede_origem_e_destino_quando_nao_ha_selecao() {
         let mut app=FeatherSlideApp::default();app.sessao.slide_novo("em_branco").unwrap();

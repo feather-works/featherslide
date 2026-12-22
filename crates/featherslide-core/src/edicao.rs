@@ -1,9 +1,10 @@
 //! Desfazer e refazer: antes de cada edição a apresentação inteira é guardada (um
-//! retrato). Uma apresentação tem dezenas de slides, não milhões de células — o
-//! retrato custa pouco e não erra. Depois de desfazer, só os slides que de fato
+//! retrato). Na pilha, os slides iguais aos do passo vizinho são compartilhados: um
+//! passo custa os slides que mudaram, não a apresentação. Depois de desfazer, só os slides que de fato
 //! mudaram ganham versão nova (as outras miniaturas ficam).
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Instant;
 
 use crate::modelo::Slide;
@@ -11,6 +12,68 @@ use crate::sessao::{Mudanca, Retrato, Sessao};
 
 /// Quantos passos o desfazer guarda.
 const PASSOS: usize = 200;
+
+/// Um retrato guardado na pilha: `resto.ap.slides` fica vazio e os slides vão em `slides`.
+#[derive(Clone)]
+pub(crate) struct Passo {
+    resto: Retrato,
+    slides: Vec<Arc<Slide>>,
+}
+
+impl Passo {
+    /// O retrato inteiro de volta (só copia o slide que outro passo ainda usa).
+    fn abrir(self) -> Retrato {
+        let mut r = self.resto;
+        r.ap.slides = self.slides.into_iter().map(Arc::unwrap_or_clone).collect();
+        r
+    }
+}
+
+/// A pilha do desfazer (ou do refazer). Sem compartilhar, 200 passos em 200 slides gastavam 356 MB.
+#[derive(Clone, Default)]
+pub(crate) struct Passos(Vec<Passo>);
+
+impl Passos {
+    /// Guarda o retrato; passando do teto, o mais antigo sai.
+    pub(crate) fn push(&mut self, mut r: Retrato) {
+        let vizinho: HashMap<u64, &Arc<Slide>> = self.0.last().map(|p| p.slides.iter().map(|s| (s.id, s)).collect()).unwrap_or_default();
+        let slides = std::mem::take(&mut r.ap.slides).into_iter().map(|s| match vizinho.get(&s.id) {
+            Some(v) if ***v == s => Arc::clone(v),
+            _ => Arc::new(s),
+        }).collect();
+        self.0.push(Passo { resto: r, slides });
+        if self.0.len() > PASSOS {
+            self.0.remove(0);
+        }
+    }
+
+    pub(crate) fn pop(&mut self) -> Option<Passo> {
+        self.0.pop()
+    }
+
+    /// Põe `p` no lugar do último passo (duas edições que viram uma).
+    pub(crate) fn trocar_ultimo(&mut self, p: Option<Passo>) {
+        if let (Some(p), Some(ultimo)) = (p, self.0.last_mut()) {
+            *ultimo = p;
+        }
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    fn clear(&mut self) {
+        self.0.clear();
+    }
+
+    fn truncate(&mut self, n: usize) {
+        self.0.truncate(n);
+    }
+}
 
 /// `Elemento::destino` é a posição do slide (1 = o primeiro): quando a lista muda (mover, excluir,
 /// inserir), o gatilho segue o mesmo slide; se ele saiu, o gatilho fica sem destino. Só nos slides
@@ -64,9 +127,6 @@ impl Sessao {
                     }
                 }
                 self.desfazer.push(antes);
-                if self.desfazer.len() > PASSOS {
-                    self.desfazer.remove(0);
-                }
                 self.refazer.clear();
                 Ok(self.mudou(slides, lista))
             }
@@ -147,9 +207,6 @@ impl Sessao {
     pub fn confirmar_previa(&mut self) {
         if let Some(antes) = self.previa.take() {
             self.desfazer.push(antes);
-            if self.desfazer.len() > PASSOS {
-                self.desfazer.remove(0);
-            }
             self.refazer.clear();
         }
     }
@@ -179,7 +236,7 @@ impl Sessao {
     /// Desfaz a última edição (`None` se não há o que desfazer).
     pub fn desfazer(&mut self) -> Option<Mudanca> {
         self.confirmar_previa();
-        let r = self.desfazer.pop()?;
+        let r = self.desfazer.pop()?.abrir();
         let agora = self.retrato();
         self.refazer.push(agora);
         Some(self.trocar(r))
@@ -188,9 +245,64 @@ impl Sessao {
     /// Refaz o que foi desfeito (`None` se não há o que refazer).
     pub fn refazer(&mut self) -> Option<Mudanca> {
         self.confirmar_previa();
-        let r = self.refazer.pop()?;
+        let r = self.refazer.pop()?.abrir();
         let agora = self.retrato();
         self.desfazer.push(agora);
         Some(self.trocar(r))
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use crate::modelo::Tipo;
+
+    /// Editar um slide guarda só ele de novo; desfazer tudo e refazer tudo devolve o mesmo documento.
+    #[test]
+    fn os_passos_dividem_os_slides_iguais_e_voltam_exatos() {
+        let mut s = Sessao::default();
+        for _ in 0..4 {
+            s.slide_novo("em_branco").unwrap();
+            s.elemento_inserir(Tipo::Retangulo, None, None).unwrap();
+        }
+        let id = s.slide().elementos[0].id;
+        let mut estados = vec![s.apresentacao().slides.clone()];
+        for k in 0..5 {
+            s.texto_definir(id, &format!("texto {k}")).unwrap();
+            estados.push(s.apresentacao().slides.clone());
+        }
+        // Mexer na lista também: mover desloca os índices e o par de cada slide segue pelo `id`.
+        s.slide_mover(0, 3).unwrap();
+        estados.push(s.apresentacao().slides.clone());
+        let onde = s.apresentacao().slides.iter().position(|x| x.elementos.iter().any(|e| e.id == id)).unwrap();
+        s.slide_ir(onde).unwrap();
+        s.texto_definir(id, "fim").unwrap();
+        estados.push(s.apresentacao().slides.clone());
+
+        let p = &s.desfazer.0;
+        let (a, b) = (&p[p.len() - 2], &p[p.len() - 1]);
+        assert!(b.slides.iter().all(|x| a.slides.iter().any(|y| Arc::ptr_eq(x, y))), "mover não copia slide nenhum");
+        let (c, d) = (&p[p.len() - 4], &p[p.len() - 3]);
+        assert_eq!(d.slides.iter().zip(&c.slides).filter(|(x, y)| !Arc::ptr_eq(x, y)).count(), 1, "digitar guarda só o slide mexido");
+
+        for e in estados.iter().rev().skip(1) {
+            s.desfazer().unwrap();
+            assert_eq!(&s.apresentacao().slides, e);
+        }
+        for e in estados.iter().skip(1) {
+            s.refazer().unwrap();
+            assert_eq!(&s.apresentacao().slides, e);
+        }
+    }
+
+    #[test]
+    fn o_desfazer_para_no_teto() {
+        let mut s = Sessao::default();
+        s.elemento_inserir(Tipo::Retangulo, None, None).unwrap();
+        let id = s.slide().elementos.last().unwrap().id;
+        for k in 0..PASSOS + 30 {
+            s.texto_definir(id, &k.to_string()).unwrap();
+        }
+        assert_eq!(s.marca_desfazer(), PASSOS);
     }
 }

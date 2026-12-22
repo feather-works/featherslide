@@ -868,3 +868,7 @@ insere e seleciona uma caixa de texto, fotografa a janela principal (1280×800) 
 `FEATHERSLIDE_CAPTURAR_MENU=caixa|espacamento|tracos` abre também um menu da Fonte.
 A primeira foto às vezes sai antes do menu aparecer: repetir. Usar antes de devolver
 mudança visual ao usuário.
+- **Desfazer leve (22/12/2026)**: `edicao::Passos` guarda cada passo com os slides em `Arc`, e o slide igual ao do passo vizinho é o
+  mesmo `Arc` (o par segue pelo `id`). Em 200 slides com 12 caixas cada, 200 edições gastavam 356 MB e agora gastam 5 MB; o teto de 200
+  passos mora no `push`. `Retrato` continua sendo a apresentação inteira: só a pilha é compactada. `medir_tempos` (em `app.rs`,
+  `cargo test --release medir_tempos -- --ignored --nocapture`) repete a medição; os 25 modelos da tela inicial montam em 2 ms.
