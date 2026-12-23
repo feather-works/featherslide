@@ -9,6 +9,7 @@ use featherslide_core::temas::TEMAS;
 use pelicano::{button, column, container, pick_list, row, text, Space};
 use pelicano::{Align, Background, Border, Color, Element, Length, Status, Style, Theme};
 
+use crate::encaixe::{g, Grupo};
 use crate::faixa::FaixaMensagem;
 use crate::icones::*;
 use crate::tema::*;
@@ -17,6 +18,10 @@ type Msg = FaixaMensagem;
 
 /// O que as abas precisam saber do documento e da interface.
 pub struct Contexto {
+    /// Só este grupo da aba, para abrir o que foi recolhido por falta de largura.
+    pub so_grupo: Option<usize>,
+    /// Janela estreita: a barra de abas larga o F12 e o nome "Início" para Ajuda e Configurações caberem.
+    pub estreita: bool,
     pub tem_selecao: bool,
     /// O tipo do primeiro elemento selecionado (`tabela`, `grafico`…); vazio se não há.
     pub tipo_sel: String,
@@ -294,7 +299,7 @@ const INICIOS: [&str; 3] = ["Ao clicar", "Com a anterior", "Após a anterior"];
 const TABELAS: [&str; 8] = ["2 × 2", "3 × 3", "4 × 4", "5 × 3", "6 × 4", "8 × 5", "10 × 6", "12 × 8"];
 const EQUACOES: [&str; 8] = ["E = mc²", "a² + b² = c²", "x = (−b ± √(b² − 4ac)) / 2a", "∑ xᵢ / n", "∫ f(x) dx", "F = m · a", "A = π · r²", "e^(iπ) + 1 = 0"];
 
-pub fn inserir<'a>(c: &Contexto) -> Element<'a, Msg> {
+pub fn inserir<'a>(c: &Contexto) -> Vec<Grupo<'a>> {
     let tabelas = grupo(
         menu_com_icone(icone_tabela(22.0, "#1a73e8"), tr("Tabela"), &TABELAS, |t| {
             let mut p = t.split(" × ").filter_map(|n| n.parse::<usize>().ok());
@@ -432,10 +437,20 @@ pub fn inserir<'a>(c: &Contexto) -> Element<'a, Msg> {
         tr("Links"),
     );
 
-    let mut abas: Vec<Element<'a, Msg>> = vec![tabelas, imagens, ilustracoes, girar, cantos, texto, simbolos, links];
+    let mut abas = vec![
+        g(tabelas, icone_tabela(22.0, "#1a73e8"), tr("Tabelas")),
+        g(imagens, icone_imagem(22.0, "#1a73e8"), tr("Mídia")),
+        g(ilustracoes, icone_formas(22.0, "#1a73e8"), tr("Ilustrações")),
+        g(girar, icone_girar(22.0, "#1a73e8"), tr("Girar e ângulos")),
+        g(cantos, icone_arredondar(22.0, "#1a73e8"), tr("Pontas")),
+        g(texto, icone_caixa_texto(22.0, "#1a73e8"), tr("Texto")),
+        g(simbolos, icone_simbolo(22.0, "#1a73e8"), tr("Símbolos")),
+        g(links, icone_link(22.0, "#1a73e8"), tr("Links")),
+    ];
+    let selecionado = |inteiro, icone, nome| Grupo { do_selecionado: true, ..g(inteiro, icone, nome) };
     match c.tipo_sel.as_str() {
         "tabela" => {
-            abas.push(grupo(
+            abas.push(selecionado(grupo(
                 row![
                     column![
                         pequeno(icone_linha_mais(13.0, "#5f6368"), tr("Linha"), Some(Msg::TabelaEstrutura("linha+")), false),
@@ -466,8 +481,8 @@ pub fn inserir<'a>(c: &Contexto) -> Element<'a, Msg> {
                 .spacing(8)
                 .into(),
                 tr("Tabela selecionada"),
-            ));
-            abas.push(grupo(
+            ), icone_tabela(22.0, "#1a73e8"), tr("Tabela selecionada")));
+            abas.push(selecionado(grupo(
                 column![
                     text(crate::localidade::trf("Bordas: {} pt", &[&(format!("{:.1}", c.espessura))])).size(11),
                     row![
@@ -476,7 +491,7 @@ pub fn inserir<'a>(c: &Contexto) -> Element<'a, Msg> {
                     ].spacing(4),
                 ].spacing(4).into(),
                 tr("Bordas da tabela"),
-            ));
+            ), icone_grade(22.0, "#1a73e8"), tr("Bordas da tabela")));
             // Estilos prontos: a cor do cabeçalho (as linhas alternadas seguem a mesma cor, mais clara).
             let estilo = |cor: &'static str, nome: &'static str| -> Element<'a, Msg> {
                 let hex = u32::from_str_radix(if cor.is_empty() { "e8f0fe" } else { &cor[1..] }, 16).unwrap_or(0xffffff);
@@ -489,7 +504,7 @@ pub fn inserir<'a>(c: &Contexto) -> Element<'a, Msg> {
                 dica(button(quadrado).padding(2).style(estilo_botao_pequeno(c.preenchimento == cor)).on_press(Msg::Preenchimento(cor.into())), nome)
             };
             let [faixas, primeira, totais] = c.tabela_opcoes;
-            abas.push(grupo(
+            abas.push(selecionado(grupo(
                 column![
                     row![
                         estilo("", tr("Azul claro (o padrão)")),
@@ -511,23 +526,23 @@ pub fn inserir<'a>(c: &Contexto) -> Element<'a, Msg> {
                 .spacing(4)
                 .into(),
                 tr("Estilo da tabela"),
-            ));
+            ), icone_paleta(22.0, "#1a73e8"), tr("Estilo da tabela")));
         }
-        "grafico" => abas.push(grupo(
+        "grafico" => abas.push(selecionado(grupo(
             column![
                 grande(icone_dados(22.0, "#1a73e8"), tr("Editar dados…"), Some(Msg::EditarDadosGrafico), false),
                 pequeno(icone_salvar(13.0, "#5f6368"), tr("Exportar gráfico SVG…"), Some(Msg::ExportarGraficoSvg), false),
             ].spacing(4).into(),
             tr("Gráfico selecionado"),
-        )),
+        ), icone_grafico(22.0, "#1a73e8"), tr("Gráfico selecionado"))),
         _ => {}
     }
-    row(abas).spacing(4).align(Align::Center).into()
+    abas
 }
 
 // ------------------------------------------------------------------ Organizar
 
-pub fn organizar<'a>(c: &Contexto) -> Element<'a, Msg> {
+pub fn organizar<'a>(c: &Contexto) -> Vec<Grupo<'a>> {
     // O grupo Alinhar do FeatherPDF: ícones do feather-ui, e "Ao slide" / "À seleção" no lugar
     // de dois grupos repetidos.
     let ao_slide = c.alinhar_ao_slide;
@@ -589,8 +604,12 @@ pub fn organizar<'a>(c: &Contexto) -> Element<'a, Msg> {
         grande(icone_painel(22.0, "#1a73e8"), tr("Painel de seleção"), Some(Msg::PainelSelecao), c.painel_selecao),
         tr("Itens do slide"),
     );
-    let linha = row![alinhar, agrupar, espelhar, painel].spacing(4).align(Align::Center);
-    linha.into()
+    vec![
+        g(alinhar, icone_alinhar_esq(22.0, "#1a73e8"), tr("Alinhar")),
+        g(agrupar, icone_agrupar(22.0, "#1a73e8"), tr("Agrupar")),
+        g(espelhar, icone_girar(22.0, "#1a73e8"), tr("Espelhar")),
+        g(painel, icone_painel(22.0, "#1a73e8"), tr("Itens do slide")),
+    ]
 }
 
 /// Operações sobre as formas selecionadas, na aba contextual de formato.
@@ -991,37 +1010,38 @@ fn imagem_grupo_arquivo<'a>(c: &Contexto) -> Element<'a, Msg> {
 }
 
 /// Aba de imagens compacta: tudo acessível na faixa, sem janela modal de ajustes.
-pub fn imagem<'a>(c: &Contexto) -> Element<'a, Msg> {
+pub fn imagem<'a>(c: &Contexto) -> Vec<Grupo<'a>> {
     if c.tipo_sel == "icone" { return formato_icone(c); }
     if c.tipo_sel == "wordart" { return formato_wordart(c); }
     if c.tipo_sel != "imagem" {
-        let mut grupos = row![];
+        let mut grupos = Vec::new();
         if c.tipo_sel=="caminho" {
-            grupos=grupos.push(grupo_cor(tr("Preenchimento"),&c.preenchimento,crate::faixa::AlvoCor::Preenchimento,tr("Preenchimento"))).push(grupo_contorno_formato(c));
+            grupos.push(g(grupo_cor(tr("Preenchimento"),&c.preenchimento,crate::faixa::AlvoCor::Preenchimento,tr("Preenchimento")), icone_paleta(22.0, "#1a73e8"), tr("Preenchimento")));
+            grupos.push(g(grupo_contorno_formato(c), icone_lapis(22.0, "#1a73e8"), tr("Contorno")));
         }
-        if c.n_selecao > 1 { grupos = grupos.push(grupo_mesclar_formas(c)); }
+        if c.n_selecao > 1 { grupos.push(g(grupo_mesclar_formas(c), icone_formas(22.0, "#1a73e8"), tr("Mesclar formas"))); }
         if c.tipo_sel == "caminho" {
-            grupos = grupos.push(grupo(column![
+            grupos.push(g(grupo(column![
                 pequeno(icone_duplicar(13.0, "#5f6368"), tr("Converter SVG"), Some(Msg::ConverterSvg), false),
                 pequeno(icone_salvar(13.0, "#5f6368"), tr("Exportar SVG…"), Some(Msg::ExportarSvg), false),
-            ].spacing(4).into(), tr("Vetores")));
+            ].spacing(4).into(), tr("Vetores")), icone_formas(22.0, "#1a73e8"), tr("Vetores")));
         }
-        return grupos.spacing(4).align(Align::Center).into();
+        return grupos;
     }
 
-    row![
-        grupo_recorte_imagem(c),
-        imagem_grupo_fundo(c),
-        imagem_grupo_opacidade(c),
-        imagem_grupo_contorno(c),
-        imagem_grupo_cor(c),
-        imagem_grupo_efeitos(c),
-        imagem_grupo_arquivo(c),
-    ].spacing(0).align(Align::Center).into()
+    vec![
+        g(grupo_recorte_imagem(c), icone_cortar_figura(22.0, "#1a73e8"), tr("Recorte")),
+        g(imagem_grupo_fundo(c), icone_fundo(22.0, "#1a73e8"), tr("Fundo")),
+        g(imagem_grupo_opacidade(c), icone_ocultar(22.0, "#1a73e8"), tr("Transparência")),
+        g(imagem_grupo_contorno(c), icone_lapis(22.0, "#1a73e8"), tr("Contorno")),
+        g(imagem_grupo_cor(c), icone_paleta(22.0, "#1a73e8"), tr("Cor")),
+        g(imagem_grupo_efeitos(c), icone_tema(22.0, "#1a73e8"), tr("Efeitos")),
+        g(imagem_grupo_arquivo(c), icone_imagem(22.0, "#1a73e8"), tr("Arquivo")),
+    ]
 }
 
 /// Ferramentas do texto artístico selecionado; mudanças ficam no histórico do motor.
-fn formato_wordart<'a>(c: &Contexto) -> Element<'a, Msg> {
+fn formato_wordart<'a>(c: &Contexto) -> Vec<Grupo<'a>> {
     use featherslide_core::wordart::Transformacao;
     let texto = grupo(column![
         pelicano::text_input(tr("Texto do WordArt"), c.wordart_texto.clone()).on_input(Msg::WordArtTexto).size(13).width(230),
@@ -1053,11 +1073,17 @@ fn formato_wordart<'a>(c: &Contexto) -> Element<'a, Msg> {
         ].spacing(4),
         pequeno(icone_wordart(12.0, "#5f6368"), tr("Sombra"), Some(Msg::WordArtSombra(!c.wordart_sombra)), c.wordart_sombra),
     ].spacing(4).into(), tr("Transformar"));
-    row![texto, estilos, grupo_cor(tr("Cor do texto"), &c.cor_texto, crate::faixa::AlvoCor::Texto, tr("Preenchimento")), grupo_contorno_formato(c), transformar].spacing(4).align(Align::Center).into()
+    vec![
+        g(texto, icone_caixa_texto(22.0, "#1a73e8"), tr("Texto e fonte")),
+        g(estilos, icone_wordart(22.0, "#1a73e8"), tr("Estilos")),
+        g(grupo_cor(tr("Cor do texto"), &c.cor_texto, crate::faixa::AlvoCor::Texto, tr("Preenchimento")), icone_paleta(22.0, "#1a73e8"), tr("Preenchimento")),
+        g(grupo_contorno_formato(c), icone_lapis(22.0, "#1a73e8"), tr("Contorno")),
+        g(transformar, icone_transicao(22.0, "#1a73e8"), tr("Transformar")),
+    ]
 }
 
 /// Controles próprios dos ícones vetoriais selecionados.
-fn formato_icone<'a>(c: &Contexto) -> Element<'a, Msg> {
+fn formato_icone<'a>(c: &Contexto) -> Vec<Grupo<'a>> {
     let cor = grupo_cor(tr("Cor do ícone"), &c.preenchimento, crate::faixa::AlvoCor::Preenchimento, tr("Cor do ícone"));
     let traco = grupo(
         column![
@@ -1077,7 +1103,12 @@ fn formato_icone<'a>(c: &Contexto) -> Element<'a, Msg> {
         grande(icone_sorriso(22.0, "#1a73e8"), tr("Trocar ícone"), Some(Msg::AbrirFiguras(crate::galeria_figuras::Figuras::TrocarIcone)), false),
         grande(icone_girar(22.0, "#1a73e8"), tr("Girar 90°"), Some(Msg::GirarSelecao(90.0)), false),
     ].spacing(6).into(), tr("Desenho"));
-    row![cor, traco, tamanho, desenho].spacing(4).align(Align::Center).into()
+    vec![
+        g(cor, icone_paleta(22.0, "#1a73e8"), tr("Cor do ícone")),
+        g(traco, icone_lapis(22.0, "#1a73e8"), tr("Traço")),
+        g(tamanho, icone_zoom_mais(22.0, "#1a73e8"), tr("Tamanho proporcional")),
+        g(desenho, icone_sorriso(22.0, "#1a73e8"), tr("Desenho")),
+    ]
 }
 
 /// Recorte e enquadramento empilhados. A foto é movida diretamente no palco.
@@ -1148,7 +1179,7 @@ const FUNDOS: [(&str, &str); 7] = [
 
 const NOMES_DE_FUNDO: [&str; 7] = ["Branco", "Cinza claro", "Creme", "Azul claro", "Verde claro", "Escuro", "Preto"];
 
-pub fn design<'a>(c: &Contexto) -> Element<'a, Msg> {
+pub fn design<'a>(c: &Contexto) -> Vec<Grupo<'a>> {
     let visiveis = 7usize;
     let inicio_carrossel = c.carrossel_temas.min(TEMAS.len().saturating_sub(visiveis));
     let mut galeria = row![].spacing(5).align(Align::Center);
@@ -1232,12 +1263,19 @@ pub fn design<'a>(c: &Contexto) -> Element<'a, Msg> {
     let configurar = grupo(grande(icone_painel(22.0, "#1a73e8"), tr("Configurar slide…"), Some(Msg::ConfiguracaoSlide), false), tr("Tamanho e fundo"));
     let substituir = crate::menu_fonte::MenuFonte::Substituir;
     let fontes = grupo(crate::menu_fonte::botao(substituir, c.menu_fonte == Some(substituir), true), tr("Substituir fonte"));
-    row![temas, variantes, tamanho, fontes, personalizar, configurar].spacing(4).align(Align::Center).into()
+    vec![
+        g(temas, icone_tema(22.0, "#1a73e8"), tr("Temas")),
+        g(variantes, icone_paleta(22.0, "#1a73e8"), tr("Variantes")),
+        g(tamanho, icone_painel(22.0, "#1a73e8"), tr("Tamanho do slide")),
+        g(fontes, icone_letras("typography", 22.0, "#1a73e8"), tr("Substituir fonte")),
+        g(personalizar, icone_fundo(22.0, "#1a73e8"), tr("Personalizar")),
+        g(configurar, icone_painel(22.0, "#1a73e8"), tr("Tamanho e fundo")),
+    ]
 }
 
 // ------------------------------------------------------------------ Transições
 
-pub fn transicoes<'a>(c: &Contexto) -> Element<'a, Msg> {
+pub fn transicoes<'a>(c: &Contexto) -> Vec<Grupo<'a>> {
     let t = &c.transicao;
     // Catorze efeitos em três fileiras de botões pequenos (grandes, passavam da janela de 1280 px).
     let mut colunas = row![].spacing(2);
@@ -1280,12 +1318,17 @@ pub fn transicoes<'a>(c: &Contexto) -> Element<'a, Msg> {
         .into(),
         tr("Aplicar"),
     );
-    row![efeito, opcoes, intervalo, aplicar].spacing(4).align(Align::Center).into()
+    vec![
+        g(efeito, icone_transicao(22.0, "#1a73e8"), tr("Transição para este slide")),
+        g(opcoes, icone_ajustar(22.0, "#1a73e8"), tr("Opções de efeito")),
+        g(intervalo, icone_relogio(22.0, "#1a73e8"), tr("Intervalo")),
+        g(aplicar, icone_duplicar(22.0, "#1a73e8"), tr("Aplicar")),
+    ]
 }
 
 // ------------------------------------------------------------------ Animações
 
-pub fn animacoes<'a>(c: &Contexto) -> Element<'a, Msg> {
+pub fn animacoes<'a>(c: &Contexto) -> Vec<Grupo<'a>> {
     let ligado = c.tem_selecao;
     let a = c.animacao.clone().unwrap_or_default();
     // 19 efeitos não cabem em uma única faixa horizontal. Manter os
@@ -1362,12 +1405,18 @@ pub fn animacoes<'a>(c: &Contexto) -> Element<'a, Msg> {
         .into(),
         tr("Avançado"),
     );
-    row![animacao, opcoes, intervalo, ordem, avancado].spacing(4).align(Align::Center).into()
+    vec![
+        g(animacao, icone_animacao(22.0, "#1a73e8"), tr("Entrada, ênfase e saída")),
+        g(opcoes, icone_ajustar(22.0, "#1a73e8"), tr("Opções de efeito")),
+        g(intervalo, icone_relogio(22.0, "#1a73e8"), tr("Intervalo")),
+        g(ordem, icone_subir(22.0, "#1a73e8"), tr("Ordem")),
+        g(avancado, icone_executar(22.0, "#1a73e8"), tr("Avançado")),
+    ]
 }
 
 // ------------------------------------------------------------------ Apresentação
 
-pub fn apresentacao<'a>(c: &Contexto) -> Element<'a, Msg> {
+pub fn apresentacao<'a>(c: &Contexto) -> Vec<Grupo<'a>> {
     let iniciar = grupo(
         row![
             grande(icone_apresentar(24.0, "#1a73e8"), tr("Do começo (F5)"), Some(Msg::Apresentar), false),
@@ -1403,12 +1452,17 @@ pub fn apresentacao<'a>(c: &Contexto) -> Element<'a, Msg> {
         .into(),
         tr("Ensaio"),
     );
-    row![iniciar, configurar, monitores, ensaio].spacing(4).align(Align::Center).into()
+    vec![
+        g(iniciar, icone_executar(22.0, "#1a73e8"), tr("Iniciar apresentação")),
+        g(configurar, icone_repetir(22.0, "#1a73e8"), tr("Configurar")),
+        g(monitores, icone_monitor(22.0, "#1a73e8"), tr("Monitores")),
+        g(ensaio, icone_relogio(22.0, "#1a73e8"), tr("Ensaio")),
+    ]
 }
 
 // ------------------------------------------------------------------ Exibir
 
-pub fn revisao<'a>(c: &Contexto) -> Element<'a, Msg> {
+pub fn revisao<'a>(c: &Contexto) -> Vec<Grupo<'a>> {
     let texto = grupo(
         row![
             grande(icone_ortografia(22.0, "#1a73e8"), tr("Ortografia"), Some(Msg::OrtografiaAbrir), false),
@@ -1451,10 +1505,15 @@ pub fn revisao<'a>(c: &Contexto) -> Element<'a, Msg> {
         crate::medido::marcar("menu_acessibilidade", grande(icone_letras("accessible", 22.0, "#1a73e8"), tr("Acessibilidade"), Some(Msg::AbrirMenuFonte(acessivel)), c.menu_fonte == Some(acessivel))),
         tr("Acessibilidade"),
     );
-    row![texto, ferramentas, comentarios, acessibilidade].spacing(8).into()
+    vec![
+        g(texto, icone_ortografia(22.0, "#1a73e8"), tr("Revisão de texto")),
+        g(ferramentas, icone_buscar(22.0, "#1a73e8"), crate::localidade::texto("grupo")),
+        g(comentarios, icone_comentario(22.0, "#1a73e8"), tr("Comentários")),
+        g(acessibilidade, icone_letras("accessible", 22.0, "#1a73e8"), tr("Acessibilidade")),
+    ]
 }
 
-pub fn exibir<'a>(c: &Contexto) -> Element<'a, Msg> {
+pub fn exibir<'a>(c: &Contexto) -> Vec<Grupo<'a>> {
     let modos = grupo(
         row![
             grande(icone_normal(22.0, "#1a73e8"), tr("Normal"), Some(Msg::ExibirNormal), !c.classificacao),
@@ -1502,5 +1561,9 @@ pub fn exibir<'a>(c: &Contexto) -> Element<'a, Msg> {
         .into(),
         tr("Zoom"),
     );
-    row![modos, mostrar, zoom].spacing(4).align(Align::Center).into()
+    vec![
+        g(modos, icone_normal(22.0, "#1a73e8"), tr("Modos de exibição")),
+        g(mostrar, icone_grade(22.0, "#1a73e8"), tr("Mostrar")),
+        g(zoom, icone_zoom_mais(22.0, "#1a73e8"), tr("Zoom")),
+    ]
 }

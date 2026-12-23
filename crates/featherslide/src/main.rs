@@ -38,6 +38,7 @@ mod topicos;
 mod rodape;
 mod registro;
 mod desenho;
+mod encaixe;
 mod drawing_iced;
 mod imagem_processamento;
 mod imagem_arquivo;

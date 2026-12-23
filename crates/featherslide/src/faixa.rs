@@ -9,6 +9,7 @@ use featherslide_core::modelo::{Alinhamento, Direcao, InicioAnimacao, Proporcao,
 use pelicano::{button, column, container, pick_list, row, text, text_input, Space};
 use pelicano::{Align, Background, Border, Element, Length, Status, Style, Theme};
 
+use crate::encaixe::{g, Grupo};
 use crate::icones::*;
 use crate::tema::*;
 
@@ -44,6 +45,8 @@ pub enum AlvoCor {
 #[derive(Debug, Clone)]
 #[allow(dead_code)]
 pub enum FaixaMensagem {
+    /// Abre (ou fecha, com `None`) o grupo recolhido por falta de largura.
+    GrupoAbrir(Option<usize>),
     /// Abre (ou fecha) o seletor de cor do preenchimento ou do contorno.
     AbrirSeletorCor(AlvoCor),
     FecharSeletorCor,
@@ -465,7 +468,7 @@ pub fn view_faixa<'a>(
 
     let tab_formato: Element<'a, FaixaMensagem> = if tem_formato {
             let ativa = aba_atual == AbaDaFaixa::Imagem;
-            let titulo: Element<'a, FaixaMensagem> = text(if ctx.tipo_sel == "imagem" { tr("Formato da Imagem") } else if ctx.tipo_sel == "icone" { tr("Formato do Ícone") } else if ctx.tipo_sel == "wordart" { tr("Formato do WordArt") } else { tr("Formato da Forma") }).size(13).no_wrap().font(pelicano::Font {
+            let titulo: Element<'a, FaixaMensagem> = text(if ctx.estreita { tr("Formato") } else if ctx.tipo_sel == "imagem" { tr("Formato da Imagem") } else if ctx.tipo_sel == "icone" { tr("Formato do Ícone") } else if ctx.tipo_sel == "wordart" { tr("Formato do WordArt") } else { tr("Formato da Forma") }).size(13).no_wrap().font(pelicano::Font {
                 weight: 600,
                 ..pelicano::Font::DEFAULT
             }).into();
@@ -489,7 +492,11 @@ pub fn view_faixa<'a>(
         };
 
     let barra_abas = row![
-        button(row![icone_casa(14.0, "#5f6368"), text(tr("Início")).size(13)].spacing(6).align(Align::Center)).padding([7, 12]).style(estilo_botao_secundario).on_press(FaixaMensagem::IrParaInicio),
+        if ctx.estreita {
+            feather_ui::formatacao::dica(button(icone_casa(17.0, "#5f6368")).padding([7, 10]).style(estilo_botao_secundario).on_press(FaixaMensagem::IrParaInicio), tr("Início"))
+        } else {
+            button(row![icone_casa(14.0, "#5f6368"), text(tr("Início")).size(13)].spacing(6).align(Align::Center)).padding([7, 12]).style(estilo_botao_secundario).on_press(FaixaMensagem::IrParaInicio).into()
+        },
         Space::new(6, 0.0),
         btn_aba(AbaDaFaixa::Inicio, tr("Página Inicial")),
         btn_aba(AbaDaFaixa::Inserir, tr("Inserir")),
@@ -503,7 +510,7 @@ pub fn view_faixa<'a>(
         tab_formato,
         Space::new(Length::FILL, 0.0),
         // No canto direito da barra de abas: Monitor (F12), Ajuda (F1) e Configurações.
-        button(text("F12").size(13)).padding([6, 9]).style(estilo_botao_pequeno(false)).on_press(FaixaMensagem::AbrirMonitor),
+        if ctx.estreita { Element::from(Space::new(0.0, 0.0)) } else { button(text("F12").size(13)).padding([6, 9]).style(estilo_botao_pequeno(false)).on_press(FaixaMensagem::AbrirMonitor).into() },
         feather_ui::componentes::botao_icone(icone_ajuda(19.0, "#5f6368"), tr("Ajuda (F1)"), Some(FaixaMensagem::AbrirAjuda), false),
         feather_ui::componentes::botao_icone(icone_config(19.0, "#5f6368"), tr("Configurações"), Some(FaixaMensagem::AbrirConfig), false),
         Space::new(8, 0.0),
@@ -514,6 +521,7 @@ pub fn view_faixa<'a>(
     // A aparência da forma é editada no painel lateral, sem repetir uma Ribbon vazia.
     if aba_atual==AbaDaFaixa::Imagem && ctx.n_selecao<2
         && !matches!(ctx.tipo_sel.as_str(),"imagem"|"icone"|"wordart"|"caminho") {
+        if ctx.so_grupo.is_some() { return Space::new(0.0, 0.0).into(); }
         return column![container(barra_abas).padding([0,8]).width(Length::FILL).style(estilo_barra_abas),container(Space::new(0.0, 1)).width(Length::FILL).style(estilo_linha)].into();
     }
     // Helpers para montagem dos grupos
@@ -522,7 +530,7 @@ pub fn view_faixa<'a>(
     };
 
     // 2. Conteúdo da aba selecionada
-    let conteudo: Element<'a, FaixaMensagem> = match aba_atual {
+    let mut grupos: Vec<Grupo<'a>> = match aba_atual {
         AbaDaFaixa::Inicio => {
             // Grupo 1: Área de transferência
             let grupo_transferencia = {
@@ -808,16 +816,13 @@ pub fn view_faixa<'a>(
                 criar_grupo(pilha_edicao.into(), tr("Edição"))
             };
 
-            row![
-                grupo_transferencia,
-                grupo_slides,
-                grupo_fonte,
-                grupo_paragrafo,
-                grupo_edicao,
+            vec![
+                g(grupo_transferencia, icone_colar(22.0, "#1a73e8"), tr("Área de transferência")),
+                g(grupo_slides, icone_novo_slide(22.0, "#1a73e8"), tr("Slides")),
+                g(grupo_fonte, icone_letras("typography", 22.0, "#1a73e8"), tr("Fonte")),
+                g(grupo_paragrafo, icone_alinhar_esq(22.0, "#1a73e8"), tr("Parágrafo")),
+                g(grupo_edicao, icone_buscar(22.0, "#1a73e8"), tr("Edição")),
             ]
-            .spacing(4)
-            .align(Align::Center)
-            .into()
         }
         AbaDaFaixa::Inserir => crate::faixa_abas::inserir(ctx),
         AbaDaFaixa::Organizar => crate::faixa_abas::organizar(ctx),
@@ -831,26 +836,19 @@ pub fn view_faixa<'a>(
     };
 
     // A faixa contextual de imagem usa mais linhas, em vez de abrir um painel modal.
-    // Quando a janela for estreita, os grupos continuam acessíveis por rolagem horizontal.
+    // Quando a janela for estreita, os grupos que não cabem viram um botão (`encaixe`).
     let imagem = aba_atual == AbaDaFaixa::Imagem && ctx.tipo_sel == "imagem";
     let altura = if imagem {
         if ctx.imagem_fundo_detalhes { 173.0 }
         else if ctx.imagem_alt_expandido || matches!(ctx.fundo_modo, 3 | 4) { 151.0 }
         else { 138.0 }
     } else { 106.0 };
-    // Rolagem horizontal só nas abas que passam de 1280 px (Inserir, Design) e na da imagem: nas
-    // outras a barra cobriria a fileira de baixo. Aumentar a faixa para caber a barra muda a posição
-    // do palco e o redesenho parcial deixa rastro ao arrastar (teste `rastros`).
-    let rola = imagem || matches!(aba_atual, AbaDaFaixa::Inserir | AbaDaFaixa::Design);
-    let conteudo: Element<'a, FaixaMensagem> = if !rola { conteudo } else {
-        let faixa_largura_natural = container(conteudo)
-            .width(Length::Shrink)
-            .height(Length::Shrink);
-        pelicano::scrollable(faixa_largura_natural).scrollbar_width(5).scrollbar_spacing(2).scrollbar_track(COR_TRILHO_ROLAGEM()).scrollbar_color(COR_POLEGAR_ROLAGEM())
-            .direction(pelicano::Direction::Horizontal)
-            .height(Length::Fixed(altura - 10.0))
-            .into()
-    };
+    // 5 em cima e 2 embaixo (`painel_corpo`).
+    let livre = altura - 7.0;
+    if let Some(i) = ctx.so_grupo {
+        return if i < grupos.len() { container(grupos.swap_remove(i).inteiro).height(Length::Fixed(livre)).into() } else { Space::new(0.0, 0.0).into() };
+    }
+    let conteudo = crate::encaixe::encaixar(grupos, livre, if imagem { 0.0 } else { 4.0 });
     let painel_corpo = container(conteudo)
         .padding(pelicano::Padding { top: 5.0, right: 10.0, bottom: 2.0, left: 10.0 })
         .width(Length::FILL)

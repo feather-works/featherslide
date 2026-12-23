@@ -142,6 +142,8 @@ pub struct FeatherSlideApp {
     /// Posição do cursor enquanto arrasta um slide ou seção (prévia flutuante).
     pub cursor_arrasto: Option<Point>,
     pub painel_simbolos: bool,
+    /// O grupo da faixa recolhido por falta de largura que está aberto.
+    pub grupo_aberto: Option<usize>,
     /// Link ou Comentário aberto por cima do editor (o texto digitado).
     pub revisao: Option<Revisao>,
     /// O painel de ortografia, quando aberto.
@@ -526,6 +528,7 @@ impl Default for FeatherSlideApp {
             inicio_arrasto_secao: None,
             cursor_arrasto: None,
             painel_simbolos: false,
+            grupo_aberto: None,
             revisao: None,
             ortografia: None,
             formato_forma: None,
@@ -609,7 +612,7 @@ impl FeatherSlideApp {
         let abrir = Task::open_window(WindowId::MAIN, feather_ui::marca::preparar_janela(Settings {
             title: "FeatherSlide".into(),
             size: Size::new(1280.0, 800.0),
-            min_size: Some(Size::new(800.0, 480.0)),
+            min_size: Some(Size::new(900.0, 480.0)),
             decorations: !config.barra_propria,
             // Com a barra própria, a janela tem alfa para os cantos arredondados (no Windows quem arredonda é o DWM).
             transparent: config.barra_propria && !cfg!(windows),
@@ -2026,6 +2029,7 @@ impl FeatherSlideApp {
             Mensagem::JanelaRedimensionada(id, tamanho) => {
                 if Some(id) == self.janelas.principal {
                     self.tamanho_janela = tamanho;
+                    self.grupo_aberto = None;
                 }
             }
             Mensagem::QuadroPrevia => {
@@ -2180,6 +2184,10 @@ impl FeatherSlideApp {
                 }
                 if self.ferramentas_texto.is_some() {
                     if matches!(key, Key::Named(NamedKey::Escape)) { self.ferramentas_texto = None; }
+                    return Task::none();
+                }
+                if self.grupo_aberto.is_some() && matches!(key, Key::Named(NamedKey::Escape)) {
+                    self.grupo_aberto = None;
                     return Task::none();
                 }
                 if self.pincel.is_some() && matches!(key, Key::Named(NamedKey::Escape)) {
@@ -3154,6 +3162,8 @@ impl FeatherSlideApp {
         let selecionado = estado.selecao.first().and_then(|id| self.sessao.slide().elementos.iter().find(|e| e.id == *id));
         let ef = self.sessao.imagem_efeitos();
         crate::faixa_abas::Contexto {
+            so_grupo: None,
+            estreita: self.tamanho_janela.width < 1100.0,
             wordart_texto: selecionado.map(|e| e.texto.clone()).unwrap_or_default(),
             wordart_modo: selecionado.map(|e| featherslide_core::wordart::Transformacao::ler(&e.dados)).unwrap_or_default(),
             wordart_intensidade: selecionado.and_then(|e| e.ajustes.first()).copied().unwrap_or(0.5),
@@ -3684,6 +3694,7 @@ impl FeatherSlideApp {
     }
 
     fn tratar_faixa(&mut self, msg: FaixaMensagem) -> Task<Mensagem> {
+        if crate::encaixe::fecha_o_grupo(&msg) { self.grupo_aberto = None; }
         // A faixa original possui Copiar/Recortar/Colar de elementos. Quando a pessoa
         // está trabalhando nas miniaturas, esses ícones também operam sobre SLIDES.
         if self.foco_miniaturas {
@@ -4488,6 +4499,7 @@ impl FeatherSlideApp {
             FaixaMensagem::SecaoDosMarcados => return self.tratar(Mensagem::Miniatura(MiniaturaMensagem::Lote(crate::miniaturas::Lote::NovaSecao))),
             FaixaMensagem::MarcarTodosSlides => self.slides_sel = (0..self.sessao.apresentacao().slides.len()).collect(),
             FaixaMensagem::DesmarcarSlides => self.slides_sel = [self.sessao.atual()].into(),
+            FaixaMensagem::GrupoAbrir(i) => self.grupo_aberto = i,
             FaixaMensagem::AbrirSimbolos => self.painel_simbolos = !self.painel_simbolos,
             FaixaMensagem::FecharSimbolos => self.painel_simbolos = false,
             FaixaMensagem::InserirSimbolo(s) => {
@@ -5055,6 +5067,10 @@ impl FeatherSlideApp {
         if ACAO_PENDENTE.swap(false, std::sync::atomic::Ordering::Relaxed) || ms >= 30.0 {
             registro::registrar(format!("[quadro] montar a tela — {ms:.1} ms"));
         }
+        let tela = match self.grupo_aberto {
+            Some(i) => crate::encaixe::abrir(tela, self.view_faixa_superior(Some(i)), i, self.tamanho_janela),
+            None => tela,
+        };
         let tela = if self.painel_simbolos { crate::simbolos::sobrepor(tela, self.tamanho_janela.width) } else { tela };
         let tela = match &self.reutilizacao {
             Some(e) => reutilizar_slides::sobrepor(tela, e, self.tamanho_janela),
@@ -5117,8 +5133,8 @@ impl FeatherSlideApp {
         };
         let tela = match &self.revisao {
             Some(r) => {
-                let tem_link = self.sessao.estado().selecao.first().is_some_and(|&id| self.sessao.link_do_elemento(self.sessao.atual(), id).is_some());
-                crate::revisao::sobrepor(tela, r, &self.sessao.slide().comentarios, tem_link, self.tamanho_janela.width)
+                let mostra_o_grupo = self.sessao.estado().selecao.first().is_some_and(|&id| self.sessao.link_do_elemento(self.sessao.atual(), id).is_some());
+                crate::revisao::sobrepor(tela, r, &self.sessao.slide().comentarios, mostra_o_grupo, self.tamanho_janela.width)
             }
             None => tela,
         };
@@ -5568,19 +5584,8 @@ impl FeatherSlideApp {
         }
     }
 
-    fn view_editor(&self) -> Element<'_, Mensagem> {
-        if self.arquivos.painel { return self.view_arquivos(); }
-        // 1. Modo Apresentação em Tela Cheia
-        if self.em_apresentacao {
-            return if self.modo_apresentador { self.view_apresentador() } else { self.view_apresentacao(true) };
-        }
-
-        // 2. Tela de Início / Boas-Vindas (Imagem 1)
-        if self.em_tela_inicio {
-            return self.view_tela_inicio();
-        }
-
-        // 3. Editor Principal com a Faixa e Palco (Imagem 2)
+    /// A faixa com as abas, ou só o conteúdo de um grupo dela.
+    fn view_faixa_superior(&self, so_grupo: Option<usize>) -> Element<'_, Mensagem> {
         let estado = self.sessao.estado();
         let tem_sel = !estado.selecao.is_empty();
         let formato = estado.formato;
@@ -5589,16 +5594,7 @@ impl FeatherSlideApp {
         let sublinhado_on = formato.as_ref().map_or(false, |f| f.sublinhado);
         let tachado_on = formato.as_ref().map_or(false, |f| f.tachado);
 
-        // Faixa Superior (Ribbon com abas organizadas)
-        let contexto = self.contexto_faixa();
-        let faixa: Element<'_, Mensagem> = if self.faixa_recolhida {
-            container(
-                button(text(tr("Faixa de opções (Ctrl+F1 para expandir)")).size(12))
-                    .padding([5, 12])
-                    .style(estilo_botao_secundario)
-                    .on_press(Mensagem::AlternarFaixa),
-            ).width(Length::FILL).into()
-        } else {
+        let contexto = crate::faixa_abas::Contexto { so_grupo, ..self.contexto_faixa() };
             view_faixa(
             self.aba_faixa,
             estado.pode_desfazer,
@@ -5617,6 +5613,32 @@ impl FeatherSlideApp {
             &contexto,
         )
             .map(Mensagem::Faixa)
+    }
+
+    fn view_editor(&self) -> Element<'_, Mensagem> {
+        if self.arquivos.painel { return self.view_arquivos(); }
+        // 1. Modo Apresentação em Tela Cheia
+        if self.em_apresentacao {
+            return if self.modo_apresentador { self.view_apresentador() } else { self.view_apresentacao(true) };
+        }
+
+        // 2. Tela de Início / Boas-Vindas (Imagem 1)
+        if self.em_tela_inicio {
+            return self.view_tela_inicio();
+        }
+
+        // 3. Editor Principal com a Faixa e Palco (Imagem 2)
+        let estado = self.sessao.estado();
+        // Faixa Superior (Ribbon com abas organizadas)
+        let faixa: Element<'_, Mensagem> = if self.faixa_recolhida {
+            container(
+                button(text(tr("Faixa de opções (Ctrl+F1 para expandir)")).size(12))
+                    .padding([5, 12])
+                    .style(estilo_botao_secundario)
+                    .on_press(Mensagem::AlternarFaixa),
+            ).width(Length::FILL).into()
+        } else {
+            self.view_faixa_superior(None)
         };
 
         // Painel Lateral de Miniaturas dos Slides
@@ -6578,6 +6600,47 @@ mod testes_do_app {
     }
 
     #[test]
+    fn a_faixa_cabe_na_largura_sem_rolagem() {
+        for largura in [900.0, 1024.0, 1280.0, 1600.0] {
+            let janela = Size::new(largura, 700.0);
+            for (nome, abrir) in TELAS.iter().filter(|t| t.0.starts_with("aba-") || largura >= 1024.0 && ["imagem", "wordart", "tabela"].contains(&t.0)) {
+                let mut app = app_de_exemplo(janela);
+                abrir(&mut app);
+                let (mut r, st, tema) = (pelicano::Renderer::new(), pelicano::States::default(), crate::tema::tema());
+                let el = app.view(WindowId::MAIN);
+                r.begin(janela, 1.0, tema.background);
+                let no = pelicano::layout(&el, janela, &mut r, &st, &tema);
+                let fora: Vec<_> = pelicano::access_tree(&el, &no, &mut r, &st, &tema, "").nodes.iter()
+                    .filter_map(|(_, n)| Some((n.label()?.to_string(), n.bounds()?))).filter(|(_, b)| b.x1 > largura as f64 + 1.0).collect();
+                assert!(fora.is_empty(), "{largura} {nome}: {fora:?}");
+            }
+        }
+    }
+
+    /// O grupo que não coube abre pelo botão dele, e inserir algo o tira da frente.
+    #[test]
+    fn o_grupo_recolhido_abre_embaixo_do_botao() {
+        let janela = Size::new(1024.0, 700.0);
+        let mut app = app_de_exemplo(janela);
+        app.aba_faixa = AbaDaFaixa::Inserir;
+        let (mut r, st, tema) = (pelicano::Renderer::new(), pelicano::States::default(), crate::tema::tema());
+        let mostra_o_grupo = |app: &FeatherSlideApp, r: &mut pelicano::Renderer| {
+            // O primeiro desenho anota onde os botões ficaram.
+            let _ = pelicano::capture(&app.view(WindowId::MAIN), janela, 1.0, &tema, r, None);
+            let el = app.view(WindowId::MAIN);
+            r.begin(janela, 1.0, tema.background);
+            let no = pelicano::layout(&el, janela, r, &st, &tema);
+            pelicano::access_tree(&el, &no, r, &st, &tema, "").nodes.iter()
+                .any(|(_, n)| n.label() == Some(tr("Diagramas")) && n.bounds().is_some_and(|b| b.y0 > 150.0 && b.x1 <= 1024.0))
+        };
+        assert!(!mostra_o_grupo(&app, &mut r));
+        let _ = app.update(Mensagem::Faixa(FaixaMensagem::GrupoAbrir(Some(2))));
+        assert!(mostra_o_grupo(&app, &mut r));
+        let _ = app.update(Mensagem::Faixa(FaixaMensagem::LinkAbrir));
+        assert!(app.grupo_aberto.is_none());
+    }
+
+    #[test]
     fn menu_curto_nao_estica_ate_embaixo() {
         let janela = Size::new(1280.0, 800.0);
         let (st, tema) = (pelicano::States::default(), crate::tema::tema());
@@ -6608,6 +6671,10 @@ mod testes_do_app {
         ("aba-apresentacao", |a| a.aba_faixa = AbaDaFaixa::Apresentacao),
         ("aba-revisao", |a| a.aba_faixa = AbaDaFaixa::Revisao),
         ("aba-exibir", |a| a.aba_faixa = AbaDaFaixa::Exibir),
+        ("grupo-aberto", |a| { a.aba_faixa = AbaDaFaixa::Inserir; a.grupo_aberto = Some(2); }),
+        ("tabela", |a| { a.aba_faixa = AbaDaFaixa::Inserir; a.sessao.elemento_inserir(Tipo::Tabela, None, None).unwrap(); }),
+        ("wordart", |a| { let _ = a.update(Mensagem::Faixa(FaixaMensagem::InserirWordArt)); a.aba_faixa = AbaDaFaixa::Imagem; }),
+        ("imagem", |a| { a.sessao.elemento_inserir(Tipo::Imagem, None, Some("data:image/png;base64,teste".into())).unwrap(); a.aba_faixa = AbaDaFaixa::Imagem; }),
         ("classificacao", |a| a.classificacao = true),
         ("simbolos", |a| a.painel_simbolos = true),
         ("reutilizar", |a| a.reutilizacao = Some(reutilizar_slides::Estado::novo(a.sessao.apresentacao().clone(), "exemplo.fsdz".into()))),

@@ -9,7 +9,10 @@ Lista do loop de desenvolvimento (`../LOOP-FEATHER.md`). O histórico longo fica
   de 800×480. Rolagem que deve ficar do tamanho do conteúdo precisa de `.height(Length::Shrink)` (e `.width`), senão
   o painel estica até a borda. `tema::FOLGA_DA_BARRA` afasta os campos da barra.
 - Datas das Propriedades na hora do computador (o arquivo continua em UTC).
-- **Falta:** faixa sem rolagem em Inserir, Design e Imagem (grupo que não cabe vira botão com ▾, como no FeatherCAD).
+- **Faixa sem rolagem** (`encaixe.rs`): o grupo que não cabe vira um botão com ▾, que o abre embaixo; os do elemento
+  selecionado recolhem por último. Janela abaixo de 1100: barra de abas compacta e aba contextual com o nome "Formato".
+- **Limite:** na largura mínima (900) com imagem ou WordArt selecionado, Configurações pode ficar cortada; com tabela
+  selecionada, os 11 grupos podem passar da largura mesmo recolhidos. O teste cobre essas abas a partir de 1024.
 
 ## Texto rico por trecho
 
