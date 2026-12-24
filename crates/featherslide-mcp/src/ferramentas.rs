@@ -203,6 +203,9 @@ fn slide_salvar(ag: &mut Agente, args: &Value) -> Result<Conteudo, String> {
         .map(PathBuf::from)
         .or_else(|| ag.arquivo.clone())
         .ok_or("Informe o caminho para salvar o arquivo .fsdz.")?;
+    if let Some(ext) = caminho.extension().and_then(|e| e.to_str()).filter(|e| ["pptx", "ppt", "odp", "pdf"].contains(&e.to_ascii_lowercase().as_str())) {
+        return Err(format!("slide_salvar grava só .fsdz, e o arquivo .{ext} não abriria. Salve em .fsdz e exporte pelo aplicativo."));
+    }
     let sobrescrever = args.get("sobrescrever").and_then(Value::as_bool).unwrap_or(false);
     if caminho.exists() && !caminho.is_file() {
         return Err(format!("\"{}\" não é um arquivo.", caminho.display()));
@@ -495,6 +498,10 @@ fn slide_elemento_inserir(ag: &mut Agente, args: &Value) -> Result<Conteudo, Str
     };
     let img = args.get("imagem").and_then(Value::as_str).map(imagem_do_pedido).transpose()?;
     let formatos = formatos_pedidos(args)?;
+    // Antes de inserir: o erro depois deixava o elemento no slide, e a nova tentativa o duplicava.
+    if args.get("texto").and_then(Value::as_str).is_some() && !tipo.aceita_texto() {
+        return Err(format!("O tipo '{nome_tipo}' não leva texto; nada foi inserido. Tabela e gráfico se preenchem com slide_dados."));
+    }
 
     ag.sessao.elemento_inserir(tipo, rect, img)?;
     let id = *ag.sessao.estado().selecao.first().ok_or("Erro ao obter elemento inserido.")?;

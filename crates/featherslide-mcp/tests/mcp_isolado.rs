@@ -156,6 +156,15 @@ fn argumento_errado_e_erro_sem_mudar_nada() {
     assert_eq!(r["result"]["isError"], true);
     assert_eq!(ag.sessao.slide().elementos.len(), n, "cor ruim não deixa um retângulo pela metade");
 
+    for tipo in ["linha", "tabela", "grafico"] {
+        let r = chamar(&mut ag, &fonte, 5, "slide_elemento_inserir", json!({ "tipo": tipo, "texto": "Oi" }));
+        assert!(r["result"]["isError"] == true && erro(&r).contains("não leva texto"), "{tipo}: {}", erro(&r));
+    }
+    assert_eq!(ag.sessao.slide().elementos.len(), n, "texto em tipo sem texto não deixa o elemento no slide");
+    let falso = std::env::temp_dir().join(format!("featherslide-falso-{}.pptx", std::process::id()));
+    let r = chamar(&mut ag, &fonte, 5, "slide_salvar", json!({ "caminho": falso }));
+    assert!(r["result"]["isError"] == true && !falso.exists(), "não grava .fsdz com nome de .pptx");
+
     // Justificado e nulo (= não informado) passam.
     let r = chamar(&mut ag, &fonte, 6, "slide_elemento_editar", json!({ "id": id, "alinhamento": "justificado", "cor": null, "slide": null }));
     assert_eq!(r["result"]["isError"], false, "{}", erro(&r));
