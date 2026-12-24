@@ -29,6 +29,13 @@ format and runs entirely on your machine.
 Full inventory: [`docs/INVENTARIO-FUNCIONALIDADES.md`](docs/INVENTARIO-FUNCIONALIDADES.md) ·
 verification evidence: [`docs/VERIFICACAO-FUNCIONALIDADES.md`](docs/VERIFICACAO-FUNCIONALIDADES.md).
 
+## New in 0.6.1
+
+- **Undo uses far less memory:** 5 MB instead of 356 MB in a large presentation.
+- **Small windows:** the ribbon has no scroll bar (a group that does not fit becomes a button that opens it below), and panels, menus and galleries fit in short windows.
+- **AI agent (MCP):** a mistake no longer leaves a stray element on the slide, and it refuses to save a `.pptx` that would not open.
+- **Notes** take several lines, dates follow the computer's clock, and *File ▸ Send feedback…* opens a draft (nothing is sent by itself).
+
 ## New in 0.6.0
 
 - **Flowcharts on the slide.** Insert ▸ Flowchart; the + buttons around a selected step add the
